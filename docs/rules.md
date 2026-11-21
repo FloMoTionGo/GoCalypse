@@ -254,7 +254,11 @@ name. Every bot takes the free first stone; after that bots add only their solid
 stone, on a random point, as their purse habits allow (Honte never pays; Atsumi
 keeps as much again in reserve), up to **5 stones of 9**
 (a full 3x3 block is a clump, not a shape). They play the card once it has those
-5, or if it pays for none (Honte plays its free one), or once the table starts passing
+5, or if it pays for none (Honte plays its free one), or once the table starts passing,
+and always only where it beats their best stone. A card still growing is played
+early from **2 stones** on, when the shape earns it: all its stones land, and
+landing together they are worth more to the bot than the same stones are one by
+one (two stones that fill a group's last two liberties at once, say)
 (`rules/stoneCard.ts`, `bots/card.ts`).
 
 ## Thunderstorms

@@ -13,12 +13,21 @@ import { Style } from "./styles";
 // (base) stone, on a random empty point, never switches or removes one, and
 // stops at BOT_CARD_STONES: a solid 3x3 block is a clump, not a shape.
 //
-// Playing it waits until the card is as good as it will get -- those five
-// stones, or the one free stone of a bot that pays for none -- or until the
-// table starts passing, and then it has to beat the move it would otherwise make.
+// Playing it has to beat the move the bot would otherwise make. A card that is
+// as good as it will get -- those five stones, or the one free stone of a bot
+// that pays for none -- or any card once the table starts passing, needs no
+// more than that. A card still growing is played early from BOT_CARD_EARLY
+// stones on, but only for a shape that earns it: every stone lands, and landing
+// together they are worth more than the same stones are each on their own, on
+// the board as it stands. Two stones that fill a group's last two liberties at
+// once pass that; two stones on open ground, which two moves would do as well,
+// do not.
 
-/** Stones on a bot's card before it stops adding and plays it: 5 of the 9. */
+/** Stones on a bot's card before it stops adding to it: 5 of the 9. */
 export const BOT_CARD_STONES = 5;
+
+/** Stones a growing card needs before a bot will play it for its shape. */
+export const BOT_CARD_EARLY = 2;
 
 export interface CardPlan {
   target: Point;
@@ -64,7 +73,10 @@ function cardReady(view: BotView, style: Style, card: number[]): boolean {
  */
 export function planCard(view: BotView, style: Style): CardPlan | null {
   const card = cardInHand(view);
-  if (!card || !cardReady(view, style, card)) return null;
+  if (!card) return null;
+  const stones = cardStones(card);
+  const early = !cardReady(view, style, card);
+  if (early && stones < BOT_CARD_EARLY) return null;
   const { size } = view;
   let best: CardPlan | null = null;
 
@@ -75,15 +87,19 @@ export function planCard(view: BotView, style: Style): CardPlan | null {
     const trial: BotView = { ...view, board, twin: false };
     let score = 0;
     let landed = 0;
+    let apart = 0; // what the same stones are worth one by one, on the board as it stands
     for (const s of cardLandings(card, centre, view.color, size)) {
-      const value = scoreMove(trial, s.x, s.y, s.code > 4 ? "pattern" : "base", style);
+      const axis = s.code > 4 ? "pattern" : "base";
+      const value = scoreMove(trial, s.x, s.y, axis, style);
       if (value === null) continue;
+      if (early) apart += Math.max(0, scoreMove({ ...view, twin: false }, s.x, s.y, axis, style) ?? 0);
       board[boardIndex(size, s.x, s.y)] = s.code;
       applyCaptures(board, size, s.x, s.y, s.code, (i) => view.isWarded(i));
       score += value;
       landed += 1;
     }
     if (landed === 0 || view.repeats?.(board)) continue;
+    if (early && (landed < stones || score <= apart)) continue; // not the whole shape, or nothing its stones would not do singly
     if (!best || score > best.score) best = { target: centre, score };
   }
   return best;
