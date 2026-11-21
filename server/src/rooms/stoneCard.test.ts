@@ -243,6 +243,32 @@ test("the card's stones capture, and the captures are paid", () => {
   t.close();
 });
 
+// A ring of seven stones walled in from outside, on two liberties: the point
+// inside it (5, 5) and the one at its top-left corner (4, 4).
+const RING = [[5, 4], [6, 4], [6, 5], [6, 6], [5, 6], [4, 6], [4, 5]];
+const RING_WALL = [[5, 3], [6, 3], [7, 4], [7, 5], [7, 6], [6, 7], [5, 7], [4, 7], [3, 6], [3, 5]];
+
+test("a Kata stone that could not land gets another try once the card's other stones are down", () => {
+  const t = table();
+  const seat = t.onTurn();
+  const me = t.state.players[seat];
+  const rival = t.state.players.find((p: any) => (p.color % 2) !== (me.color % 2));
+  const mc = stoneCode(me.color, "base");
+  for (const [x, y] of RING) t.put(x, y, stoneCode(rival.color, "base"));
+  for (const [x, y] of RING_WALL) t.put(x, y, mc);
+  // Top-left and centre, centred inside the ring: the centre lands first by
+  // the order and has no liberty there until the top-left stone is down.
+  me.card.clear();
+  for (const c of [1, 0, 0, 0, 1, 0, 0, 0, 0]) me.card.push(c);
+  assert.equal(t.room.applyUsePowerup(seat, { id: STONE_CARD, target: { x: 5, y: 5 } }), null);
+  assert.equal(t.at(4, 4), mc);
+  assert.equal(t.at(5, 5), mc, "the stone inside the ring landed on its second try");
+  for (const [x, y] of RING) assert.equal(t.at(x, y), 0, `the ring stone on ${x},${y} is taken`);
+  assert.equal(me.basePrisoners, 7);
+  assert.match(t.state.lastEvent, /2 stones, captured 7/);
+  t.close();
+});
+
 test("the card takes one of the hand's places", () => {
   const t = table(true); // debug room: rich, and the market is open at once
   const seat = t.onTurn();
@@ -352,6 +378,15 @@ test("a bot plays a Kata of two stones early when its shape does more than its s
   assert.equal(planCard(botView({ board, card: [0, 0, 0, 0, CARD_BASE, 0, 0, 0, 0] }), magpie()), null);
   // And two stones on open ground do nothing two moves would not: kept, to grow.
   assert.equal(planCard(botView({ card: corner }), magpie()), null);
+});
+
+test("a bot reads its Kata with the second try: centred inside a ring when that is how its shape lies", () => {
+  const size = 9;
+  const board: number[] = new Array(size * size).fill(0);
+  for (const [x, y] of RING) board[boardIndex(size, x, y)] = 2;
+  for (const [x, y] of RING_WALL) board[boardIndex(size, x, y)] = 1;
+  const plan = planCard(botView({ board, card: [CARD_BASE, 0, 0, 0, CARD_BASE, 0, 0, 0, 0] }), magpie());
+  assert.deepEqual(plan && plan.target, { x: 5, y: 5 });
 });
 
 // ---- snapshots ----------------------------------------------------------------------
