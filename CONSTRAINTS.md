@@ -55,3 +55,4 @@ for every push. Pages only deploys after the full profile is green.
 | ID | Rule | Path | Reason | Owner | Expires |
 |----|------|------|--------|-------|---------|
 | W1 | deps-high | nanoid (via colyseus) | nanoid < 3.3.8 in colyseus 0.16 (predictable ids for non-integer sizes only; colyseus passes integers). The fix is the colyseus 0.18 major upgrade | @FloMoTionGo | 2027-01-01 |
+| W2 | pixels in the palette | `web/pixelScene.js` `applyNight` | The Lantern Festival's night is a smooth half-dark layer with soft glows, not a dither, for its 34 seconds (owner's request, 2026-11-21). Before and after it, and everywhere else, the scene keeps its five colours (`tests/web/lantern-night.test.mjs`) | @FloMoTionGo | none |

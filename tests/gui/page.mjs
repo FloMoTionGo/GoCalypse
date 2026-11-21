@@ -74,7 +74,7 @@ export async function guiRig(opts = {}) {
         throw new Error(`${err.message}\n  clicked (${x}, ${y}) with ${button} at page ${JSON.stringify(p)}\n  page: ${JSON.stringify(why)}`);
       }
     },
-    /** Page coordinates of a lobby-board point (column = bot kind, row = seat; startRow = Start). */
+    /** Page coordinates of a lobby-board point (board column and row; a bot's column is botCol, Start is startCol, startRow). */
     async lobbyPoint(col, row) {
       return b.ev(`(() => {
         const I = window.GoLobbyIsland, c = document.getElementById("lobby-board");
@@ -88,13 +88,17 @@ export async function guiRig(opts = {}) {
       await b.click(p.x, p.y, button);
       await wait(50);
     },
-    /** Picks bots on the lobby board by column (BOT_OPTIONS order), one seat each, and plays Start. */
+    /** The lobby board's column of a bot (its place in BOT_OPTIONS): the board's free column lies among them. */
+    async botCol(bot) {
+      return b.ev(`(() => { const I = window.GoLobbyIsland; return I.colOf ? I.colOf(${bot}) : ${bot}; })()`);
+    },
+    /** Picks bots on the lobby board by their place in BOT_OPTIONS, one seat each, and plays Start. */
     async joinWithBots(cols) {
       cols.forEach((c, seat) => assert.ok(seat < 3 && c >= 0));
-      for (let seat = 0; seat < cols.length; seat++) await this.clickLobby(cols[seat], seat);
-      const start = await b.ev("window.GoLobbyIsland.startRow");
+      for (let seat = 0; seat < cols.length; seat++) await this.clickLobby(await this.botCol(cols[seat]), seat);
+      const start = await b.ev("(({ startRow, startCol }) => ({ row: startRow, col: startCol || 0 }))(window.GoLobbyIsland)");
       await b.waitFor("joinButton.disabled === false", 15000, "Join to unlock");
-      await this.clickLobby(0, start);
+      await this.clickLobby(start.col, start.row);
       await b.waitFor("!!room && !!lastState && !gameEl.hidden", 15000, "the game view");
     },
     async waitMyTurn(ms = 30000) {

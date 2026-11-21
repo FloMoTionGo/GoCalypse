@@ -1,13 +1,15 @@
 // GoCalypse lobby board: the home screen's bot menu and Join button, played as
 // a Go board on a grassy island in the logo's lantern river. Each bot kind is a
-// column, marked by its initial in the top frame like a board's coordinates
-// (hover them for the bot's name and what it does), with its Night Market
-// appetite as lanterns under them. Each row is a seat, P2 to P4, in the left
-// frame (you are P1, on the nameplate): a black stone seats that column's bot there, a
-// white stone captures it again. A black stone on Start joins. The line above
-// Start holds the board sizes, 9, 13, 19 and 25, and the line above it the scoring
-// modes: a black stone on either picks one. Under Start, a free row of plain points
-// gives the board a centre row, so it has a tengen: stones played there change nothing.
+// column, three on each side of a free middle one, marked by its initial in the
+// top frame like a board's coordinates (hover them for the bot's name and what it
+// does), with its Night Market appetite as lanterns under them. Each row is a
+// seat, P2 to P4, in the left frame (you are P1, on the nameplate): a black stone
+// seats that column's bot there, a white stone captures it again. The board is
+// 7 x 7, and Start is its tengen: a black stone there joins. The line under Start
+// holds the scoring modes and the one under that the board sizes, 9, 13, 19 and
+// 25, both mirrored round the centre column: a black stone on either picks one.
+// The points left over are free (the middle column's seat points, the Start row
+// beside Start, the last row): stones played there change nothing.
 // Every point wears its own two-look stone, drawn from the tengen outwards by
 // lobbyStones.js; an empty point shows it as the game's hover stone, a placed one
 // shows nothing on hover. The
@@ -60,12 +62,17 @@
   // ---------------------------------------------------------------------------
   const SP = PS.SPACING;
   const SEATS = MAX_BOTS; // one row per seat a bot can take: Player 2 to 4
-  const COLS = BOT_OPTIONS.length; // one column per bot kind
-  const ROWS = SEATS + 4; // the seats, the scoring modes, the board sizes, Start, then a free row
-  const START_ROW = SEATS + 2, START_COL = (COLS - 1) >> 1;
-  const FREE_ROW = ROWS - 1; // plain points under Start: it makes the row count odd, so the board has a centre
-  // The board sizes on the line above Start.
-  const MODE_ROW = SEATS, SIZE_ROW = SEATS + 1;
+  const COLS = BOT_OPTIONS.length + 1; // one column per bot kind, and a free one in the middle: an odd count, so the board has a centre
+  const ROWS = SEATS + 4; // the seats, Start, the scoring modes, the board sizes, then a free row
+  const FREE_COL = COLS >> 1; // the middle column: three bots on each side of it
+  const START_ROW = SEATS, START_COL = FREE_COL; // Start is the tengen
+  const FREE_ROW = ROWS - 1; // plain points at the bottom: it makes the row count odd too
+  const MODE_ROW = SEATS + 1, SIZE_ROW = SEATS + 2;
+  /** A bot's column (its place in BOT_OPTIONS, stepping over the free column), and a column's bot (-1 for the free one). */
+  const colOf = (bot) => (bot < FREE_COL ? bot : bot + 1);
+  const botOf = (col) => (col === FREE_COL ? -1 : col < FREE_COL ? col : col - 1);
+  /** A point that does nothing: the free row, the free column's seat points, the Start row beside Start. */
+  const isFree = (col, row) => row === FREE_ROW || (row === START_ROW && col !== START_COL) || (row < SEATS && col === FREE_COL);
   // One stone for every point, drawn once from the tengen outwards.
   const grown = LS.growStones({ cols: COLS, rows: ROWS });
   const stoneAt = (col, row) => grown.grid[row][col];
@@ -74,11 +81,11 @@
     { mode: "japanese", label: "JP", name: "Japanese", text: "territory plus every prisoner you took; dead groups come off at the end" },
     { mode: "chinese", label: "CN", name: "Chinese", text: "territory plus your side's stones on the board, prisoners don't count; dead groups come off at the end" },
   ].map((m, i) => ({ ...m, col: Math.max(0, Math.min(COLS - 1, START_COL - 1 + i)), row: MODE_ROW }));
-  const SIZES = [9, 13, 19, 25].map((size, i) => ({ size, col: Math.max(0, Math.min(COLS - 1, START_COL - 2 + i)), row: SIZE_ROW }));
+  const SIZES = [9, 13, 19, 25].map((size, i) => ({ size, col: Math.max(0, Math.min(COLS - 1, START_COL + [-2, -1, 1, 2][i])), row: SIZE_ROW })); // two on each side of the centre
   const sizeAt = (col) => SIZES.find((s) => s.col === col);
   const modeAt = (col) => MODES.find((m) => m.col === col);
   const KAYA_MARGIN = 6;
-  const FRAME_TOP = 38, FRAME_LEFT = 38, FRAME_RIGHT = 16, FRAME_BOTTOM = 5; // the top holds your nameplate, then the bot initials and lamps
+  const FRAME_TOP = 38, FRAME_LEFT = 38, FRAME_RIGHT = 16, FRAME_BOTTOM = 2; // the top holds your nameplate, then the bot initials and lamps; the bottom is thin, so the seven-column island is no taller than the six-column one was
   const FRONT = 5; // the deck's front face
   const CLIFF = 3; // earth face under the island's near shore
 
@@ -272,7 +279,7 @@
     // Lamps in the top frame, three under each bot's initials: how much of the Night Market it uses.
     BOT_OPTIONS.forEach((o, c) => {
       for (let i = 0; i < 3; i++) {
-        const lx = px(c) + (i - 1) * 4, ly = LAMP_Y;
+        const lx = px(colOf(c)) + (i - 1) * 4, ly = LAMP_Y;
         if (i < o.items) {
           base.set(lx, ly, C);
           base.set(lx - 1, ly, A); base.set(lx + 1, ly, A); base.set(lx, ly - 1, A); base.set(lx, ly + 1, A);
@@ -325,13 +332,14 @@
   // ---------------------------------------------------------------------------
   // Play state: stones mirror main.js's bot picks, one stone per seat (row)
   // ---------------------------------------------------------------------------
-  const seated = BOT_OPTIONS.map(() => []); // per bot (column): the seats (rows) holding its black stone, oldest first
+  const seated = BOT_OPTIONS.map(() => []); // per bot (its place in BOT_OPTIONS): the seats (rows) holding its black stone, oldest first
   const ownerOf = (seat) => seated.findIndex((have) => have.includes(seat));
   let startStone = false, startAt = 0;
-  const free = new Set(); // "col,row" of the stones played on the free row
+  const free = new Set(); // "col,row" of the stones played on the free points
   let effects = [];
   let hover = null; // {col, row} under the pointer
   let cursor = { col: 0, row: 0 }; // keyboard point, shown while the board has focus
+  let homeCol = 0; // the column the keyboard last chose: up and down keep to it, past the lines that have no point there
   let keyboard = false;
   let message = null, messageUntil = 0;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -339,8 +347,8 @@
 
   /** Brings the stones in line with the picks (joining clears them; the welcome menu shares them). */
   function reconcile(time) {
-    BOT_OPTIONS.forEach((o, col) => {
-      const want = botPicks.get(o.id) || 0, have = seated[col];
+    BOT_OPTIONS.forEach((o, bot) => {
+      const want = botPicks.get(o.id) || 0, have = seated[bot];
       while (have.length > want) have.pop();
       for (let s = 0; have.length < want && s < SEATS; s++) if (ownerOf(s) < 0) have.push(s);
     });
@@ -361,28 +369,27 @@
     requestAnimationFrame(() => { announceEl.textContent = text; });
   }
 
-  function capture(col, row, time) {
-    const have = seated[col];
+  function capture(bot, row, time) {
+    const have = seated[bot], col = colOf(bot);
     have.splice(have.indexOf(row), 1);
-    changePick(BOT_OPTIONS[col].id, -1);
+    changePick(BOT_OPTIONS[bot].id, -1);
     effects.push(PS.captureEffect(col, row, stoneAt(col, row), time));
   }
 
   function act(point, color) {
     if (!point) return;
     const time = now();
-    if (point.row === FREE_ROW) {
+    if (isFree(point.col, point.row)) {
       const key = `${point.col},${point.row}`;
-      if (color === "white") {
+      if (color === "white" || free.has(key)) { // a white stone, or a second black one (a tap), takes it off
         if (!free.delete(key)) return say("No stone here to take off.");
         effects.push(PS.captureEffect(point.col, point.row, stoneAt(point.col, point.row), time));
-        announce("Stone taken off the free row.");
+        announce("Stone taken off the free point.");
         return updateCaption();
       }
-      if (free.has(key)) return say("There is a stone here already.");
       free.add(key);
       effects.push(PS.placeEffect(point.col, point.row, stoneAt(point.col, point.row), time));
-      announce("Stone played on the free row. It changes nothing.");
+      announce("Stone played on a free point. It changes nothing.");
       return updateCaption();
     }
     if (point.row === MODE_ROW) {
@@ -414,12 +421,12 @@
       setTimeout(() => joinButton.click(), reduced.matches ? 0 : 320);
       return updateCaption();
     }
-    const o = BOT_OPTIONS[point.col], have = seated[point.col];
+    const bot = botOf(point.col), o = BOT_OPTIONS[bot], have = seated[bot];
     if (have.includes(point.row) || color === "white") {
       // White captures: the stone clicked, or the column's newest one.
       const seat = have.includes(point.row) ? point.row : have[have.length - 1];
       if (seat === undefined) return say(`No ${o.name} on the board to take off.`);
-      capture(point.col, seat, time);
+      capture(bot, seat, time);
       announce(`${o.name} taken off ${seatName(seat)}.`);
       return updateCaption();
     }
@@ -466,14 +473,14 @@
     let text;
     const p = keyboard ? cursor : hover;
     if (message && now() < messageUntil) text = message;
-    else if (p && p.row === START_ROW) text = startText();
-    else if (p && p.row === FREE_ROW) text = free.has(`${p.col},${p.row}`)
-      ? "A free point with a stone on it: a white stone (right click) takes it off. It changes nothing."
-      : "A free point: play a stone here for fun. It changes nothing; a white stone takes it off again.";
+    else if (p && p.row === START_ROW && p.col === START_COL) text = startText();
+    else if (p && isFree(p.col, p.row)) text = free.has(`${p.col},${p.row}`)
+      ? "A free point with a stone on it: play on it again to take it off. It changes nothing."
+      : "A free point: play a stone here for fun. It changes nothing; play on it again to take it off.";
     else if (p && p.row === SIZE_ROW) text = sizeText(sizeAt(p.col));
     else if (p && p.row === MODE_ROW) text = modeText(modeAt(p.col));
     else if (p) {
-      const o = BOT_OPTIONS[p.col];
+      const o = BOT_OPTIONS[botOf(p.col)];
       text = `${o.name} as ${seatName(p.row)}, ${o.kind.toLowerCase()} (${o.itemsLabel.toLowerCase()}): ${o.desc}`;
     } else {
       const n = pickedTotal();
@@ -486,7 +493,7 @@
     for (const el of labelsEl.children) {
       const row = el.dataset.row === undefined ? -1 : Number(el.dataset.row);
       const col = el.dataset.col === undefined ? -1 : Number(el.dataset.col);
-      el.classList.toggle("hot", !!p && (p.row === row || (p.row !== START_ROW && p.row !== FREE_ROW && p.col === col)));
+      el.classList.toggle("hot", !!p && !isFree(p.col, p.row) && (p.row === row || (p.row < SEATS && p.col === col)));
     }
   }
 
@@ -512,7 +519,7 @@
     // stones: shadows first, then the stones, skipping any a placement is still dropping
     const busy = new Set(effects.filter((e) => e.kind === "place" && !PS.effectDone(e, real, reduced.matches)).map((e) => `${e.x},${e.y}`));
     const stones = [];
-    seated.forEach((have, col) => have.forEach((row) => stones.push({ col, row })));
+    seated.forEach((have, bot) => have.forEach((row) => stones.push({ col: colOf(bot), row })));
     if (startStone) stones.push({ col: START_COL, row: START_ROW });
     const picked = SIZES.find((s) => s.size === boardSizePick());
     if (picked) stones.push({ col: picked.col, row: picked.row });
@@ -545,11 +552,11 @@
     // empty point; over a placed stone nothing at all
     const p = keyboard ? cursor : hover;
     if (p) {
-      const col = p.row === START_ROW ? START_COL : p.col;
-      const taken = p.row < SEATS ? seated[col].includes(p.row)
+      const col = p.col;
+      const taken = isFree(col, p.row) ? free.has(`${col},${p.row}`)
+        : p.row < SEATS ? seated[botOf(col)].includes(p.row)
         : p.row === MODE_ROW ? !!pickedMode && pickedMode.col === col
         : p.row === SIZE_ROW ? !!picked && picked.col === col
-        : p.row === FREE_ROW ? free.has(`${col},${p.row}`)
         : startStone;
       if (!taken) PS.drawHoverStone(surf, G.stoneSprite(stoneAt(col, p.row)), px(col), py(p.row), t, reduced.matches);
       if (keyboard) surf.blitCentered(animFrame("reticle", t), px(col), py(p.row));
@@ -616,14 +623,13 @@
     labelsEl.appendChild(el);
     return el;
   }
-  BOT_OPTIONS.forEach((o, col) => addBotLabel(o, col));
+  BOT_OPTIONS.forEach((o, bot) => addBotLabel(o, colOf(bot)));
   for (let s = 0; s < SEATS; s++) addLabel(`P${s + 2}`, s, py(s) + 0.5);
   addLabel("Bots", null, NAME_Y + 1, "bots-head");
   addLabel("Item buys", null, LAMP_Y + 0.5, "market").title = "How often each bot buys Night Market items: 0 to 3 lit lanterns";
+  addLabel("Start", START_ROW, py(START_ROW) + 0.5, "start");
   addLabel("Scoring", MODE_ROW, py(MODE_ROW) + 0.5, "start");
   addLabel("Size", SIZE_ROW, py(SIZE_ROW) + 0.5, "start");
-  addLabel("Start", START_ROW, py(START_ROW) + 0.5, "start");
-  addLabel("Extra", FREE_ROW, py(FREE_ROW) + 0.5, "start");
   addLabel("P1", null, PLATE.y + PLATE.h / 2, "name");
   Object.assign(plateEl.style, {
     left: `${(PLATE.x / W) * 100}%`,
@@ -641,7 +647,7 @@
     const col = Math.round((nx - gridX) / SP), row = Math.round((ny - gridY) / SP);
     if (col < 0 || col >= COLS || row < 0 || row >= ROWS || (row === SIZE_ROW && !sizeAt(col)) || (row === MODE_ROW && !modeAt(col))) return null;
     if (Math.abs(nx - px(col)) > SP / 2 || Math.abs(ny - py(row)) > SP / 2) return null;
-    return { col: row === START_ROW ? START_COL : col, row };
+    return { col, row };
   }
   canvas.addEventListener("pointermove", (evt) => {
     keyboard = false;
@@ -668,7 +674,7 @@
       evt.preventDefault();
       keyboard = true;
       const row = Math.max(0, Math.min(FREE_ROW, cursor.row + move[1]));
-      let col = row === START_ROW ? START_COL : Math.max(0, Math.min(COLS - 1, (cursor.row === START_ROW && move[1] ? START_COL : cursor.col) + move[0]));
+      let col = move[0] ? Math.max(0, Math.min(COLS - 1, cursor.col + move[0])) : homeCol;
       const line = row === SIZE_ROW ? SIZES : row === MODE_ROW ? MODES : null;
       if (line) {
         // Only its own points are on this line: step along them, or come to the nearest.
@@ -676,6 +682,7 @@
         const near = (c) => line.reduce((best, s) => (Math.abs(s.col - c) < Math.abs(best.col - c) ? s : best), line[0]);
         col = at >= 0 && move[0] ? line[Math.max(0, Math.min(line.length - 1, at + move[0]))].col : near(col).col;
       }
+      if (move[0]) homeCol = col;
       cursor = { col, row };
       updateCaption();
       announce(captionEl.textContent); // the keyboard's point, read out as it moves
@@ -697,7 +704,7 @@
   // lobbyIslets.js hands the caption back with refreshCaption once the pointer leaves an islet.
   const solid = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) solid[i] = region[i] !== R_NONE ? 1 : 0;
-  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, freeRow: FREE_ROW, tengen: grown.tengen, stoneAt, sizes: SIZES, refreshCaption: updateCaption };
+  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, startCol: START_COL, freeRow: FREE_ROW, freeCol: FREE_COL, colOf, tengen: grown.tengen, stoneAt, sizes: SIZES, refreshCaption: updateCaption };
   updateCaption();
 
   function tick() {

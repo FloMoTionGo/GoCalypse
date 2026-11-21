@@ -84,7 +84,7 @@
   // Scene layout (native px)
   // ---------------------------------------------------------------------------
   const WORD_W = cols * P;
-  const MARGIN = 40; // room for the stone lantern and reeds beside the word
+  const MARGIN = 52; // room beside the word: the narrowest river still holds the bot board's island and one lobby islet beside it (lobbyIslets.js CELL_W)
   const MIN_W = WORD_W + 2 * MARGIN;
   const TOP_BANK = 11; // far bank with the garland
   const ROW0_Y = 23; // centre of the top grid row

@@ -32,16 +32,6 @@ test("9x9: the four seats' islands don't run into each other", () => {
   }
 });
 
-test("9x9: the scene draws in the palette, the festival included", () => {
-  const n = 9, scene = P.createScene({ size: n });
-  for (const extra of [{}, { festival: { seed: 3, start: 10 } }, { outLanterns: [0, 1, 2], stoneLanternOut: true }]) {
-    const rgba = scene.render({ board: new Array(n * n).fill(0), effects: [], overlays: [], time: 25, ambientTime: 25, ...extra });
-    let bad = 0;
-    for (let i = 0; i < rgba.length; i += 4) if (!PALETTE.has(`${rgba[i]},${rgba[i + 1]},${rgba[i + 2]}`)) bad++;
-    assert.equal(bad, 0, JSON.stringify(Object.keys(extra)));
-  }
-});
-
 test("9x9: all twelve lanterns can be hunted, and no click box touches a playable point", () => {
   const scene = P.createScene({ size: 9 });
   assert.equal(scene.lanternGoal(false).length, 12);

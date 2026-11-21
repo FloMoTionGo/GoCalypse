@@ -264,26 +264,6 @@ test("lantern festival: nothing shows before it starts or after it ends", () => 
   assert.ok(!sameBytes(draw(scene, during), draw(scene, { ...during, festival })), "while between those it does show");
 });
 
-test("lantern festival: at its height every lantern is on the border, in the palette throughout", () => {
-  for (const n of SIZES) {
-    const scene = P.createScene({ size: n }), W = scene.width, seed = 5, spots = scene.festivalLayout(seed);
-    const festival = { seed, start: 0 };
-    for (let time = 0; time <= P.FESTIVAL_SECONDS; time += 1.5) {
-      assert.equal(offPalette(draw(scene, { ...blank(n), time, ambientTime: time, festival })), 0, `${n}: t=${time} stays in the palette`);
-    }
-    const time = 17, base = { ...blank(n), time, ambientTime: time };
-    const off = draw(scene, base), on = draw(scene, { ...base, festival });
-    for (const q of spots) {
-      let differs = 0;
-      for (let y = q.y - 3; y <= q.y + 3; y++) for (let x = q.x - 3; x <= q.x + 3; x++) {
-        const i = (y * W + x) * 4;
-        if (off[i] !== on[i] || off[i + 1] !== on[i + 1] || off[i + 2] !== on[i + 2]) differs++;
-      }
-      assert.ok(differs >= 12, `${n}: a lantern at ${q.x},${q.y}`);
-    }
-  }
-});
-
 /** The mean brightness of the pixels `keep` accepts. */
 function shine(rgba, W, H, keep) {
   let sum = 0, count = 0;
