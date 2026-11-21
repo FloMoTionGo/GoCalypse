@@ -124,9 +124,18 @@ counts per front, the lower front is your score and the higher breaks ties.
 **GoCalypse**: territory plus your prisoners, never more prisoners than
 territory; whatever stands is alive. **Japanese**: territory plus every
 prisoner. **Chinese**: territory plus your side's stones, no prisoners. Japanese
-and Chinese take dead groups off first (`server/src/rules/deadStones.ts`): only a
-group with too few eyes, inside ground only the other side touches, around which
-that side lives. When in doubt, a group stands.
+and Chinese take dead groups off first (`server/src/rules/deadStones.ts`). Life and
+death are read across **all four colours** at once, not front by front: an eye is
+an empty region walled only by stones of the group's own colour, so stones of
+another colour, of either front, make no eyes for it, and a stone dies in the
+ground of any colour that lives there (a black stone inside transparent's ground
+goes like one inside white's). A group goes when it has too few eyes, lies in
+ground no wider than a settled one, and is nearer to living stones of other
+colours than to living stones of its own. When in doubt, a group stands. On a
+Japanese table each dead stone is a prisoner for the seats of the colour around
+it, on that colour's front; a seat that holds the dead stone's own colour books
+nothing for it. That is more than a stone smothered across the fronts during
+play earns, which scores no prisoner.
 
 ## How bots play it out
 

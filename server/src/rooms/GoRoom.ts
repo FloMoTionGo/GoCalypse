@@ -33,7 +33,7 @@ import {
   viewValue,
 } from "../rules/goRules";
 import { finalResults, SCORING_MODES, ScoringMode, sidesOf, stoneScore, territoryOwners, territoryScore } from "../rules/endgame";
-import { deadStones } from "../rules/deadStones";
+import { deadStonesBy, frontOf, type DeadStone } from "../rules/deadStones";
 import {
   CARD_BASE,
   CARD_CELLS,
@@ -1641,15 +1641,20 @@ export class GoRoom extends Room<GoState> {
     }
   }
 
-  /** Japanese scoring: each dead stone is a prisoner for both seats of the side that held it in, on its front. */
-  private bookDeadAsPrisoners(board: number[], dead: number[]) {
-    for (const at of dead) {
-      for (const view of viewsOf(board[at])) {
-        const mine = viewValue(view, board[at]);
+  /**
+   * Japanese scoring: each dead stone is a prisoner for the seats of every colour it died to
+   * (rules/deadStones.ts), on that colour's front. A seat that holds one of the dead stone's
+   * own colours books nothing for it: not its owner, and not the ally who shares that colour.
+   */
+  private bookDeadAsPrisoners(board: number[], dead: DeadStone[]) {
+    for (const { at, by } of dead) {
+      const own = viewsOf(board[at]).map((view) => viewValue(view, board[at]));
+      for (const colour of by) {
+        const front = frontOf(colour);
         for (const player of this.state.players) {
-          const side = sidesOf(player.color)[view];
-          if (side === mine) continue;
-          if (view === "base") player.basePrisoners += 1;
+          const sides = sidesOf(player.color);
+          if (sides[front] !== colour || own.includes(sides.base) || own.includes(sides.pattern)) continue;
+          if (front === "base") player.basePrisoners += 1;
           else player.patternPrisoners += 1;
         }
       }
@@ -1777,9 +1782,9 @@ export class GoRoom extends Room<GoState> {
     const board = state.board.toArray();
     // Chinese and Japanese tables take dead groups off before counting; the stones stay on
     // the real board for everyone to see, and only the count goes without them.
-    const dead = mode === "gocalypse" ? [] : deadStones(board, state.size);
+    const dead = mode === "gocalypse" ? [] : deadStonesBy(board, state.size);
     const counted = board.slice();
-    for (const at of dead) {
+    for (const { at } of dead) {
       counted[at] = 0;
       state.deadStones.push(at);
     }
