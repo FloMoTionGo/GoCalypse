@@ -58,14 +58,36 @@ const over = async (col, row) => {
   await wait(350);
 };
 
-test("lobby stones: the lobby board has seven rows, a free Extra row under Start, and a tengen at its centre", async () => {
-  const I = await b.ev("(({ rows, cols, startRow, freeRow, tengen }) => ({ rows, cols, startRow, freeRow, tengen }))(window.GoLobbyIsland)");
+test("lobby board: seven columns and seven rows, the middle column free, and Start on the tengen", async () => {
+  const I = await b.ev(`(({ rows, cols, startRow, freeRow, freeCol, tengen, colOf }) =>
+    ({ rows, cols, startRow, freeRow, freeCol, tengen, bots: BOT_OPTIONS.map((_, i) => colOf(i)) }))(window.GoLobbyIsland)`);
   assert.equal(I.rows, 7);
-  assert.equal(I.startRow, 5);
+  assert.equal(I.cols, 7, "six bots and a free column");
+  assert.equal(I.freeCol, 3, "the free column is the middle one");
+  assert.deepEqual(I.bots, [0, 1, 2, 4, 5, 6], "three bots on each side of it");
+  assert.deepEqual(I.tengen, { col: 3, row: 3 }, "a real centre point");
+  assert.equal(I.startRow, 3, "Start is the centre row");
   assert.equal(I.freeRow, 6);
-  assert.equal(I.cols, 6, "one column for each of the six bots");
-  assert.deepEqual(I.tengen, { col: 3, row: 3 }, "six columns have no centre one: a spare seventh is drawn along and cropped, so the tengen is column 4");
-  assert.equal(await b.ev(`document.querySelector('.board-label[data-row="6"]').textContent`), "Extra");
+  assert.equal(await b.ev(`document.querySelector('.board-label[data-row="3"]').textContent`), "Start");
+  assert.equal(await b.ev(`document.querySelector('.board-label[data-row="6"]')`), null, "the free row has no label");
+  assert.deepEqual(await b.ev(`Array.from(document.querySelectorAll('.board-label.bot')).map((el) => Number(el.dataset.col))`), [0, 1, 2, 4, 5, 6], "the bot initials stand over their columns");
+});
+
+test("lobby board: the scoring modes and the sizes sit mirrored round the centre column, under Start", async () => {
+  const I = await b.ev("(({ modes, sizes }) => ({ modes: modes.map((m) => [m.col, m.row]), sizes: sizes.map((s) => [s.col, s.row]) }))(window.GoLobbyIsland)");
+  assert.deepEqual(I.modes, [[2, 4], [3, 4], [4, 4]]);
+  assert.deepEqual(I.sizes, [[1, 5], [2, 5], [4, 5], [5, 5]]);
+});
+
+test("lobby board: a stone on the free column seats nobody, and the column right of it is the fourth bot's", async () => {
+  await rig.clickLobby(3, 0);
+  assert.equal(await b.ev("pickedTotal()"), 0, "no bot seated by the free column");
+  await settle(() => wrongPixels(3, 0), (n) => n === 0, "the free point's stone is there");
+  await rig.clickLobby(3, 0, "right");
+  await rig.clickLobby(4, 0);
+  assert.deepEqual(await b.ev("pickedIds()"), [await b.ev("BOT_OPTIONS[3].id")]);
+  await rig.clickLobby(4, 0, "right");
+  assert.equal(await b.ev("pickedTotal()"), 0);
 });
 
 test("lobby stones: every point wears one of the 16 two-look stones, and none matches the point beside it or above it", async () => {
@@ -132,6 +154,31 @@ test("lobby stones: the free Extra row takes stones for fun, changes no pick, an
   await away();
   await settle(() => snap(1, 6), (h) => h === empty, "and gone again once it has floated off");
   assert.equal(await snap(1, 6), empty, "and gone again");
+});
+
+test("lobby board: only the centre point of the Start row is Start, the points beside it are free", async () => {
+  const caption = () => b.ev("document.getElementById('lobby-caption').textContent");
+  const I = await b.ev("(({ startRow, startCol }) => ({ startRow, startCol }))(window.GoLobbyIsland)");
+  assert.equal(I.startCol, 3);
+  await over(0, I.startRow);
+  assert.match(await caption(), /free point/i, "left of Start");
+  await over(I.startCol, I.startRow);
+  assert.match(await caption(), /^Start/, "the centre point");
+  await away();
+});
+
+test("lobby board: the keyboard keeps its column through the Start row", async () => {
+  const caption = () => b.ev("document.getElementById('lobby-caption').textContent");
+  await b.ev("document.getElementById('lobby-board').focus(); true");
+  for (let i = 0; i < 7; i++) await b.key("ArrowUp");
+  for (let i = 0; i < 7; i++) await b.key("ArrowLeft");
+  for (let i = 0; i < 3; i++) await b.key("ArrowDown");
+  assert.match(await caption(), /free point/i, "column 1 of the Start row is a free point");
+  for (let i = 0; i < 3; i++) await b.key("ArrowRight");
+  assert.match(await caption(), /^Start/, "three steps right is Start");
+  for (let i = 0; i < 3; i++) await b.key("ArrowLeft");
+  await b.key("ArrowUp");
+  assert.match(await caption(), /as Player 4/, "and back up in the first bot's column");
 });
 
 test("lobby stones: the keyboard reaches the free row, and the caption says it is a free point", async () => {
