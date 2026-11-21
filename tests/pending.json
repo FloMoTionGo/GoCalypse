@@ -1,4 +1,65 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "scoring: on a Japanese table a black stone dead in transparent's ground is a prisoner for the transparent seat that is not black",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "scoring: on a Japanese table a gray stone dead in black's ground is a prisoner for the black seat that is not gray",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "scoring: a Chinese table takes a stone dead in another front's ground off, and books no prisoner",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "dead stones, four colours: the 12 Nov replay loses the 27 stones that stand in another colour's ground",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "dead stones, four colours: a stone inside the ground of a colour of the other front is dead",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "dead stones, four colours: stones of two colours inside one ground both go",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "dead stones, four colours: stones of another front make no eyes, so a group between them is dead",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "dead stones, four colours: a twin stone goes when neither of its colours lives there",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "dead stones, four colours: each dead stone names the colours it died to",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "dead stones, four colours: driftwood is a wall for every colour and is never dead",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    }
+  ]
 }
