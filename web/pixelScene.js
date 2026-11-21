@@ -55,10 +55,9 @@
   const AMBIENT_FPS = 10;
   const FESTIVAL_SECONDS = 34; // the Lantern Festival: from the first lantern's rise to the last one's sinking
   const FESTIVAL_DARK_FADE = 3; // seconds the night takes to fall, and to lift
-  const FESTIVAL_DARKNESS = 0.8; // dither coverage of the shade ramp over water, banks and the frame
-  const FESTIVAL_DARKNESS_BOARD = 0.45; // and over the playing surface, where the stones must stay readable
-  const FESTIVAL_LIGHT_R = 24; // how far a festival lantern's light reaches, onto the board too
-  const FESTIVAL_LIGHT = 0.5; // softer than one lantern alone: there are so many
+  const FESTIVAL_DARKNESS = 0.5; // the night: a see-through black layer over the whole scene, this strong at its height
+  const FESTIVAL_LIGHT_R = 24; // how far a festival lantern's glow reaches into the night, onto the board too
+  const STONE_LANTERN_LIGHT_R = 19; // and the stone lantern's, while it burns
   /** The festival's layout seed: the same on every screen, different for each game and each seat that lights one. */
   function festivalSeed(roomId, by) {
     const key = `${roomId}:${by}`;
@@ -1300,6 +1299,9 @@
     const base = buildStatic(L);
     const surf = new G.Surface(W, H);
     const rgba = new Uint8ClampedArray(W * H * 4);
+    // The Lantern Festival's night (applyNight): how much of it each pixel is spared, and what is drawn over it.
+    const nightGlow = new Float32Array(W * H);
+    const nightTop = new Uint8Array(W * H);
     const region = base.region;
     // G.ditherOn's threshold per pixel, for the passes over the whole scene (the
     // storm's shade and the bolts' flash): `bayer[i] < coverage` is ditherOn(x, y, coverage)
@@ -1765,6 +1767,38 @@
       if (el < 0 || el >= FESTIVAL_SECONDS) return 0;
       if (reduced) return 1;
       return Math.min(1, el / FESTIVAL_DARK_FADE, (FESTIVAL_SECONDS - el) / FESTIVAL_DARK_FADE);
+    }
+
+    const NIGHT_GLOW_CORE = 6; // px round a light that the night leaves alone altogether: the lantern itself
+    /** A soft round glow in the night: all of it spared within the core of (cx, cy), none from `radius` on, eased both ways. Glows add up. */
+    function addNightGlow(cx, cy, radius, strength) {
+      const x0 = Math.max(0, Math.floor(cx - radius)), x1 = Math.min(W - 1, Math.ceil(cx + radius));
+      const y0 = Math.max(0, Math.floor(cy - radius)), y1 = Math.min(H - 1, Math.ceil(cy + radius));
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const u = Math.min(1, (radius - Math.hypot(x - cx, y - cy)) / (radius - NIGHT_GLOW_CORE));
+          if (u <= 0) continue;
+          const g = strength * u * u * (3 - 2 * u), i = y * W + x;
+          nightGlow[i] = 1 - (1 - nightGlow[i]) * (1 - g);
+        }
+      }
+    }
+
+    /**
+     * The Lantern Festival's night, laid over the finished frame: a black layer, FESTIVAL_DARKNESS
+     * strong at `night` = 1, the same over every colour (no dither: the one place the scene leaves
+     * its five colours). nightGlow thins it round the lights; what nightTop marks is not under it.
+     */
+    function applyNight(night) {
+      const dark = FESTIVAL_DARKNESS * night;
+      for (let i = 0, k = 0; i < nightGlow.length; i++, k += 4) {
+        if (nightTop[i]) continue;
+        const keep = 1 - dark * (1 - nightGlow[i]);
+        if (keep >= 1) continue;
+        rgba[k] *= keep;
+        rgba[k + 1] *= keep;
+        rgba[k + 2] *= keep;
+      }
     }
 
     /** A festival lantern: rising or sinking it is cut off at its waterline, in a small ring of ripples. */
@@ -2693,7 +2727,7 @@
       for (const fl of floats) {
         const lantern = animFrame("floatLantern", t, fl.fl.phase / 6.28);
         if (!fl.out) drawReflection(fl.x, fl.y + 3, t, 7, false);
-        surf.blitCentered(fl.out ? G.unlitLantern(lantern) : lantern, fl.x, fl.y);
+        surf.blitCentered(fl.out ? ANIMS.floatLantern.frames[0] : lantern, fl.x, fl.y); // out: the same lantern, still, its light and reflection gone
       }
 
       // 3b. the landing's hanging lanterns, then the boats on the wide river
@@ -2851,24 +2885,31 @@
         }
       }
 
-      // 8c. the Lantern Festival's night: everything goes dark, then its lanterns shine out of
-      // it, the only lights that reach the playing surface beside the stone lantern. Under the
-      // hover UI, like the weather, and lighter over the board so the stones stay readable.
+      // 8c. the Lantern Festival: its lanterns. The night itself is laid over the finished frame
+      // (applyNight, at the end), thinned by a soft glow round each of them and round the stone
+      // lantern: the only lights that reach the playing surface.
+      const night = st.festival ? festivalDark(st.festival, time, reduced) : 0;
       if (st.festival) {
-        const night = festivalDark(st.festival, time, reduced);
-        const darkOut = FESTIVAL_DARKNESS * night, darkIn = FESTIVAL_DARKNESS_BOARD * night;
-        for (let i = 0; i < surf.px.length; i++) {
-          const d = noLight[i] ? darkIn : darkOut;
-          if (d > 0 && bayer[i] < d) surf.px[i] = G.SHADE[surf.px[i]];
-        }
-        for (const fl of festivalLanterns) {
-          if (fl.up > 0.4) surf.ramp(G.LIGHT, fl.x, fl.y - 2, FESTIVAL_LIGHT_R, FESTIVAL_LIGHT * fl.up);
-        }
         for (const fl of festivalLanterns.sort((a, b) => a.y - b.y)) drawFestivalLantern(fl, t);
+      }
+      if (night > 0) {
+        nightGlow.fill(0);
+        for (const fl of festivalLanterns) if (fl.up > 0) addNightGlow(fl.x, fl.y - 1, FESTIVAL_LIGHT_R, Math.min(1, fl.up));
+        if (!st.stoneLanternOut) addNightGlow(toro.lightX, toro.lightY, STONE_LANTERN_LIGHT_R, 1);
+        // What is drawn over the night (the hover and its tags) is drawn once on a blank sheet
+        // first, so the night knows every pixel of it, whatever lay under them.
+        const sheet = surf.px;
+        nightTop.fill(G.TRANSPARENT);
+        surf.px = nightTop;
+        drawHover();
+        surf.px = sheet;
+        for (let i = 0; i < nightTop.length; i++) nightTop[i] = nightTop[i] === G.TRANSPARENT ? 0 : 1;
       }
 
       // 9. hover: split preview or powerup reticle, then the highlighted labels
-      if (hover) {
+      drawHover();
+      function drawHover() {
+        if (!hover) return;
         const p = pointToNative(hover.x, hover.y);
         const kind = st.hoverKind || "none";
         const occupied = !!board[hover.y * size + hover.x];
@@ -2890,10 +2931,11 @@
       }
 
       // 9b. the stone lantern, in front of the stones and the hover stone in its corner, its
-      // shine laid over them: unlike every other light, this one reaches the playing surface
+      // shine laid over them: unlike every other light, this one reaches the playing surface.
+      // Turned off it is the same lantern, still, without its shine.
       if (!st.stoneLanternOut) surf.ramp(G.LIGHT, toro.lightX, toro.lightY, 17 + (toroFrame === 1 ? 2 : 0), 0.6);
       surf.blit(G.SPRITES.rock, toro.x - 1, toroFoot - 2);
-      surf.blit(st.stoneLanternOut ? G.unlitLantern(ANIMS.toro.frames[0]) : ANIMS.toro.frames[toroFrame], toro.x, toro.y);
+      surf.blit(ANIMS.toro.frames[st.stoneLanternOut ? 0 : toroFrame], toro.x, toro.y);
 
       // 10. fireflies (never over the playing surface; they sit the storm out)
       if (!weather) {
@@ -2903,7 +2945,9 @@
         }
       }
 
-      return surf.toRGBA(rgba);
+      surf.toRGBA(rgba);
+      if (night > 0) applyNight(night);
+      return rgba;
     }
 
     /** A colour rim traced around a sprite's outline (cream by default: the hover pulse). */
