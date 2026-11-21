@@ -1,41 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "lobby board: seven columns and seven rows, the middle column free, and Start on the tengen",
-      "feature": "welcome-tengen",
-      "tier": "gui",
-      "since": "2026-11-21"
-    },
-    {
-      "test": "lobby board: the scoring modes and the sizes sit mirrored round the centre column, under Start",
-      "feature": "welcome-tengen",
-      "tier": "gui",
-      "since": "2026-11-21"
-    },
-    {
-      "test": "lobby board: a stone on the free column seats nobody, and the column right of it is the fourth bot's",
-      "feature": "welcome-tengen",
-      "tier": "gui",
-      "since": "2026-11-21"
-    },
-    {
-      "test": "home: the empty name field reads YourNameHere",
-      "feature": "welcome-tengen",
-      "tier": "gui",
-      "since": "2026-11-21"
-    },
-    {
-      "test": "lobby board: only the centre point of the Start row is Start, the points beside it are free",
-      "feature": "welcome-tengen",
-      "tier": "gui",
-      "since": "2026-11-21"
-    },
-    {
-      "test": "lobby board: the keyboard keeps its column through the Start row",
-      "feature": "welcome-tengen",
-      "tier": "gui",
-      "since": "2026-11-21"
-    }
-  ]
+  "pending": []
 }
