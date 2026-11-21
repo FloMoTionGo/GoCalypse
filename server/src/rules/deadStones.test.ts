@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardIndex, twinCode } from "./goRules";
+
 
 // Which stones are dead when a Chinese or Japanese table ends: rules/deadStones.ts.
-// A group goes only when it plainly can't live and the side around it plainly does.
-// When in doubt, it stands.
+// A group goes only when it plainly can't live and the colour around it plainly does.
+// When in doubt, it stands. The cases across colours and fronts are in deadStonesFour.test.ts.
 
 const deadStones = (board: number[], size: number): number[] => require("./deadStones").deadStones(board, size);
 
@@ -121,34 +121,6 @@ test("dead stones: it works the same on the pattern front", () => {
     ".......",
     ".......",
   ]), [[1, 1]]);
-});
-
-test("dead stones: a stone of the other front is a wall here, and neither lives nor dies by this ground", () => {
-  // The gray stone at (2, 1) is invisible to the black and white fight: it walls, and borders nobody.
-  assert.deepEqual(deadOf([
-    "....B..",
-    ".WG.B..",
-    "....B..",
-    "BBBBB..",
-    ".......",
-    ".......",
-    ".......",
-  ]), [[1, 1]]);
-});
-
-test("dead stones: a twin stone goes only if it is dead on both of its fronts", () => {
-  const size = 7;
-  const { board } = parse([
-    "....B..",
-    ".W..B..",
-    "....B..",
-    "BBBBB..",
-    ".......",
-    ".......",
-    ".......",
-  ]);
-  board[boardIndex(size, 1, 1)] = twinCode(2); // white and gray: on the pattern front it has only open ground
-  assert.deepEqual(deadStones(board, size), []);
 });
 
 test("dead stones: the same board gives the same answer every time, in board order", () => {

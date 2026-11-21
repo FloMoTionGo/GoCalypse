@@ -89,3 +89,53 @@ test("scoring: bots play every mode to its end", () => {
     assert.equal(m.finished, true, scoring);
   }
 });
+
+// Dead stones across all four colours (tasks/2026-11-21_welcome_lanterns_dead): a stone dies in
+// any other colour's ground, and on a Japanese table it is a prisoner for the seats of the colour
+// around it, on that colour's front, except those who hold the dead stone's own colour.
+
+/** A corner of 16 points walled by `wall`, one `inside` stone in it; four passes end the game. */
+function cornered(scoring: string, wall: number, inside: number) {
+  const room: any = makeRoom({ scoring } as any);
+  seatHumans(room);
+  for (let y = 0; y < 4; y++) put(room, 4, y, wall);
+  for (let x = 0; x <= 4; x++) put(room, x, 4, wall);
+  put(room, 1, 1, inside);
+  for (let i = 0; i < 4; i++) room.applyPass(room.state.turnIndex);
+  assert.equal(room.state.status, "finished");
+  const seat = (color: number) => room.state.players.find((p: any) => p.color === color);
+  return { room, seat };
+}
+
+test("scoring: on a Japanese table a black stone dead in transparent's ground is a prisoner for the transparent seat that is not black", () => {
+  const { room, seat } = cornered("japanese", stoneCode(3, "pattern"), stoneCode(1, "base"));
+  assert.deepEqual(Array.from(room.state.deadStones), [at(1, 1)]);
+  assert.equal(seat(4).patternPrisoners, 1, "white and transparent: the colour around it");
+  assert.equal(seat(3).patternPrisoners, 0, "black and transparent: the dead stone is of its own colour");
+  assert.equal(seat(1).patternPrisoners, 0, "its owner");
+  assert.equal(seat(2).patternPrisoners, 0, "gray: not around it");
+  for (const color of [1, 2, 3, 4]) assert.equal(seat(color).basePrisoners, 0, `seat ${color}: nothing on the base front`);
+  assert.equal(seat(3).patternTerritory, 160, "transparent's corner is whole again");
+});
+
+test("scoring: on a Japanese table a gray stone dead in black's ground is a prisoner for the black seat that is not gray", () => {
+  const { room, seat } = cornered("japanese", stoneCode(1, "base"), stoneCode(2, "pattern"));
+  assert.deepEqual(Array.from(room.state.deadStones), [at(1, 1)]);
+  assert.equal(seat(3).basePrisoners, 1, "black and transparent");
+  assert.equal(seat(1).basePrisoners, 0, "black and gray: the dead stone is of its own colour");
+  assert.equal(seat(2).basePrisoners, 0, "its owner");
+  assert.equal(seat(4).basePrisoners, 0);
+  for (const color of [1, 2, 3, 4]) assert.equal(seat(color).patternPrisoners, 0, `seat ${color}: nothing on the pattern front`);
+});
+
+test("scoring: a Chinese table takes a stone dead in another front's ground off, and books no prisoner", () => {
+  const { room, seat } = cornered("chinese", stoneCode(1, "base"), stoneCode(2, "pattern"));
+  assert.deepEqual(Array.from(room.state.deadStones), [at(1, 1)]);
+  assert.equal(seat(1).baseTerritory, 160, "the open side and the corner");
+  for (const color of [1, 2, 3, 4]) assert.equal(seat(color).basePrisoners + seat(color).patternPrisoners, 0, `seat ${color}`);
+});
+
+test("scoring: a GoCalypse table leaves a stone in another front's ground standing", () => {
+  const { room } = cornered("gocalypse", stoneCode(1, "base"), stoneCode(2, "pattern"));
+  assert.deepEqual(Array.from(room.state.deadStones), []);
+});
