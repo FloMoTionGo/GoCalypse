@@ -1735,7 +1735,7 @@ function scoringFacts(state, yourTwo = "your two totals, one per front", sharers
   const mode = (state && state.scoring) || "gocalypse";
   const counted = {
     gocalypse: ["prisoners", "Prisoners", "Add the stones you captured yourself on that side, but never more than your territory there: with 4 points of ground, 9 prisoners count as 4."],
-    japanese: ["prisoners", "Prisoners", "Add every prisoner you took yourself on that side, with no limit. Each dead stone counts as a prisoner for the players of the colour around it, on that colour's front, unless they hold the dead stone's colour themselves."],
+    japanese: ["prisoners", "Prisoners", "Add every prisoner you took yourself on that side, with no limit. Each dead stone counts as a prisoner for the players of each colour around it, on that colour's front, unless they hold the dead stone's colour themselves."],
     chinese: ["prisoners", "Stones on the board", "Add your side's stones still on the board. Prisoners don't count."],
   }[mode];
   const alive = mode === "gocalypse"

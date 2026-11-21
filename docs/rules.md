@@ -126,15 +126,16 @@ territory; whatever stands is alive. **Japanese**: territory plus every
 prisoner. **Chinese**: territory plus your side's stones, no prisoners. Japanese
 and Chinese take dead groups off first (`server/src/rules/deadStones.ts`). Life and
 death are read across **all four colours** at once, not front by front: an eye is
-an empty region walled only by stones of the group's own colour, so stones of
+an empty region walled only by the group's own stones (and driftwood), so stones of
 another colour, of either front, make no eyes for it, and a stone dies in the
-ground of any colour that lives there (a black stone inside transparent's ground
+ground of any colour that lives there, or between two such colours (a black stone inside transparent's ground
 goes like one inside white's). A group goes when it has too few eyes, lies in
 ground no wider than a settled one, and is nearer to living stones of other
 colours than to living stones of its own. When in doubt, a group stands. On a
-Japanese table each dead stone is a prisoner for the seats of the colour around
+Japanese table each dead stone is a prisoner for the seats of each colour around
 it, on that colour's front; a seat that holds the dead stone's own colour books
-nothing for it. That is more than a stone smothered across the fronts during
+nothing for it. A stone that died between two colours pays both, so a seat that
+holds both counts it once on each of its fronts. That is more than a stone smothered across the fronts during
 play earns, which scores no prisoner.
 
 ## How bots play it out

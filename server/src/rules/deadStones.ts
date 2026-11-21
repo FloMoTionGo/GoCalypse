@@ -1,4 +1,4 @@
-import { boardIndex, isPlayerStone, neighbors, StoneView, viewsOf, viewValue } from "./goRules";
+import { boardIndex, DRIFTWOOD, isPlayerStone, neighbors, StoneView, viewsOf, viewValue } from "./goRules";
 
 // Which stones are dead when a Chinese or Japanese table ends. Nobody is asked:
 // four players can't easily agree, so the server decides, by looking at the
@@ -11,19 +11,21 @@ import { boardIndex, isPlayerStone, neighbors, StoneView, viewsOf, viewValue } f
 // walls. Stones then lived on eyes that another front had built round them.)
 //
 //   1. A group LIVES with two eyes, or one eye of BIG_EYE points or more, which
-//      is room for two. An eye is an empty region walled only by stones that show
-//      the group's own colour (a twin stone shows two).
+//      is room for two. An eye is an empty region walled only by the group's own
+//      stones (a twin stone is in a group of each of its colours) and driftwood.
 //   2. Every other group is WEAK. A weak group lives after all if it has its eyes
-//      once the other weak groups are taken off: the eyes its own stones touch,
-//      not those of a living group it would join. Repeated until nothing changes.
+//      once the other weak groups are taken off: eyes walled by its own stones,
+//      not by a living group of its colour it would then touch. Repeated until
+//      nothing changes.
 //   3. With the remaining weak groups off, every empty point has its nearest
 //      living colour, by steps through empty points; at the same distance, both.
 //   4. A weak group is DEAD when it lies in ground no wider than a settled one
 //      (2 * size, as endgame.isSettled), and none of its stones has its own
 //      colour among the nearest. It died to those nearest colours (`by`).
 //
-// Anything else stands. A twin stone goes only if it is dead in both colours.
-// Driftwood is a wall for everyone.
+// Anything else stands. A twin stone goes only if it is dead in both colours;
+// the plain stones chained to it go without it. Driftwood is a wall for
+// everyone, like the edge of the board.
 
 const BIG_EYE = 6; // an empty region this large can be split into two eyes
 /** The four colours, in the order `by` lists them. */
@@ -144,20 +146,24 @@ function read(board: ArrayLike<number>, size: number): Reading {
   return { groups, regions, regionAt };
 }
 
-/** An eye of `colour`: every stone on the region's border shows that colour. */
-function isEye(board: ArrayLike<number>, region: Region, colour: string): boolean {
-  if (region.stones.size === 0) return false;
-  for (const at of region.stones) if (!coloursOf(board[at]).includes(colour)) return false;
-  return true;
+/** An eye of the group `own`: every stone on the region's border is one of its stones, driftwood aside. */
+function isEye(board: ArrayLike<number>, region: Region, own: Set<number>): boolean {
+  let walled = false;
+  for (const at of region.stones) {
+    if (board[at] === DRIFTWOOD) continue;
+    if (!own.has(at)) return false;
+    walled = true;
+  }
+  return walled;
 }
 
-/** Two eyes, or one with room for two, among the regions these stones of `colour` touch. */
-function hasEyes(board: ArrayLike<number>, size: number, reading: Reading, colour: string, points: number[]): boolean {
-  const eyes = new Set<number>();
+/** Two eyes, or one with room for two, among the regions the group's stones touch on this board. */
+function hasEyes(board: ArrayLike<number>, size: number, reading: Reading, points: number[]): boolean {
+  const eyes = new Set<number>(), own = new Set(points);
   for (const at of points) {
     for (const next of around(size, at)) {
       const r = reading.regionAt[next];
-      if (r === -1 || eyes.has(r) || !isEye(board, reading.regions[r], colour)) continue;
+      if (r === -1 || eyes.has(r) || !isEye(board, reading.regions[r], own)) continue;
       if (reading.regions[r].points.length >= BIG_EYE) return true;
       eyes.add(r);
     }
@@ -180,7 +186,7 @@ export function deadStonesBy(board: ArrayLike<number>, size: number): DeadStone[
   const { groups } = reading;
   const weak = new Set<number>();
   groups.forEach((group, g) => {
-    if (!hasEyes(board, size, reading, group.colour, group.points)) weak.add(g);
+    if (!hasEyes(board, size, reading, group.points)) weak.add(g);
   });
 
   // 2. A weak group with its eyes once the other weak groups are off lives after all.
@@ -189,7 +195,7 @@ export function deadStonesBy(board: ArrayLike<number>, size: number): DeadStone[
     for (const g of weak) {
       const others = Array.from(weak).filter((o) => o !== g);
       const alone = without(board, groups, others);
-      if (hasEyes(alone, size, read(alone, size), groups[g].colour, groups[g].points)) saved.push(g);
+      if (hasEyes(alone, size, read(alone, size), groups[g].points)) saved.push(g);
     }
     if (!saved.length) break;
     for (const g of saved) weak.delete(g);
@@ -233,12 +239,13 @@ export function deadStonesBy(board: ArrayLike<number>, size: number): DeadStone[
   const diedTo = new Map<number, Set<string>[]>(); // point -> the nearest colours, once per colour of its that died
   for (const g of weak) {
     const group = groups[g];
-    if (group.points.some((at) => settled[at] !== 0)) continue; // a twin of it still stands on its other colour
-    const region = ground.regions[ground.regionAt[group.points[0]]];
-    if (region.points.length > 2 * size) continue;
-    if (group.points.some((at) => nearest[at].size === 0 || nearest[at].has(group.colour))) continue;
+    // A twin of it may still stand, on its other colour: the stones that are off are judged without it.
+    const off = group.points.filter((at) => settled[at] === 0);
+    if (!off.length) continue;
+    if (off.some((at) => ground.regions[ground.regionAt[at]].points.length > 2 * size)) continue;
+    if (off.some((at) => nearest[at].size === 0 || nearest[at].has(group.colour))) continue;
     const by = new Set<string>();
-    for (const at of group.points) for (const c of nearest[at]) by.add(c);
+    for (const at of off) for (const c of nearest[at]) by.add(c);
     for (const at of group.points) {
       if (!diedTo.has(at)) diedTo.set(at, []);
       diedTo.get(at)!.push(by);
