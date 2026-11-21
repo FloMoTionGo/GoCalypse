@@ -1,4 +1,35 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "dead stones, four colours: a stone inside a wall's only ground is dead, though its own colour stands beyond the wall",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "dead stones, four colours: a stone in one of a group's two eyes is dead, whoever stands outside the group",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "dead stones, four colours: driftwood in an eye's wall leaves it an eye",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "dead stones, four colours: plain stones chained to a twin die without it when the twin's other colour lives",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    },
+    {
+      "test": "dead stones, four colours: a twin in the wall of its own colour's eye keeps that eye",
+      "feature": "dead-four-colours",
+      "tier": "server",
+      "since": "2026-11-21"
+    }
+  ]
 }

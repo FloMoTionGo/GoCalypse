@@ -176,3 +176,128 @@ test("dead stones, four colours: a 25x25 board of many small groups in four colo
   assert.deepEqual(board, before);
   assert.ok(Date.now() - t0 < 500, `${Date.now() - t0} ms`);
 });
+
+// From the review of the first cut (tasks/2026-11-21_welcome_lanterns_dead): boards it got wrong.
+
+test("dead stones, four colours: a stone inside a wall's only ground is dead, though its own colour stands beyond the wall", () => {
+  assert.deepEqual(deadOf([
+    ".....BW..",
+    ".....BW.B",
+    ".....BW..",
+    ".....BW..",
+    ".....BWWW",
+    ".....BBBB",
+    ".........",
+    ".........",
+    ".........",
+  ]), [[8, 1]]);
+  assert.deepEqual(deadOf([
+    "....B.W..",
+    "....B.W.B",
+    "....B.W..",
+    "....B.W..",
+    "....B.WWW",
+    "....B....",
+    "....BBBBB",
+    ".........",
+    ".........",
+  ]), [[8, 1]], "and with a neutral line between the two walls");
+});
+
+test("dead stones, four colours: a stone in one of a group's two eyes is dead, whoever stands outside the group", () => {
+  for (const outside of ["B", "G"]) {
+    assert.deepEqual(deadOf([
+      ".........",
+      ".OOOOOOO.",
+      ".OWWWWWO.",
+      ".OW.WB.WO",
+      ".OWWWWWO.",
+      ".OOOOOOO.",
+      ".........",
+      ".........",
+      ".........",
+    ].map((row) => row.replace(/O/g, outside))), [[5, 3]], `${outside} outside`);
+  }
+});
+
+test("dead stones, four colours: driftwood in an eye's wall leaves it an eye", () => {
+  const eyes = parse([
+    "W.W.WB...",
+    "WWWWWB...",
+    "BBBBBB...",
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+  ]);
+  eyes.board[boardIndex(eyes.size, 4, 0)] = 9;
+  assert.deepEqual(deadStones(eyes.board, eyes.size), [], "two eyes, one of them walled by driftwood");
+  const wall = parse([
+    "...W.....",
+    ".B.W.....",
+    "...W.....",
+    "WWWW.....",
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+  ]);
+  wall.board[boardIndex(wall.size, 3, 2)] = 9;
+  assert.deepEqual(deadStones(wall.board, wall.size), [boardIndex(wall.size, 1, 1)], "a wall with driftwood in it still holds its ground");
+});
+
+test("dead stones, four colours: plain stones chained to a twin die without it when the twin's other colour lives", () => {
+  const { board, size } = parse([
+    "....B....",
+    ".W..B....",
+    ".W..B....",
+    "BWBBB....",
+    "GGGB.....",
+    "G.GB.....",
+    "GGGB.....",
+    "G.GB.....",
+    "GGGB.....",
+  ]);
+  board[boardIndex(size, 1, 3)] = twinCode(2); // white and gray: its gray lives on two eyes below
+  assert.deepEqual(deadStones(board, size), [boardIndex(size, 1, 1), boardIndex(size, 1, 2)]);
+});
+
+test("dead stones, four colours: a twin in the wall of its own colour's eye keeps that eye", () => {
+  const { board, size } = parse([
+    "WWWWWB...",
+    "W.W.WB...",
+    "WWWWWB...",
+    "BBBBBB...",
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+  ]);
+  board[boardIndex(size, 1, 0)] = twinCode(2);
+  assert.deepEqual(deadStones(board, size), [], "17 points inside black's wall: only the two eyes save it");
+  board[boardIndex(size, 1, 0)] = 1; // a black stone there instead: white takes it and has its two eyes
+  assert.deepEqual(deadStones(board, size), [boardIndex(size, 1, 0)], "a black stone in that wall is the dead one");
+});
+
+test("dead stones, four colours: stones between two living colours died to both, in the colours' order", () => {
+  const { board, size } = parse([
+    "...BW........",
+    "...BW........",
+    "GGGBW........",
+    "G.GWW........",
+    "GGGW.........",
+    "G.GW.........",
+    "GGGW.........",
+    "WWWW.........",
+    ".............",
+    ".............",
+    ".............",
+    ".............",
+    ".............",
+  ]);
+  assert.deepEqual(deadStonesBy(board, size), [0, 1, 2].map((y) => ({ at: boardIndex(size, 3, y), by: ["white", "gray"] })));
+});
