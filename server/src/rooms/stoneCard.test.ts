@@ -20,6 +20,7 @@ import {
   STONE_CARD_NAME,
 } from "../rules/stoneCard";
 import { BOT_CARD_STONES, chooseCardUpgrade, planCard } from "../bots/card";
+import { chooseAction } from "../bots/index";
 import { Rng } from "../bots/rng";
 import { BotView } from "../bots/scoring";
 import { heron, magpie, reed } from "../bots/styles";
@@ -326,6 +327,31 @@ test("a bot keeps a card below 5 stones, and plays one with 5 where it pays", ()
   assert.ok(plan.target.x >= 1 && plan.target.x <= 7 && plan.target.y >= 1 && plan.target.y <= 7);
   // Once the table starts passing, even a growing card is played.
   assert.ok(planCard({ ...growing, passes: 1 }, magpie()));
+});
+
+test("a bot plays a Kata of two stones early when its shape does more than its stones would one turn at a time", () => {
+  // Seven white stones in a ring, walled in by black, on two liberties: the
+  // point inside the ring and the one at its top-left corner. One stone at a
+  // time, white answers in between; the two together take the ring.
+  const size = 9;
+  const board: number[] = new Array(size * size).fill(0);
+  const put = (code: number, points: number[][]) => {
+    for (const [x, y] of points) board[boardIndex(size, x, y)] = code;
+  };
+  put(2, [[5, 4], [6, 4], [6, 5], [6, 6], [5, 6], [4, 6], [4, 5]]);
+  put(1, [[5, 3], [6, 3], [7, 4], [7, 5], [7, 6], [6, 7], [5, 7], [4, 7], [3, 6], [3, 5]]);
+  const corner = [0, 0, 0, 0, CARD_BASE, 0, 0, 0, CARD_BASE]; // the centre, and the point below and right of it
+  const ring = botView({ board, card: corner });
+
+  const plan = planCard(ring, magpie());
+  assert.deepEqual(plan && plan.target, { x: 4, y: 4 });
+  const action = chooseAction(ring, magpie(), new Rng(5));
+  assert.deepEqual(action, { kind: "powerup", id: STONE_CARD, target: { x: 4, y: 4 } });
+
+  // One stone is a move, not a shape: that card waits for its second.
+  assert.equal(planCard(botView({ board, card: [0, 0, 0, 0, CARD_BASE, 0, 0, 0, 0] }), magpie()), null);
+  // And two stones on open ground do nothing two moves would not: kept, to grow.
+  assert.equal(planCard(botView({ card: corner }), magpie()), null);
 });
 
 // ---- snapshots ----------------------------------------------------------------------
