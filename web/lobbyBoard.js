@@ -339,6 +339,7 @@
   let effects = [];
   let hover = null; // {col, row} under the pointer
   let cursor = { col: 0, row: 0 }; // keyboard point, shown while the board has focus
+  let homeCol = 0; // the column the keyboard last chose: up and down keep to it, past the lines that have no point there
   let keyboard = false;
   let message = null, messageUntil = 0;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -380,13 +381,12 @@
     const time = now();
     if (isFree(point.col, point.row)) {
       const key = `${point.col},${point.row}`;
-      if (color === "white") {
+      if (color === "white" || free.has(key)) { // a white stone, or a second black one (a tap), takes it off
         if (!free.delete(key)) return say("No stone here to take off.");
         effects.push(PS.captureEffect(point.col, point.row, stoneAt(point.col, point.row), time));
         announce("Stone taken off the free point.");
         return updateCaption();
       }
-      if (free.has(key)) return say("There is a stone here already.");
       free.add(key);
       effects.push(PS.placeEffect(point.col, point.row, stoneAt(point.col, point.row), time));
       announce("Stone played on a free point. It changes nothing.");
@@ -475,8 +475,8 @@
     if (message && now() < messageUntil) text = message;
     else if (p && p.row === START_ROW && p.col === START_COL) text = startText();
     else if (p && isFree(p.col, p.row)) text = free.has(`${p.col},${p.row}`)
-      ? "A free point with a stone on it: a white stone (right click) takes it off. It changes nothing."
-      : "A free point: play a stone here for fun. It changes nothing; a white stone takes it off again.";
+      ? "A free point with a stone on it: play on it again to take it off. It changes nothing."
+      : "A free point: play a stone here for fun. It changes nothing; play on it again to take it off.";
     else if (p && p.row === SIZE_ROW) text = sizeText(sizeAt(p.col));
     else if (p && p.row === MODE_ROW) text = modeText(modeAt(p.col));
     else if (p) {
@@ -493,7 +493,7 @@
     for (const el of labelsEl.children) {
       const row = el.dataset.row === undefined ? -1 : Number(el.dataset.row);
       const col = el.dataset.col === undefined ? -1 : Number(el.dataset.col);
-      el.classList.toggle("hot", !!p && (p.row === row || (p.row < SEATS && p.col === col)));
+      el.classList.toggle("hot", !!p && !isFree(p.col, p.row) && (p.row === row || (p.row < SEATS && p.col === col)));
     }
   }
 
@@ -674,7 +674,7 @@
       evt.preventDefault();
       keyboard = true;
       const row = Math.max(0, Math.min(FREE_ROW, cursor.row + move[1]));
-      let col = Math.max(0, Math.min(COLS - 1, cursor.col + move[0]));
+      let col = move[0] ? Math.max(0, Math.min(COLS - 1, cursor.col + move[0])) : homeCol;
       const line = row === SIZE_ROW ? SIZES : row === MODE_ROW ? MODES : null;
       if (line) {
         // Only its own points are on this line: step along them, or come to the nearest.
@@ -682,6 +682,7 @@
         const near = (c) => line.reduce((best, s) => (Math.abs(s.col - c) < Math.abs(best.col - c) ? s : best), line[0]);
         col = at >= 0 && move[0] ? line[Math.max(0, Math.min(line.length - 1, at + move[0]))].col : near(col).col;
       }
+      if (move[0]) homeCol = col;
       cursor = { col, row };
       updateCaption();
       announce(captionEl.textContent); // the keyboard's point, read out as it moves

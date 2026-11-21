@@ -1,29 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "lobby board: the keyboard comes back to its own column after the Scoring and Size rows",
-      "feature": "welcome-tengen",
-      "tier": "gui",
-      "since": "2026-11-21"
-    },
-    {
-      "test": "lobby board: a free point lights no row label",
-      "feature": "welcome-tengen",
-      "tier": "gui",
-      "since": "2026-11-21"
-    },
-    {
-      "test": "lobby board: a second black stone on a free point takes its stone off again",
-      "feature": "welcome-tengen",
-      "tier": "gui",
-      "since": "2026-11-21"
-    },
-    {
-      "test": "home: the narrowest river still has water for a lobby islet beside the main island",
-      "feature": "welcome-tengen",
-      "tier": "gui",
-      "since": "2026-11-21"
-    }
-  ]
+  "pending": []
 }
