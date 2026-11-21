@@ -1771,14 +1771,29 @@
 
     const NIGHT_GLOW_CORE = 6; // px round a light that the night leaves alone altogether: the lantern itself
     /** A soft round glow in the night: all of it spared within the core of (cx, cy), none from `radius` on, eased both ways. Glows add up. */
+    const glowStamps = new Map(); // radius -> the glow's falloff, worked out once: (2r + 1) squared, row by row
+    function glowStamp(radius) {
+      if (glowStamps.has(radius)) return glowStamps.get(radius);
+      const side = 2 * radius + 1, stamp = new Float32Array(side * side);
+      for (let y = 0; y < side; y++) {
+        for (let x = 0; x < side; x++) {
+          const u = Math.min(1, (radius - Math.hypot(x - radius, y - radius)) / (radius - NIGHT_GLOW_CORE));
+          if (u > 0) stamp[y * side + x] = u * u * (3 - 2 * u);
+        }
+      }
+      glowStamps.set(radius, stamp);
+      return stamp;
+    }
     function addNightGlow(cx, cy, radius, strength) {
-      const x0 = Math.max(0, Math.floor(cx - radius)), x1 = Math.min(W - 1, Math.ceil(cx + radius));
-      const y0 = Math.max(0, Math.floor(cy - radius)), y1 = Math.min(H - 1, Math.ceil(cy + radius));
+      cx = Math.round(cx); cy = Math.round(cy);
+      const side = 2 * radius + 1, stamp = glowStamp(radius);
+      const x0 = Math.max(0, cx - radius), x1 = Math.min(W - 1, cx + radius);
+      const y0 = Math.max(0, cy - radius), y1 = Math.min(H - 1, cy + radius);
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
-          const u = Math.min(1, (radius - Math.hypot(x - cx, y - cy)) / (radius - NIGHT_GLOW_CORE));
-          if (u <= 0) continue;
-          const g = strength * u * u * (3 - 2 * u), i = y * W + x;
+          const g = strength * stamp[(y - cy + radius) * side + (x - cx + radius)];
+          if (g <= 0) continue;
+          const i = y * W + x;
           nightGlow[i] = 1 - (1 - nightGlow[i]) * (1 - g);
         }
       }
@@ -2898,11 +2913,17 @@
         if (!st.stoneLanternOut) addNightGlow(toro.lightX, toro.lightY, STONE_LANTERN_LIGHT_R, 1);
         // What is drawn over the night (the hover and its tags) is drawn once on a blank sheet
         // first, so the night knows every pixel of it, whatever lay under them.
+        // The stone lantern stands in front of the hover, so its pixels come off the sheet again.
         const sheet = surf.px;
         nightTop.fill(G.TRANSPARENT);
         surf.px = nightTop;
-        drawHover();
-        surf.px = sheet;
+        try {
+          drawHover();
+          surf.blit(G.SPRITES.rock, toro.x - 1, toroFoot - 2, { color: G.TRANSPARENT });
+          surf.blit(ANIMS.toro.frames[st.stoneLanternOut ? 0 : toroFrame], toro.x, toro.y, { color: G.TRANSPARENT });
+        } finally {
+          surf.px = sheet;
+        }
         for (let i = 0; i < nightTop.length; i++) nightTop[i] = nightTop[i] === G.TRANSPARENT ? 0 : 1;
       }
 
