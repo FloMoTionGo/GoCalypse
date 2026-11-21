@@ -8,7 +8,9 @@ import { isOnBoard, Point, stoneCode, StoneView } from "./goRules";
 // fireflies -- may switch a stone to their other front or take it off again
 // (no refund), and playing it takes a turn: all its stones land on the board at
 // once, around a centre point the player picks, in the card's own orientation
-// (no rotation).
+// (no rotation). "At once" is what landCard below makes true: a stone that
+// cannot land yet is tried again after the others, so what a shape does never
+// depends on which of its stones happens to be the centre.
 //
 // PlayerState.card holds the 3x3 grid row by row (index = (dy + 1) * 3 + dx + 1),
 // each cell one of CARD_EMPTY / CARD_BASE / CARD_PATTERN: which of the owner's
@@ -59,6 +61,24 @@ export function nextStoneCost(card: ArrayLike<number>): number | null {
  * from its top-left corner. Card indices.
  */
 export const LANDING_ORDER = [CARD_CENTRE, 0, 1, 2, 5, 8, 7, 6, 3];
+
+/**
+ * Lands a card's stones as one play. `land` puts one stone down and says
+ * whether it could. The stones go in the order given, and the ones refused are
+ * tried again, round after round, for as long as a round lands any: a stone
+ * with no liberty of its own may have one, or take something, once its
+ * neighbours from the same card are down. Returns how many landed.
+ */
+export function landCard<S>(stones: readonly S[], land: (stone: S) => boolean): number {
+  let waiting = stones.slice();
+  let landed = 0;
+  for (;;) {
+    const refused = waiting.filter((stone) => !land(stone));
+    landed += waiting.length - refused.length;
+    if (refused.length === 0 || refused.length === waiting.length) return landed;
+    waiting = refused;
+  }
+}
 
 /**
  * Where each of the card's stones would land for a centre point, in landing

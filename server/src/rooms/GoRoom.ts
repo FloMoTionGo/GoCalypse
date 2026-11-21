@@ -40,6 +40,7 @@ import {
   CARD_EMPTY,
   CARD_PATTERN,
   cardLandings,
+  landCard,
   cardStones,
   cellFor,
   newCard,
@@ -2073,10 +2074,12 @@ export class GoRoom extends Room<GoState> {
 
   /**
    * Plays the Stone Card as the turn: its stones land centre first, then the
-   * ring clockwise from the top-left, each as if placed on its own. A stone
-   * whose point is taken (or burning, fogged, a rival's lily pad, off the
-   * board, or without liberties) is simply not placed, and whatever stands
-   * there is left alone. Tried out on a copy first, so a card that would land
+   * ring clockwise from the top-left, each as if placed on its own, and a
+   * stone that could not land is tried again after the others (landCard), so
+   * the order never decides what the shape does. A stone whose point is still
+   * taken then (or burning, fogged, a rival's lily pad, off the board, or
+   * without liberties) is simply not placed, and whatever stands there is
+   * left alone. Tried out on a copy first, so a card that would land
    * nothing, or bring back an earlier board (ko), changes nothing at all.
    */
   private applyPlayCard(playerIndex: number, t: { x: number; y: number } | undefined): string | null {
@@ -2092,14 +2095,13 @@ export class GoRoom extends Room<GoState> {
     const landings = cardLandings(card, centre, player.color, size);
 
     const trial = this.state.board.toArray();
-    let landed = 0;
     let retakes = false;
-    for (const s of landings) {
+    const landed = landCard(landings, (s) => {
       const took = this.landStone(trial, player.color, s.x, s.y, s.code);
-      if (took === null) continue;
-      landed += 1;
+      if (took === null) return false;
       if (this.kos.blocks(boardIndex(size, s.x, s.y), took, this.state.turnCount)) retakes = true;
-    }
+      return true;
+    });
     if (landed === 0) return "None of the card's stones would land there.";
     if (this.positions.repeats(trial)) return "Ko: that would bring back a board position that has stood before.";
     if (retakes) {
@@ -2108,10 +2110,12 @@ export class GoRoom extends Room<GoState> {
 
     // Judged as one play above, so no stone is refused on its own for ko.
     let captured = 0;
-    for (const s of landings) {
+    landCard(landings, (s) => {
       const took = this.tryPlaceStone(playerIndex, s.x, s.y, s.code, false);
-      if (typeof took === "number") captured += took;
-    }
+      if (typeof took !== "number") return false;
+      captured += took;
+      return true;
+    });
     player.powerups.splice(player.powerups.indexOf(STONE_CARD), 1);
     player.card.clear();
 

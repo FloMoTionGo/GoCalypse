@@ -1,17 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "a Kata stone that could not land gets another try once the card's other stones are down",
-      "feature": "kata-second-try",
-      "tier": "server",
-      "since": "2026-11-21"
-    },
-    {
-      "test": "a bot reads its Kata with the second try: centred inside a ring when that is how its shape lies",
-      "feature": "kata-second-try",
-      "tier": "server",
-      "since": "2026-11-21"
-    }
-  ]
+  "pending": []
 }

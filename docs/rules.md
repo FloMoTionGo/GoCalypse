@@ -245,8 +245,11 @@ under it.
 Playing the card takes your turn: pick it, and a see-through copy of its stones
 follows the pointer over the board (never rotated). The point you click takes
 the centre stone. The stones then land centre first, then the ring clockwise
-from its top-left, each like a stone of its own: captures count and pay, but a
-stone whose point is taken, burning, fogged, under someone else's lily pad, off
+from its top-left, each like a stone of its own: captures count and pay. A stone
+that cannot land yet is **tried again** after the others, for as long as any of
+them still lands, so the card works as one play: two stones that fill a group's
+last two liberties take it, whichever of them is the centre. A stone whose point
+is still taken then, or burning, fogged, under someone else's lily pad, off
 the board or without liberties is simply **not placed**, and whatever stands
 there is left alone. A card that would land nothing, or bring back an earlier
 board (ko), or an empty card, is refused and kept. Everyone can see everyone's card beside their

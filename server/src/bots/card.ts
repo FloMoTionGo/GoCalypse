@@ -1,5 +1,5 @@
 import { applyCaptures, boardIndex, Point } from "../rules/goRules";
-import { CARD_CELLS, CARD_EMPTY, cardLandings, cardStones, nextStoneCost, STONE_CARD } from "../rules/stoneCard";
+import { CARD_CELLS, CARD_EMPTY, cardLandings, cardStones, landCard, nextStoneCost, STONE_CARD } from "../rules/stoneCard";
 import { Rng } from "./rng";
 import { BotView, pointOf, scoreMove } from "./scoring";
 import { Style } from "./styles";
@@ -68,7 +68,9 @@ function cardReady(view: BotView, style: Style, card: number[]): boolean {
 
 /**
  * The best centre for the card, scored as its stones landing one after the
- * other, each judged like a move on the board the ones before it left. Null
+ * other, each judged like a move on the board the ones before it left, and a
+ * stone that cannot land yet tried again after the others, as the room plays
+ * it (rules/stoneCard.ts landCard). Null
  * while the bot would rather keep the card, or when no stone would land.
  */
 export function planCard(view: BotView, style: Style): CardPlan | null {
@@ -86,18 +88,17 @@ export function planCard(view: BotView, style: Style): CardPlan | null {
     // The card's stones are never twins, whatever wick is lit.
     const trial: BotView = { ...view, board, twin: false };
     let score = 0;
-    let landed = 0;
     let apart = 0; // what the same stones are worth one by one, on the board as it stands
-    for (const s of cardLandings(card, centre, view.color, size)) {
+    const landed = landCard(cardLandings(card, centre, view.color, size), (s) => {
       const axis = s.code > 4 ? "pattern" : "base";
       const value = scoreMove(trial, s.x, s.y, axis, style);
-      if (value === null) continue;
+      if (value === null) return false;
       if (early) apart += Math.max(0, scoreMove({ ...view, twin: false }, s.x, s.y, axis, style) ?? 0);
       board[boardIndex(size, s.x, s.y)] = s.code;
       applyCaptures(board, size, s.x, s.y, s.code, (i) => view.isWarded(i));
       score += value;
-      landed += 1;
-    }
+      return true;
+    });
     if (landed === 0 || view.repeats?.(board)) continue;
     if (early && (landed < stones || score <= apart)) continue; // not the whole shape, or nothing its stones would not do singly
     if (!best || score > best.score) best = { target: centre, score };
