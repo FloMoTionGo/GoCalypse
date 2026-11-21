@@ -85,6 +85,19 @@ test("home: the empty name field reads YourNameHere", async () => {
   assert.equal(await b.ev("nameInput.getAttribute('placeholder')"), "YourNameHere");
 });
 
+test("home: the narrowest river still has water for a lobby islet beside the main island", async () => {
+  await b.cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 1340, deviceScaleFactor: 1, mobile: false });
+  await wait(500);
+  try {
+    const g = await b.ev("(({ W, islandX, islandW }) => ({ W, islandX, islandW }))(window.GoLogo.geometry())");
+    const slots = await b.ev("window.GoLobbyIsletsCore.layoutSlots(window.GoLogo.geometry()).length");
+    assert.ok(slots >= 1, `${slots} slots on a river ${g.W} wide with the island at ${g.islandX}, ${g.islandW} wide`);
+  } finally {
+    await b.cdp("Emulation.clearDeviceMetricsOverride", {});
+    await wait(300);
+  }
+});
+
 test("home: every button, link, input and canvas a user can reach has an accessible name", async () => {
   const unnamed = await b.ev(`Array.from(document.querySelectorAll("button, a[href], input, [role=button], canvas[tabindex]"))
     .filter((el) => !el.closest("[hidden]") && el.getAttribute("aria-hidden") !== "true" && el.tabIndex >= 0)

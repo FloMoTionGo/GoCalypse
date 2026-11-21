@@ -1,6 +1,6 @@
 // The lobby board's stones (tasks/2026-11-11_lobby_hover_stones), in a real browser: seven
-// rows (a free one under Start gives the board a tengen), a random two-look stone at every
-// point, never the same beside or above it, the game's hover stone over an empty point and
+// rows and seven columns with Start on the tengen (tasks/2026-11-21_welcome_lanterns_dead), a
+// random two-look stone at every point, never the same beside or above it, the game's hover stone over an empty point and
 // nothing at all over a placed one. Tests in this file share one page, and run in order.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -179,6 +179,64 @@ test("lobby board: the keyboard keeps its column through the Start row", async (
   for (let i = 0; i < 3; i++) await b.key("ArrowLeft");
   await b.key("ArrowUp");
   assert.match(await caption(), /as Player 4/, "and back up in the first bot's column");
+});
+
+test("lobby board: a bot right of the free column is drawn in its own column, from the board and from the bot menu", async () => {
+  await away();
+  await rig.clickLobby(4, 0);
+  await settle(() => wrongPixels(4, 0), (n) => n === 0, "the fourth bot's stone stands on column 5");
+  assert.ok((await wrongPixels(3, 0)) > 20, "and no stone on the free column beside it");
+  await rig.clickLobby(4, 0, "right");
+  await b.ev("changePick(BOT_OPTIONS[5].id, 1); true"); // as the welcome dialog's bot menu does
+  await settle(() => wrongPixels(6, 0), (n) => n === 0, "the sixth bot's stone stands on the last column");
+  await b.ev("changePick(BOT_OPTIONS[5].id, -1); true");
+  await settle(() => b.ev("pickedTotal()"), (n) => n === 0, "and off again");
+});
+
+test("lobby board: the keyboard comes back to its own column after the Scoring and Size rows", async () => {
+  const caption = () => b.ev("document.getElementById('lobby-caption').textContent");
+  const home = async () => {
+    await b.ev("document.getElementById('lobby-board').focus(); true");
+    for (let i = 0; i < 7; i++) await b.key("ArrowUp");
+    for (let i = 0; i < 7; i++) await b.key("ArrowLeft");
+  };
+  await home();
+  for (let i = 0; i < 3; i++) await b.key("ArrowRight");
+  for (let i = 0; i < 3; i++) await b.key("ArrowDown");
+  assert.match(await caption(), /^Start/, "down the middle column to Start");
+  await b.key("ArrowDown");
+  assert.match(await caption(), /^Japanese scoring/, "the mode under Start");
+  await b.key("ArrowDown"); // the Size row has no point under Start: the nearest one
+  assert.match(await caption(), /board/, "a size");
+  await b.key("ArrowUp");
+  await b.key("ArrowUp");
+  assert.match(await caption(), /^Start/, "and back up on Start, not beside it");
+  await home();
+  for (let i = 0; i < 6; i++) await b.key("ArrowDown");
+  for (let i = 0; i < 6; i++) await b.key("ArrowUp");
+  assert.match(await caption(), new RegExp(`^${await b.ev("BOT_OPTIONS[0].name")} as Player 2`), "down the first column and back up it");
+});
+
+test("lobby board: a free point lights no row label", async () => {
+  const hot = () => b.ev("Array.from(document.querySelectorAll('.board-label.hot')).map((el) => el.textContent)");
+  const start = await b.ev("window.GoLobbyIsland.startRow");
+  await over(0, start);
+  assert.deepEqual(await hot(), [], "beside Start");
+  await over(3, 0);
+  assert.deepEqual(await hot(), [], "on the free column");
+  await over(3, start);
+  assert.deepEqual(await hot(), ["Start"], "while Start itself lights its label");
+  await away();
+});
+
+test("lobby board: a second black stone on a free point takes its stone off again", async () => {
+  await away();
+  const empty = await snap(5, 6);
+  await rig.clickLobby(5, 6);
+  await settle(() => wrongPixels(5, 6), (n) => n === 0, "the point's stone is there");
+  await rig.clickLobby(5, 6);
+  await away();
+  await settle(() => snap(5, 6), (h) => h === empty, "and gone again after the second click");
 });
 
 test("lobby stones: the keyboard reaches the free row, and the caption says it is a free point", async () => {

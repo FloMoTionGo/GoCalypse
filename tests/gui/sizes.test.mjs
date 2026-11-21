@@ -1,5 +1,5 @@
 // Picking the board size on the home screen's lobby board (ideas.md §11.10):
-// four points above Start, 9, 13, 19 and 25; a black stone on one picks it, the
+// four points two lines under Start, 9, 13, 19 and 25; a black stone on one picks it, the
 // page remembers it, Join says it, and the table is that size.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";

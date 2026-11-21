@@ -74,7 +74,7 @@ export async function guiRig(opts = {}) {
         throw new Error(`${err.message}\n  clicked (${x}, ${y}) with ${button} at page ${JSON.stringify(p)}\n  page: ${JSON.stringify(why)}`);
       }
     },
-    /** Page coordinates of a lobby-board point (column = bot kind, row = seat; startRow = Start). */
+    /** Page coordinates of a lobby-board point (board column and row; a bot's column is botCol, Start is startCol, startRow). */
     async lobbyPoint(col, row) {
       return b.ev(`(() => {
         const I = window.GoLobbyIsland, c = document.getElementById("lobby-board");
