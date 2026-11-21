@@ -27,16 +27,25 @@ function wrongPixels(rgba, W, spr, x0, y0) {
 }
 
 test("lantern off: a river lantern turned off is still drawn as a lantern, in its own colours", () => {
-  const n = 19, scene = P.createScene({ size: n }), W = scene.width, t = 37;
-  const all = scene.floatersAt(t);
-  const alone = all.filter((f) => f.x > 20 && f.y > 20 && f.x < W - 20 && f.y < scene.height - 20 &&
-    all.every((o) => o === f || Math.max(Math.abs(o.x - f.x), Math.abs(o.y - f.y)) > 24));
-  assert.ok(alone.length >= 3, `${alone.length} lanterns stand alone on the water`);
+  const n = 19, scene = P.createScene({ size: n }), W = scene.width;
   const spr = G.ANIMS.floatLantern.frames[0];
-  const off = draw(scene, { ...blank(n), time: t, ambientTime: t, outLanterns: alone.map((f) => f.i) });
-  for (const f of alone) {
-    assert.equal(wrongPixels(off, W, spr, f.x - ((spr.w - 1) >> 1), f.y - ((spr.h - 1) >> 1)), 0, `lantern #${f.i} at ${f.x},${f.y}`);
+  const corner = (f, frame) => [f.x - ((frame.w - 1) >> 1), f.y - ((frame.h - 1) >> 1)];
+  let judged = 0;
+  for (const t of [3, 20, 37, 54, 71, 88]) {
+    const all = scene.floatersAt(t), base = { ...blank(n), time: t, ambientTime: t };
+    const lit = draw(scene, base);
+    // Lanterns clear of each other, and of whatever scenery is drawn over the river at this moment.
+    const alone = all.filter((f) => f.x > 20 && f.y > 20 && f.x < W - 20 && f.y < scene.height - 20 &&
+      all.every((o) => o === f || Math.max(Math.abs(o.x - f.x), Math.abs(o.y - f.y)) > 24) &&
+      G.ANIMS.floatLantern.frames.some((frame) => wrongPixels(lit, W, frame, ...corner(f, frame)) === 0));
+    if (t === 37) assert.ok(alone.length >= 3, `${alone.length} lanterns stand alone on the water`);
+    const off = draw(scene, { ...base, outLanterns: alone.map((f) => f.i) });
+    for (const f of alone) {
+      assert.equal(wrongPixels(off, W, spr, f.x - ((spr.w - 1) >> 1), f.y - ((spr.h - 1) >> 1)), 0, `lantern #${f.i} at ${f.x},${f.y}`);
+      judged++;
+    }
   }
+  assert.ok(judged >= 12, `${judged} lanterns judged over the six moments`);
 });
 
 test("lantern off: the stone lantern turned off is still drawn as a stone lantern, in its own colours", () => {
@@ -118,6 +127,26 @@ test("festival night: the hover stone and its coordinate tags are not dimmed", (
   }
   assert.ok(changed > 50, `the hover shows: ${changed} pixels`);
   assert.equal(dimmed, 0, "all of it in the full palette colours");
+});
+
+test("festival night: a stone lantern that is off stays in the dark under a hover stone in its corner", () => {
+  const n = 13, scene = P.createScene({ size: n }), W = scene.width, b = scene.stoneLantern, toro = G.ANIMS.toro.frames[0];
+  const base = { ...blank(n), time: 17, ambientTime: 17, festival: { seed: 5, start: 0 }, stoneLanternOut: true, myColor: 1 };
+  const plain = draw(scene, base), hovered = draw(scene, { ...base, hover: { x: n - 1, y: n - 1 }, hoverKind: "stone" });
+  let lit = 0;
+  for (let y = 0; y < toro.h; y++) for (let x = 0; x < toro.w; x++) {
+    if (toro.px[y * toro.w + x] === G.TRANSPARENT) continue;
+    if (rgbAt(plain, W, b.x + x, b.y + y).join() !== rgbAt(hovered, W, b.x + x, b.y + y).join()) lit++;
+  }
+  assert.equal(lit, 0, "no pixel of the lantern is spared the night by the hover behind it");
+});
+
+test("festival night: the frame after it carries nothing of it over", () => {
+  const n = 13, scene = P.createScene({ size: n }), festival = { seed: 5, start: 0 };
+  const after = { ...blank(n), time: P.FESTIVAL_SECONDS + 1, ambientTime: 17, hover: { x: 3, y: 4 }, hoverKind: "stone", myColor: 1 };
+  const fresh = draw(P.createScene({ size: n }), after);
+  draw(scene, { ...after, time: 17, festival });
+  assert.ok(draw(scene, { ...after, festival }).every((v, i) => v === fresh[i]), "the same picture as on a scene that never saw a festival");
 });
 
 test("festival night: before it and after it the scene is in the five palette colours", () => {
