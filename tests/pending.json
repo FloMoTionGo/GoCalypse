@@ -1,4 +1,23 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "haiku items: the page describes each item a haiku comes from exactly as the server's market does",
+      "feature": "haiku-item-box",
+      "tier": "web",
+      "since": "2026-11-27"
+    },
+    {
+      "test": "haiku: the item a haiku comes from follows its level: 川 the Ferry at level 1 and the Skiff after, 月 the Lantern Ward, 木 the Seedling",
+      "feature": "haiku-item-box",
+      "tier": "gui",
+      "since": "2026-11-27"
+    },
+    {
+      "test": "haiku: the pointer on the hand's card shows the item it comes from in a box beside the enlarged card, gone when the pointer leaves",
+      "feature": "haiku-item-box",
+      "tier": "gui",
+      "since": "2026-11-27"
+    }
+  ]
 }

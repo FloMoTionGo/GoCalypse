@@ -99,3 +99,72 @@ test("haiku: 木 at level 3 sends the colour of each click, left then right and 
   const sent = await b.ev("window.__seeds");
   assert.deepEqual(sent.map((m) => [m.target.x, m.target2.x, m.axis, m.axis2]), [[2, 9, "base", "pattern"], [2, 9, "pattern", "base"]]);
 });
+
+// issues.md 2026-11-08: a haiku speaks of an item (the ferry, the sprout, the lantern) the player
+// may never have seen, since the market stocks only some items a night. Resting the pointer on the
+// card shows that item in a small box beside the enlarged card.
+test("haiku: the item a haiku comes from follows its level: 川 the Ferry at level 1 and the Skiff after, 月 the Lantern Ward, 木 the Seedling", async () => {
+  const ids = await b.ev(`(() => {
+    const real = haikuLevel, out = {};
+    try {
+      for (const h of HAIKU) out[h.id] = [1, 2, 3].map((level) => { haikuLevel = () => level; return haikuSource("haiku_" + h.id).id; });
+    } finally { haikuLevel = real; }
+    return out;
+  })()`);
+  assert.deepEqual(ids, {
+    moon: ["lantern_ward", "lantern_ward", "lantern_ward"],
+    river: ["ferry", "skiff", "skiff"],
+    tree: ["seedling", "seedling", "seedling"],
+  });
+});
+
+test("haiku: the pointer on the hand's card shows the item it comes from in a box beside the enlarged card, gone when the pointer leaves", async () => {
+  const want = { moon: "lantern_ward", river: "ferry", tree: "seedling" }[point.haiku];
+  await b.ev("hideCardZoom(); setSelectedPowerup(null); true");
+  const at = await b.ev(`(() => { const el = handEl.querySelector('.card.haiku-card[data-id="haiku_${point.haiku}"]'); el.scrollIntoView({ block: "nearest" }); const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await b.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
+  try {
+    await b.waitFor("!!document.querySelector('.card.zoom.haiku-card')", 2000, "the haiku card enlarged");
+    await b.waitFor("!!document.querySelector('.haiku-item')", 2000, "the item's box");
+    const v = await b.ev(`(() => {
+      const box = document.querySelector(".haiku-item"), r = box.getBoundingClientRect();
+      const z = document.querySelector(".card.zoom.haiku-card").getBoundingClientRect();
+      const item = HAIKU_ITEMS.find((i) => i.id === box.dataset.item);
+      return {
+        boxes: document.querySelectorAll(".haiku-item").length,
+        item: box.dataset.item,
+        text: box.textContent,
+        name: item && item.name,
+        description: item && item.description,
+        art: !!box.querySelector("img"),
+        onSale: Array.from(lastState.market).some((m) => m.id === box.dataset.item),
+        apart: r.right <= z.left || r.left >= z.right || r.bottom <= z.top || r.top >= z.bottom,
+        inView: r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight,
+        passes: getComputedStyle(box).pointerEvents,
+      };
+    })()`);
+    assert.equal(v.boxes, 1, "one box");
+    assert.equal(v.item, want, `the ${point.haiku} haiku at level 1`);
+    assert.ok(v.name && v.text.includes(v.name), `the item's name in "${v.text}"`);
+    assert.ok(v.text.includes(v.description), `the item's description in "${v.text}"`);
+    assert.equal(v.art, true, "the item's card art");
+    assert.match(v.text, v.onSale ? /On sale at the Night Market tonight/ : /Not at the Night Market tonight/);
+    assert.equal(v.apart, true, "beside the enlarged card, not over it");
+    assert.equal(v.inView, true, "inside the window");
+    assert.equal(v.passes, "none", "the pointer passes through it to the hand");
+  } finally {
+    await b.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+  }
+  await b.waitFor("!document.querySelector('.card.zoom') && !document.querySelector('.haiku-item')", 2000, "the enlarged card and its box gone");
+  rig.assertClean("the haiku item box");
+});
+
+test("haiku: a market card enlarged has no item box", async () => {
+  const shown = await b.ev(`(() => {
+    const card = itemCard("lily_pad");
+    handEl.append(card);
+    try { showCardZoom(card); return { zoom: !!document.querySelector(".card.zoom"), box: !!document.querySelector(".haiku-item") }; }
+    finally { hideCardZoom(); card.remove(); }
+  })()`);
+  assert.deepEqual(shown, { zoom: true, box: false });
+});

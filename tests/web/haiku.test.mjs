@@ -29,3 +29,19 @@ test("haiku powers: a ward and a seed say what they do", () => {
 test("haiku powers: 川 at level 3 says it carries any stone of your two colours", () => {
   assert.match(server()[1][2], /any stone of your two colours/);
 });
+
+// The box beside an enlarged haiku card (main.js showHaikuItem) names the Night Market item the
+// haiku's power comes from. The market sends only tonight's stalls, so the page keeps its own copy.
+const itemsIn = (file) => {
+  const text = fs.readFileSync(file, "utf8");
+  return ["lantern_ward", "ferry", "skiff", "seedling"].map((id) => {
+    const m = new RegExp(`id: "${id}",\\s*tier: (\\d),\\s*name: "([^"]+)",\\s*description:\\s*"([^"]+)"`).exec(text);
+    return m ? { id, tier: Number(m[1]), name: m[2], description: m[3] } : { id, missing: true };
+  });
+};
+
+test("haiku items: the page describes each item a haiku comes from exactly as the server's market does", () => {
+  const onServer = itemsIn(path.join(WEB, "..", "server", "src", "powerups", "definitions.ts"));
+  for (const item of onServer) assert.ok(!item.missing, `${item.id} on the server`);
+  assert.deepEqual(itemsIn(path.join(WEB, "main.js")), onServer);
+});
