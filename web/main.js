@@ -101,6 +101,22 @@ function haikuItem(id) {
     free: h.id === "river" && level >= 3,
   };
 }
+// The Night Market items the haiku's powers come from: mirrors server/src/powerups/definitions.ts
+// (tests/web/haiku.test.mjs holds the two together). The state carries only tonight's stalls,
+// and a haiku may speak of an item that is not among them.
+const HAIKU_ITEMS = [
+  { id: "lantern_ward", tier: 2, name: "Lantern Ward", description: "Light a lantern over one of your groups: it can't be captured or removed until the end of your next turn." },
+  { id: "ferry", tier: 2, name: "Ferry", description: "Move one of your stones one step to an empty point beside it. Captures are judged as if you had played it there." },
+  { id: "skiff", tier: 2, name: "Skiff", description: "Send one of your stones gliding along its row or column to an empty point, as far as the way is clear. Captures are judged as if you had played it there." },
+  { id: "seedling", tier: 1, name: "Seedling", description: "Plant a seed. In its first round anyone can trample it; after that only you may play there. It grows into your stone after 3 rounds." },
+];
+/** The item a haiku card's power comes from at my level: 川 is a Ferry at level 1 and a Skiff after. */
+function haikuSource(id) {
+  const h = haikuOfCard(id);
+  if (!h) return null;
+  const source = h.id === "moon" ? "lantern_ward" : h.id === "tree" ? "seedling" : haikuLevel(myPlayer, "river") >= 2 ? "skiff" : "ferry";
+  return HAIKU_ITEMS.find((item) => item.id === source) || null;
+}
 /** The haiku line lying on point (x, y), still to be collected, or null. */
 function haikuAt(x, y) {
   return overlays.find((o) => o.kind === "haiku" && o.x === x && o.y === y) || null;
@@ -3211,7 +3227,8 @@ function haikuCard(id) {
   card.setAttribute(
     "aria-label",
     `${h.kanji} ${h.name} haiku, level ${item.level} of 3: ${item.description} ` +
-      (turn ? "Takes your turn." : "Doesn't take your turn.") + ` The haiku: ${h.lines.join(" / ")}.`
+      (turn ? "Takes your turn." : "Doesn't take your turn.") + ` The haiku: ${h.lines.join(" / ")}.` +
+      ` Its power comes from the ${haikuSource(id).name}, a Night Market item.`
   );
   card.title = "";
   const name = document.createElement("span");
@@ -3232,6 +3249,44 @@ function haikuCard(id) {
   text.append(` -- ${item.description}`);
   card.append(spriteImg(`haiku_card_${h.id}_${item.level}_${turn ? 1 : 0}`, G.haikuCard(h.id, item.level, { turn }), 1), name, text);
   return card;
+}
+
+/**
+ * The Night Market item a haiku card's power comes from, in a small box beside the
+ * card's enlarged copy (showCardZoom): its art, name and tier, what the item does,
+ * and whether a boat sells it tonight. The market stocks only some items a night,
+ * so the haiku may speak of one the player has never seen (issues.md 2026-11-08).
+ * Only to be read: the pointer passes through it.
+ */
+function haikuItemBox(id) {
+  const item = haikuSource(id);
+  const box = document.createElement("div");
+  box.className = "card-help haiku-item";
+  box.dataset.item = item.id;
+  box.setAttribute("aria-hidden", "true"); // the hand card's label names the item
+  const lead = document.createElement("span");
+  lead.className = "help-when";
+  lead.textContent = "This haiku's power comes from";
+  const head = document.createElement("div");
+  head.className = "haiku-item-head";
+  const art = document.createElement("span");
+  art.className = "haiku-item-art";
+  art.append(spriteImg(`card_${item.id}_${item.tier}_0`, G.itemCard(item.id, item.tier, { turn: false }), 1)); // the picture alone: no turn stamp over its corner
+  const name = document.createElement("h4");
+  name.textContent = item.name;
+  const tier = document.createElement("span");
+  tier.className = "tier";
+  tier.textContent = ` ${["", "I", "II", "III"][item.tier] || ""}`;
+  name.append(tier);
+  head.append(art, name);
+  const text = document.createElement("p");
+  text.textContent = item.description;
+  const onSale = !!lastState && Array.from(lastState.market || []).some((m) => m.id === item.id);
+  const sale = document.createElement("p");
+  sale.className = "haiku-item-sale" + (onSale ? " on" : "");
+  sale.textContent = onSale ? "On sale at the Night Market tonight." : "Not at the Night Market tonight.";
+  box.append(lead, head, text, sale);
+  return box;
 }
 
 /** The haiku lines that became mine with this state: [{x, y, haiku}], for flyHaiku. */
@@ -3323,9 +3378,10 @@ function showCardZoom(card) {
   zoom.style.setProperty("--px", `${zpx}px`);
   Object.assign(zoom.style, { left: `${left}px`, top: `${top}px` });
   document.body.appendChild(zoom);
-  if (live) {
-    // What the card is for, beside the copy: on its left (over the board) if it fits, else on its right.
-    const help = stoneCardHelp(myPlayer);
+  // Beside the copy, on its left (over the board) if it fits, else on its right: what the Kata is
+  // for, or the item a haiku's power comes from.
+  const help = live ? stoneCardHelp(myPlayer) : isHaikuCard(card.dataset.id) ? haikuItemBox(card.dataset.id) : null;
+  if (help) {
     document.body.appendChild(help);
     const hw = help.offsetWidth, hh = help.offsetHeight, gap = 10;
     const hl = left - gap - hw >= margin ? left - gap - hw : clamp(left + w + gap, margin, vw - margin - hw);

@@ -346,7 +346,10 @@ size. A 9×9 table is pure Go: no Night Market, Kata, haiku, river creatures or
 storm. Every other match lays three haiku (月 moon, 川 river, 木 tree) line by line on the
 least played points; a stone on a line collects it, the haiku's card comes to
 the hand and levels up with each line, and is played once at its level (see
-*How to play*, Haiku).
+*How to play*, Haiku). Each power is a Night Market item's, and the market stocks
+only some items a night: with the pointer on a haiku card, a small box beside
+its enlarged copy shows that item (月 the Lantern Ward, 川 the Ferry at level 1
+and the Skiff after, 木 the Seedling) and whether a boat sells it tonight.
 
 Every point of the lobby board wears its own stone, one of the 16 two-look combinations (black, white, gray and transparent, left | right, in both orders), drawn fresh at each page load from the centre point outwards: a stone that shares a colour with the one it grew from is 50 % more likely, and no two alike sit side by side or above each other. An empty point shows its stone as the game's hover stone; a placed stone shows nothing on hover. The board is 7 × 7: the six bots' columns, three on each side of a free middle one, and Start on the centre point, with the scoring modes and the sizes mirrored round the centre column under it. The middle column's seat points, the points beside Start and the last row are free: stones played there change nothing.
 
