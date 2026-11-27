@@ -898,6 +898,17 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 /* Three short blocks (main.js stoneCardHelp): what the Kata is, building it, playing it. */
 .card-help .help-block + .help-block { margin-top: calc(4 * var(--px)); }
 .card-help .help-block:first-child p { color: var(--cream); }
+/* Beside an enlarged haiku card (main.js haikuItemBox): the Night Market item its power comes from.
+   The art is the item card's picture window (sprites.js CARD_ART with its frame: 32x16 card pixels
+   from (2, 4)), cut out of the card face at 150 %, as the hand's cards are. */
+.card-help.haiku-item { width: calc(126 * var(--px)); }
+.haiku-item-head { display: flex; align-items: center; gap: calc(4 * var(--px)); margin: calc(2 * var(--px)) 0 calc(3 * var(--px)); }
+.haiku-item-head h4 { margin: 0; white-space: nowrap; }
+.haiku-item-head .tier { font-weight: 400; color: var(--mist); font-size: 0.75em; }
+.haiku-item-art { flex: none; display: block; width: calc(48 * var(--px)); height: calc(24 * var(--px)); overflow: hidden; line-height: 0; }
+.haiku-item-art img { display: block; width: calc(54 * var(--px)) !important; height: calc(78 * var(--px)) !important; max-width: none; margin: calc(-6 * var(--px)) 0 0 calc(-3 * var(--px)); image-rendering: pixelated; }
+.haiku-item-sale { margin-top: calc(3 * var(--px)) !important; color: var(--muted) !important; }
+.haiku-item-sale.on { color: var(--amber) !important; }
 /* The Kata's kanji (型) in its name: a touch larger than the word. */
 .stone-card .card-name .kanji { font-size: 1.25em; margin-right: 0.1em; }
 @media (prefers-reduced-motion: reduce) { .card-help { animation: none; } }
