@@ -79,11 +79,11 @@ test("lobby board: the scoring modes and the sizes sit mirrored round the centre
   assert.deepEqual(I.sizes, [[1, 5], [2, 5], [4, 5], [5, 5]]);
 });
 
-test("lobby board: a stone on the free column seats nobody, and the column right of it is the fourth bot's", async () => {
+test("lobby board: a click on the middle column seats nobody and leaves no stone, and the column right of it is the fourth bot's", async () => {
   await rig.clickLobby(3, 0);
-  assert.equal(await b.ev("pickedTotal()"), 0, "no bot seated by the free column");
-  await settle(() => wrongPixels(3, 0), (n) => n === 0, "the free point's stone is there");
-  await rig.clickLobby(3, 0, "right");
+  await wait(500);
+  assert.equal(await b.ev("pickedTotal()"), 0, "no bot seated by the middle column");
+  assert.ok((await wrongPixels(3, 0)) > 20, "and no stone stands on its point");
   await rig.clickLobby(4, 0);
   assert.deepEqual(await b.ev("pickedIds()"), [await b.ev("BOT_OPTIONS[3].id")]);
   await rig.clickLobby(4, 0, "right");
@@ -143,37 +143,46 @@ test("lobby stones: a white stone takes a placed bot off again", async () => {
   assert.equal(await b.ev("pickedTotal()"), 0);
 });
 
-test("lobby stones: the free Extra row takes stones for fun, changes no pick, and a white stone takes one off", async () => {
+test("lobby board: a click on the bottom row leaves no stone and changes no pick", async () => {
   await away();
   const empty = await snap(1, 6);
   await rig.clickLobby(1, 6);
+  await wait(600);
   assert.equal(await b.ev("pickedTotal()"), 0, "no bot seated");
-  await settle(() => wrongPixels(1, 6), (n) => n === 0, "the point's stone is there");
-  assert.equal(await wrongPixels(1, 6), 0, "the point's stone is there");
-  await rig.clickLobby(1, 6, "right");
+  assert.ok((await wrongPixels(1, 6)) > 20, "no stone on the point");
   await away();
-  await settle(() => snap(1, 6), (h) => h === empty, "and gone again once it has floated off");
-  assert.equal(await snap(1, 6), empty, "and gone again");
+  assert.equal(await snap(1, 6), empty, "the point looks as it did");
 });
 
-test("lobby board: only the centre point of the Start row is Start, the points beside it are free", async () => {
+test("lobby board: the points beside Start offer nothing: no caption of their own, no stone, no join", async () => {
   const caption = () => b.ev("document.getElementById('lobby-caption').textContent");
   const I = await b.ev("(({ startRow, startCol }) => ({ startRow, startCol }))(window.GoLobbyIsland)");
   assert.equal(I.startCol, 3);
   await over(0, I.startRow);
-  assert.match(await caption(), /free point/i, "left of Start");
+  assert.doesNotMatch(await caption(), /free point/i, "left of Start: nothing is offered");
+  assert.doesNotMatch(await caption(), /^Start/, "and it is not Start");
+  assert.notEqual(await b.ev("document.getElementById('lobby-board').style.cursor"), "pointer", "the pointer shows nothing to click");
+  await rig.clickLobby(0, I.startRow);
+  await wait(600);
+  assert.ok((await wrongPixels(0, I.startRow)) > 20, "a click there leaves no stone");
+  assert.equal(await b.ev("!room && !lobbyEl.hidden"), true, "and joins no table");
   await over(I.startCol, I.startRow);
   assert.match(await caption(), /^Start/, "the centre point");
   await away();
 });
 
-test("lobby board: the keyboard keeps its column through the Start row", async () => {
+test("lobby board: the keyboard passes the points that offer nothing, and Enter there plays no stone", async () => {
   const caption = () => b.ev("document.getElementById('lobby-caption').textContent");
   await b.ev("document.getElementById('lobby-board').focus(); true");
   for (let i = 0; i < 7; i++) await b.key("ArrowUp");
   for (let i = 0; i < 7; i++) await b.key("ArrowLeft");
   for (let i = 0; i < 3; i++) await b.key("ArrowDown");
-  assert.match(await caption(), /free point/i, "column 1 of the Start row is a free point");
+  assert.match(await caption(), /^Nothing to play/, "column 1 of the Start row offers nothing");
+  await b.key("Enter");
+  await wait(600);
+  const start = await b.ev("window.GoLobbyIsland.startRow");
+  assert.ok((await wrongPixels(0, start)) > 20, "Enter there plays no stone");
+  assert.equal(await b.ev("!room && !lobbyEl.hidden"), true, "and joins no table");
   for (let i = 0; i < 3; i++) await b.key("ArrowRight");
   assert.match(await caption(), /^Start/, "three steps right is Start");
   for (let i = 0; i < 3; i++) await b.key("ArrowLeft");
@@ -229,19 +238,10 @@ test("lobby board: a free point lights no row label", async () => {
   await away();
 });
 
-test("lobby board: a second black stone on a free point takes its stone off again", async () => {
-  await away();
-  const empty = await snap(5, 6);
-  await rig.clickLobby(5, 6);
-  await settle(() => wrongPixels(5, 6), (n) => n === 0, "the point's stone is there");
-  await rig.clickLobby(5, 6);
-  await away();
-  await settle(() => snap(5, 6), (h) => h === empty, "and gone again after the second click");
-});
-
-test("lobby stones: the keyboard reaches the free row, and the caption says it is a free point", async () => {
+test("lobby board: the keyboard stops on the size line, the bottom row is out of reach", async () => {
   await b.ev("document.getElementById('lobby-board').focus(); true");
-  for (let i = 0; i < 6; i++) await b.key("ArrowDown");
-  assert.match(await b.ev("document.getElementById('lobby-caption').textContent"), /free/i);
+  for (let i = 0; i < 9; i++) await b.key("ArrowDown");
+  assert.match(await b.ev("document.getElementById('lobby-caption').textContent"), /board/, "still a size");
+  await b.ev("document.getElementById('lobby-board').blur(); true");
   rig.assertClean("the lobby board");
 });
