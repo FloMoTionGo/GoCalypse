@@ -262,7 +262,8 @@ test("dead stones, four colours: plain stones chained to a twin die without it w
     "GGGB.....",
   ]);
   board[boardIndex(size, 1, 3)] = twinCode(2); // white and gray: its gray lives on two eyes below
-  assert.deepEqual(deadStones(board, size), [boardIndex(size, 1, 1), boardIndex(size, 1, 2)]);
+  // The black stone at the left edge goes too: cut off from black, on its last liberty between gray and the dead white.
+  assert.deepEqual(deadStones(board, size), [boardIndex(size, 1, 1), boardIndex(size, 1, 2), boardIndex(size, 0, 3)]);
 });
 
 test("dead stones, four colours: a twin in the wall of its own colour's eye keeps that eye", () => {

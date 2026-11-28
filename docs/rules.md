@@ -131,7 +131,12 @@ another colour, of either front, make no eyes for it, and a stone dies in the
 ground of any colour that lives there, or between two such colours (a black stone inside transparent's ground
 goes like one inside white's). A group goes when it has too few eyes, lies in
 ground no wider than a settled one, and is nearer to living stones of other
-colours than to living stones of its own. When in doubt, a group stands. On a
+colours than to living stones of its own. A group with no eye and two liberties
+or fewer is judged first, beside the other weak groups, so that two weak groups
+side by side do not save each other. A stone cut off from its living group goes
+too: one that touches none of the group's eyes and touches a living rival, when
+no empty point joins it to the rest and it has two liberties or fewer, or one
+point joins it and it is on its last liberty. When in doubt, a group stands. On a
 Japanese table each dead stone is a prisoner for the seats of each colour around
 it, on that colour's front; a seat that holds the dead stone's own colour books
 nothing for it. A stone that died between two colours pays both, so a seat that

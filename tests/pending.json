@@ -1,9 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    { "test": "dead stones, cut off: a lone stone that no empty point joins to its living group is dead (M2)", "feature": "dead-cut-off", "tier": "server", "since": "2026-11-28" },
-    { "test": "dead stones, cut off: a stone on its last liberty that one point joins to its group is dead (B4)", "feature": "dead-cut-off", "tier": "server", "since": "2026-11-28" },
-    { "test": "dead stones, cut off: two stones on the edge that nothing joins to their group are dead (M19, N19)", "feature": "dead-cut-off", "tier": "server", "since": "2026-11-28" },
-    { "test": "dead stones, no eye: a group with no eye and two liberties dies beside a weak group with one eye, which stands", "feature": "dead-cut-off", "tier": "server", "since": "2026-11-28" }
-  ]
+  "pending": []
 }

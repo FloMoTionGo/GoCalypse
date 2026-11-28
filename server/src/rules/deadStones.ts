@@ -22,6 +22,16 @@ import { boardIndex, DRIFTWOOD, isPlayerStone, neighbors, StoneView, viewsOf, vi
 //   4. A weak group is DEAD when it lies in ground no wider than a settled one
 //      (2 * size, as endgame.isSettled), and none of its stones has its own
 //      colour among the nearest. It died to those nearest colours (`by`).
+//      An eye beats no eye: a weak group without any eye and with two liberties
+//      or fewer is judged first, with the other weak groups still standing
+//      beside it. Two weak
+//      groups side by side otherwise make one hole too wide to judge, and both
+//      would stand.
+//   5. A STRAGGLER is dead too: a chain of a living group that touches none of
+//      the group's eyes and touches a living rival's stone, and that is cut
+//      off: no empty point joins it to the rest and it has two liberties or
+//      fewer, or one point joins it and it is on its last liberty. Sharing an empty region with a living group makes
+//      a stone part of that group, but it does not make it safe.
 //
 // Anything else stands. A twin stone goes only if it is dead in both colours;
 // the plain stones chained to it go without it. Driftwood is a wall for
@@ -157,18 +167,106 @@ function isEye(board: ArrayLike<number>, region: Region, own: Set<number>): bool
   return walled;
 }
 
-/** Two eyes, or one with room for two, among the regions the group's stones touch on this board. */
-function hasEyes(board: ArrayLike<number>, size: number, reading: Reading, points: number[]): boolean {
+/** The eyes among the regions the group's stones touch on this board, and whether one has room for two. */
+function eyesOf(board: ArrayLike<number>, size: number, reading: Reading, points: number[]): { eyes: Set<number>; big: boolean } {
   const eyes = new Set<number>(), own = new Set(points);
+  let big = false;
   for (const at of points) {
     for (const next of around(size, at)) {
       const r = reading.regionAt[next];
       if (r === -1 || eyes.has(r) || !isEye(board, reading.regions[r], own)) continue;
-      if (reading.regions[r].points.length >= BIG_EYE) return true;
+      if (reading.regions[r].points.length >= BIG_EYE) big = true;
       eyes.add(r);
     }
   }
-  return eyes.size >= 2;
+  return { eyes, big };
+}
+
+/** Two eyes, or one with room for two, among the regions the group's stones touch on this board. */
+function hasEyes(board: ArrayLike<number>, size: number, reading: Reading, points: number[]): boolean {
+  const { eyes, big } = eyesOf(board, size, reading, points);
+  return big || eyes.size >= 2;
+}
+
+/**
+ * The stragglers of the living groups on `board` (rule 5), as points with the rival colours
+ * they touch. `board` already has every dead group off; `standing` is the board as it stands.
+ */
+function stragglers(board: ArrayLike<number>, size: number, standing: ArrayLike<number>): Map<number, Set<string>> {
+  const out = new Map<number, Set<string>>();
+  const reading = read(board, size);
+  const { groups, regions, regionAt } = reading;
+  const eyed = groups.map((group) => eyesOf(board, size, reading, group.points));
+  const alive = eyed.map((e) => e.big || e.eyes.size >= 2);
+  // The living colours on each point: what a straggler has to touch to be hemmed in.
+  const living: Set<string>[] = Array.from({ length: board.length }, () => new Set<string>());
+  groups.forEach((group, g) => {
+    if (alive[g]) for (const at of group.points) living[at].add(group.colour);
+  });
+
+  groups.forEach((group, g) => {
+    if (!alive[g]) return;
+    // Its chains: the stones joined stone to stone.
+    const chainAt = new Map<number, number>();
+    const chains: number[][] = [];
+    const own = new Set(group.points);
+    for (const start of group.points) {
+      if (chainAt.has(start)) continue;
+      const chain: number[] = [];
+      chainAt.set(start, chains.length);
+      for (const stack = [start]; stack.length; ) {
+        const at = stack.pop()!;
+        chain.push(at);
+        for (const next of around(size, at)) {
+          if (own.has(next) && !chainAt.has(next)) {
+            chainAt.set(next, chains.length);
+            stack.push(next);
+          }
+        }
+      }
+      chains.push(chain);
+    }
+    if (chains.length < 2) return;
+
+    // The empty points beside each chain, and which chains touch an eye of the group.
+    const beside = chains.map((chain) => {
+      const set = new Set<number>();
+      for (const at of chain) for (const next of around(size, at)) if (board[next] === 0) set.add(next);
+      return set;
+    });
+    const safe = beside.map((set) => Array.from(set).some((at) => eyed[g].eyes.has(regionAt[at])));
+    // A chain is joined to the safe ones by two empty points or more: a rival can take only one.
+    const linksOf = (c: number) => Array.from(beside[c]).filter((at) => beside.some((set, o) => safe[o] && set.has(at))).length;
+    for (let again = true; again; ) {
+      again = false;
+      chains.forEach((_, c) => {
+        if (!safe[c] && linksOf(c) >= 2) safe[c] = again = true;
+      });
+    }
+
+    chains.forEach((chain, c) => {
+      if (safe[c]) return;
+      // Cut off for good: nothing joins it and it has two liberties or fewer. Or about to be:
+      // one point joins it, and as the board stands it is on its last liberty.
+      const free = new Set<number>();
+      for (const at of chain) for (const next of around(size, at)) if (standing[next] === 0) free.add(next);
+      const links = linksOf(c);
+      if (!(links === 0 && beside[c].size <= 2) && !(links === 1 && free.size <= 1)) return;
+      if (chain.some((at) => coloursOf(board[at]).length > 1)) return; // a twin: when in doubt, it stands
+      const by = new Set<string>();
+      for (const at of chain) {
+        for (const next of around(size, at)) for (const colour of living[next]) if (colour !== group.colour) by.add(colour);
+      }
+      if (!by.size) return;
+      const holes = new Set<number>();
+      for (const at of beside[c]) holes.add(regionAt[at]);
+      let hole = chain.length;
+      for (const r of holes) hole += regions[r].points.length;
+      if (hole > 2 * size) return;
+      for (const at of chain) out.set(at, by);
+    });
+  });
+  return out;
 }
 
 /** The board without the `gone` groups. A twin leaves only when both its colours' groups are gone. */
@@ -200,66 +298,108 @@ export function deadStonesBy(board: ArrayLike<number>, size: number): DeadStone[
     if (!saved.length) break;
     for (const g of saved) weak.delete(g);
   }
-  if (!weak.size) return [];
 
-  // 3. The nearest living colours of every point that is empty with the weak groups off.
-  const settled = without(board, groups, weak);
-  const weakColours = new Map<number, Set<string>>();
-  for (const g of weak) {
-    for (const at of groups[g].points) {
-      if (!weakColours.has(at)) weakColours.set(at, new Set());
-      weakColours.get(at)!.add(groups[g].colour);
-    }
-  }
-  const distance = new Int32Array(board.length).fill(-1);
-  const nearest: Set<string>[] = Array.from({ length: board.length }, () => new Set<string>());
-  const queue: number[] = [];
-  for (let at = 0; at < board.length; at++) {
-    if (settled[at] === 0) continue;
-    const living = coloursOf(settled[at]).filter((c) => !(weakColours.get(at) || new Set()).has(c));
-    if (!living.length) continue; // driftwood, or a twin's weak colour: a wall, and nobody's
-    distance[at] = 0;
-    for (const c of living) nearest[at].add(c);
-    queue.push(at);
-  }
-  for (let head = 0; head < queue.length; head++) {
-    const at = queue[head];
-    for (const next of around(size, at)) {
-      if (settled[next] !== 0) continue;
-      if (distance[next] === -1) {
-        distance[next] = distance[at] + 1;
-        queue.push(next);
+  /**
+   * 3 and 4 for the groups in `off`, taken off the board together: every group of them that is
+   * dead, with the colours it died to. Every other group stands as a living one, weak or not.
+   */
+  const judge = (off: Set<number>): Map<number, Set<string>> => {
+    const verdicts = new Map<number, Set<string>>();
+    // 3. The nearest living colours of every point that is empty with these groups off.
+    const settled = without(board, groups, off);
+    const offColours = new Map<number, Set<string>>();
+    for (const g of off) {
+      for (const at of groups[g].points) {
+        if (!offColours.has(at)) offColours.set(at, new Set());
+        offColours.get(at)!.add(groups[g].colour);
       }
-      if (distance[next] === distance[at] + 1) for (const c of nearest[at]) nearest[next].add(c);
     }
+    const distance = new Int32Array(board.length).fill(-1);
+    const nearest: Set<string>[] = Array.from({ length: board.length }, () => new Set<string>());
+    const queue: number[] = [];
+    for (let at = 0; at < board.length; at++) {
+      if (settled[at] === 0) continue;
+      const living = coloursOf(settled[at]).filter((c) => !(offColours.get(at) || new Set()).has(c));
+      if (!living.length) continue; // driftwood, or a twin's weak colour: a wall, and nobody's
+      distance[at] = 0;
+      for (const c of living) nearest[at].add(c);
+      queue.push(at);
+    }
+    for (let head = 0; head < queue.length; head++) {
+      const at = queue[head];
+      for (const next of around(size, at)) {
+        if (settled[next] !== 0) continue;
+        if (distance[next] === -1) {
+          distance[next] = distance[at] + 1;
+          queue.push(next);
+        }
+        if (distance[next] === distance[at] + 1) for (const c of nearest[at]) nearest[next].add(c);
+      }
+    }
+
+    // 4. Dead: off the settled board, in ground no wider than a settled one, and nearer to other colours than to its own.
+    const ground = read(settled, size);
+    for (const g of off) {
+      const group = groups[g];
+      // A twin of it may still stand, on its other colour: the stones that are off are judged without it.
+      const gone = group.points.filter((at) => settled[at] === 0);
+      if (!gone.length) continue;
+      if (gone.some((at) => ground.regions[ground.regionAt[at]].points.length > 2 * size)) continue;
+      if (gone.some((at) => nearest[at].size === 0 || nearest[at].has(group.colour))) continue;
+      const by = new Set<string>();
+      for (const at of gone) for (const c of nearest[at]) by.add(c);
+      verdicts.set(g, by);
+    }
+    return verdicts;
+  };
+
+  // An eye beats no eye: the weak groups without one are judged first, beside the one-eyed.
+  // Only one short of liberties, though: with room to breathe it may yet make an eye of its own.
+  const liberties = (g: number) => {
+    const free = new Set<number>();
+    for (const at of groups[g].points) for (const next of around(size, at)) if (board[next] === 0) free.add(next);
+    return free.size;
+  };
+  const eyeless = new Set(
+    Array.from(weak).filter((g) => eyesOf(board, size, reading, groups[g].points).eyes.size === 0 && liberties(g) <= 2)
+  );
+  const first = eyeless.size && eyeless.size < weak.size ? judge(eyeless) : new Map<number, Set<string>>();
+  const verdicts = judge(weak);
+  for (const [g, by] of first) {
+    if (verdicts.has(g)) continue;
+    // It died beside a one-eyed group: that group's colour took it only if the group itself stands.
+    const standing = new Set<string>();
+    groups.forEach((group, o) => {
+      if (!weak.has(o) || !verdicts.has(o)) standing.add(group.colour);
+    });
+    const kept = new Set(Array.from(by).filter((c) => standing.has(c)));
+    verdicts.set(g, kept.size ? kept : by);
   }
 
-  // 4. Dead: off the settled board, in ground no wider than a settled one, and nearer to other colours than to its own.
-  const ground = read(settled, size);
   const diedTo = new Map<number, Set<string>[]>(); // point -> the nearest colours, once per colour of its that died
-  for (const g of weak) {
-    const group = groups[g];
-    // A twin of it may still stand, on its other colour: the stones that are off are judged without it.
-    const off = group.points.filter((at) => settled[at] === 0);
-    if (!off.length) continue;
-    if (off.some((at) => ground.regions[ground.regionAt[at]].points.length > 2 * size)) continue;
-    if (off.some((at) => nearest[at].size === 0 || nearest[at].has(group.colour))) continue;
-    const by = new Set<string>();
-    for (const at of off) for (const c of nearest[at]) by.add(c);
-    for (const at of group.points) {
+  for (const [g, by] of verdicts) {
+    for (const at of groups[g].points) {
       if (!diedTo.has(at)) diedTo.set(at, []);
       diedTo.get(at)!.push(by);
     }
   }
-  const dead: DeadStone[] = [];
+  const dead = new Map<number, Set<string>>();
   for (let at = 0; at < board.length; at++) {
     const sets = diedTo.get(at);
     if (!sets || sets.length !== coloursOf(board[at]).length) continue;
     const by = new Set<string>();
     for (const set of sets) for (const c of set) by.add(c);
-    dead.push({ at, by: COLOURS.filter((c) => by.has(c)) });
+    dead.set(at, by);
   }
-  return dead;
+
+  // 5. With the dead off, the stragglers of the living groups.
+  const clean = Array.from(board);
+  for (const at of dead.keys()) clean[at] = 0;
+  for (const [at, by] of stragglers(clean, size, board)) dead.set(at, by);
+
+  return Array.from(dead.keys())
+    .sort((x, y) => x - y)
+    .map((at) => ({ at, by: COLOURS.filter((c) => dead.get(at)!.has(c)) }));
 }
 
 /** The points of every dead stone, in board order. `board` is left as it is. */
