@@ -53,6 +53,17 @@ test("islets: slots keep clear of the main island and the river's ends, nearest 
   assert.deepEqual(islets().layoutSlots({ ...geom, W: 480 }), [], "no water to spare: no slots");
 });
 
+test("islets: no slot stands where the info sign rises, and the river still has its twelve", () => {
+  const geom = { W: 1050, H: 479, islandX: 76, islandW: 372, islandH: 352, islandTop: 103, laneY: 466, fade: 20 };
+  const sign = { x: 452, y: 109, w: 160, h: 72 };
+  const { CELL_W } = islets();
+  const slots = islets().layoutSlots({ ...geom, sign });
+  assert.ok(slots.length >= 12, `${slots.length} slots beside the sign`);
+  const under = (s) => s.x + CELL_W / 2 - 6 > sign.x && s.x - CELL_W / 2 + 6 < sign.x + sign.w && s.y - 40 < sign.y + sign.h && s.y + 40 > sign.y;
+  assert.deepEqual(slots.filter(under), [], "no islet under the sign");
+  assert.ok(islets().layoutSlots(geom).some(under), "without a sign that water is used");
+});
+
 test("islets: a new lobby rises, a started one sinks with lanterns, a closed one sinks quietly, and the page's first list just appears", () => {
   const L = islets().createLobbies();
   const a = { roomId: "a", size: 13, seats: ["p", null, null, null] };
