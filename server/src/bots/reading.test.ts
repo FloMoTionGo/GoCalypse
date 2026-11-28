@@ -218,3 +218,100 @@ test("reading: a full match with one reader among three recruits finishes on 9x9
     assert.notDeepEqual(first.board, playMatch(21, [reed(), reed(), reed(), reed()], { size: 9, scoring }).board, `${scoring}: reading changed the game`);
   }
 });
+
+// ---- from the review of the reading (tasks/2026-11-28_better_bots) ---------------
+
+test("reading: it refuses the move that gives its own group away, though its Style ranks that move first", () => {
+  // Player 1 (black and gray). Its black group top left has two liberties, (2,1)
+  // and (3,0). A stone on (3,0) fills one and gains none: the next seat takes
+  // all four stones. The calm move is a gray stone by its gray wall. Ranked
+  // first or second, the give-away must lose: the playouts decide, not the order.
+  const size = 7;
+  const board = new Array(size * size).fill(0);
+  const put = (x: number, y: number, code: number) => (board[boardIndex(size, x, y)] = code);
+  for (const [x, y] of [[0, 0], [1, 0], [2, 0]]) put(x, y, 1);
+  for (const [x, y] of [[0, 1], [1, 1], [3, 1], [4, 0]]) put(x, y, 2);
+  for (const [x, y] of [[0, 6], [1, 6], [2, 6], [3, 6], [4, 6], [5, 6]]) put(x, y, 5);
+  const before = board.slice();
+  const v = view(size, 1, { board });
+  const giveaway: Candidate = { x: 3, y: 0, axis: "base", score: 900 };
+  const calm: Candidate = { x: 3, y: 5, axis: "pattern", score: 100 };
+  const reading = { width: 2, playouts: 200, count: "area" };
+  for (let seed = 1; seed <= 12; seed++) {
+    for (const pool of [[giveaway, calm], [calm, giveaway]]) {
+      const job = startReading(v, pool, reading, seed);
+      while (!job.step(64));
+      assert.ok(same(job.best(), calm), `seed ${seed}, ${pool[0] === giveaway ? "give-away" : "calm move"} ranked first`);
+    }
+  }
+  assert.deepEqual(board, before, "and the board it read from is as it was");
+});
+
+test("reading: until every move has had a playout, the Style's own order stands", () => {
+  // A mean over no playouts is no mean: a move not yet read must not win
+  // against one that was, just because the one that was came out behind.
+  for (let seed = 1; seed <= 40; seed++) {
+    const v = view(9, 1 + (seed % 4), { board: middleGame(20 + (seed % 5)) });
+    const pool = rankMoves(v, reed()).slice(0, 4);
+    const job = startReading(v, pool, { width: 4, playouts: 30 }, seed);
+    for (let k = 0; k < 3; k++) {
+      job.step(1);
+      assert.ok(same(job.best(), pool[0]), `seed ${seed}: after ${k + 1} of the first four playouts`);
+    }
+  }
+});
+
+test("reading: a trade is told by the points a group can breathe on, and a twin by the tighter of its two groups", () => {
+  // White takes the black stone at (1,1) with a stone on (1,0). Its group of
+  // three is left with the one point it just emptied, which touches two of its
+  // stones: one liberty, not two, and black takes all three back.
+  const size = 5;
+  const board = new Array(size * size).fill(0);
+  const put = (b: number[], x: number, y: number, code: number) => (b[boardIndex(size, x, y)] = code);
+  for (const [x, y] of [[0, 0], [0, 1], [2, 1], [1, 2]]) put(board, x, y, 2);
+  for (const [x, y] of [[1, 1], [0, 2], [2, 0]]) put(board, x, y, 1);
+  const trade: Candidate = { x: 1, y: 0, axis: "base", score: 900 };
+  const calm: Candidate = { x: 4, y: 4, axis: "base", score: 100 };
+  const charged = startReading(view(size, 2, { board }), [trade, calm], { width: 2, playouts: 0, trade: 1 }, 3);
+  assert.ok(same(charged.best(), calm), "three stones on one point of breath are a trade");
+
+  // A lit Twin Wick: player 2's stone is white and gray at once. It takes the
+  // black stone at (1,1) from (1,2); white breathes there on two points, gray on
+  // the one it emptied. The tighter group counts.
+  const twinBoard = new Array(size * size).fill(0);
+  for (const [x, y] of [[1, 0], [0, 1], [2, 1], [1, 3]]) put(twinBoard, x, y, 2);
+  put(twinBoard, 1, 1, 1);
+  for (const [x, y] of [[0, 2], [2, 2]]) put(twinBoard, x, y, 7);
+  const twinTrade: Candidate = { x: 1, y: 2, axis: "base", score: 900 };
+  const lit = startReading(view(size, 2, { board: twinBoard, twin: true }), [twinTrade, calm], { width: 2, playouts: 0, trade: 1 }, 3);
+  assert.ok(same(lit.best(), calm), "the twin's gray group has one point of breath");
+  const plain = startReading(view(size, 2, { board: twinBoard }), [twinTrade, calm], { width: 2, playouts: 0, trade: 1 }, 3);
+  assert.ok(same(plain.best(), twinTrade), "a plain white stone there joins the white stone below and breathes on two");
+});
+
+test("reading: the number of playouts is whole and never below zero, whatever a Style asks", () => {
+  assert.equal(playoutsFor({ width: 4, playouts: 12.5 }, 13), 12);
+  assert.equal(playoutsFor({ width: 4, playouts: -5 }, 13), 0);
+  assert.equal(playoutsFor({ width: 4, playouts: 0 }, 13), 0);
+  const job = startReading(view(9, 1, { board: middleGame(31) }), rankMoves(view(9, 1, { board: middleGame(31) }), reed()).slice(0, 3), { width: 3, playouts: 12.5 }, 1);
+  assert.equal(job.left(), 3 * 12);
+  assert.equal(job.step(1000), true);
+  assert.equal(job.left(), 0);
+});
+
+test("reading: fewer seats in a view do not drop the reader from its own playouts", () => {
+  // A table in play always has its four seats; a view that says otherwise still reads all four combos, the reader last.
+  const board = middleGame(32);
+  for (const seats of [2, 3, 4, 5]) {
+    for (const color of [1, 4]) {
+      const v = view(9, color, { board, seats });
+      const full = view(9, color, { board, seats: 4 });
+      const pool = rankMoves(full, reed()).slice(0, 3);
+      const a = startReading(v, pool, { width: 3, playouts: 24, count: "area" }, 5);
+      const b = startReading(full, pool, { width: 3, playouts: 24, count: "area" }, 5);
+      a.step(1000);
+      b.step(1000);
+      assert.ok(same(a.best(), b.best()), `seats ${seats}, player ${color}`);
+    }
+  }
+});
