@@ -1,14 +1,13 @@
-import { boardIndex, DRIFTWOOD, isPlayerStone, neighbors, StoneView, viewsOf, viewValue } from "./goRules";
+import { boardIndex, DRIFTWOOD, isPlayerStone, neighbors, viewsOf, viewValue } from "./goRules";
 
 // Which stones are dead when a Chinese or Japanese table ends. Nobody is asked:
 // four players can't easily agree, so the server decides, by looking at the
 // board and nothing else. No dice: the same board always gives the same answer.
 //
 // The board is read once with all four colours on it: black, white, gray and
-// transparent. A stone of another colour is no wall here, whichever front it
-// fights on: it makes no eyes for anyone else, and it dies in anyone else's
-// ground. (Each front used to be read alone, with the other front's stones as
-// walls. Stones then lived on eyes that another front had built round them.)
+// transparent. A stone of another colour is no wall here: it makes no eyes for
+// anyone else, and it dies in anyone else's ground. It runs only on Chinese and
+// Japanese tables; a GoCalypse table takes nothing off.
 //
 //   1. A group LIVES with two eyes, or one eye of BIG_EYE points or more, which
 //      is room for two. An eye is an empty region walled only by the group's own
@@ -405,9 +404,4 @@ export function deadStonesBy(board: ArrayLike<number>, size: number): DeadStone[
 /** The points of every dead stone, in board order. `board` is left as it is. */
 export function deadStones(board: ArrayLike<number>, size: number): number[] {
   return deadStonesBy(board, size).map((d) => d.at);
-}
-
-/** The front a colour fights on. */
-export function frontOf(colour: string): StoneView {
-  return colour === "black" || colour === "white" ? "base" : "pattern";
 }

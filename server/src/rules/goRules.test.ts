@@ -10,6 +10,7 @@ import {
   flipStone,
   isSuicide,
   ownerOf,
+  prisonerAxis,
   stoneCode,
   twinCode,
 } from "./goRules";
@@ -297,8 +298,8 @@ test("flipStone captures a former group-mate the flip strands", () => {
 // liberty does not fight on that group's front. The stones still die; the room
 // books no prisoners for them.
 
-/** Read loosely, so these fail on their own until Captured carries the flag. */
-const crossOf = (c: unknown) => (c as { cross?: boolean }).cross;
+// Four colours: whose prisoner a captured stone is depends on the stone that took it and on
+// the colours of the player who is credited (prisonerAxis), not on a front.
 
 /** A gray (player 1) stone at (2,2) on a 5x5 board, hemmed in on three sides by transparent stones. */
 function grayInAtari() {
@@ -311,49 +312,49 @@ function grayInAtari() {
   return { size, board };
 }
 
-test("cross-front: a black stone filling a gray group's last liberty kills it across the fronts", () => {
+test("four colours: a white stone filling a gray group's last liberty takes it as a prisoner on its white total", () => {
   const { size, board } = grayInAtari();
-  board[boardIndex(size, 2, 3)] = stoneCode(2, "base");
-  const captured = applyCaptures(board, size, 2, 3, stoneCode(2, "base"));
+  board[boardIndex(size, 2, 3)] = stoneCode(4, "base");
+  const captured = applyCaptures(board, size, 2, 3, stoneCode(4, "base"));
   assert.equal(captured.length, 1);
   assert.equal(captured[0].view, "pattern");
-  assert.equal(crossOf(captured[0]), true);
+  assert.equal(prisonerAxis(4, captured[0]), "base"); // player 4 holds white and transparent, not gray
 });
 
-test("cross-front: a transparent stone taking the same gray group kills it on its own front", () => {
+test("four colours: a transparent stone taking the same gray group books it on the transparent total", () => {
   const { size, board } = grayInAtari();
   board[boardIndex(size, 2, 3)] = stoneCode(3, "pattern");
   const captured = applyCaptures(board, size, 2, 3, stoneCode(3, "pattern"));
   assert.equal(captured.length, 1);
-  assert.equal(crossOf(captured[0]), false);
+  assert.equal(prisonerAxis(3, captured[0]), "pattern");
 });
 
-test("cross-front: a twin stone fights on both fronts, so its kills never cross", () => {
+test("four colours: a twin stone's capture is a prisoner on its owner's first colour", () => {
   const { size, board } = grayInAtari();
   board[boardIndex(size, 2, 3)] = twinCode(4); // white and transparent
   const captured = applyCaptures(board, size, 2, 3, twinCode(4));
   assert.equal(captured.length, 1);
-  assert.equal(crossOf(captured[0]), false);
+  assert.equal(prisonerAxis(4, captured[0]), "base");
 });
 
-test("cross-front: a Turn the Lantern capture is judged by the flipped stone's new front", () => {
+test("four colours: a Turn the Lantern capture is judged by the flipped stone's new colour", () => {
   const size = 3;
-  // Player 3's black stone turns transparent and takes the gray stone beside it: its own front now.
+  // Player 3's black stone turns transparent and takes the gray stone beside it: a prisoner on transparent.
   const same = new Array(size * size).fill(0);
   same[boardIndex(size, 0, 0)] = stoneCode(1, "pattern");
   same[boardIndex(size, 1, 0)] = stoneCode(3, "pattern");
   same[boardIndex(size, 0, 1)] = stoneCode(3, "base");
   const took = flipStone(same, size, 0, 1)!;
   assert.equal(took.length, 1);
-  assert.equal(crossOf(took[0]), false);
-  // A black stone stranded by the flip dies on the base front, which the flipped stone has left.
+  assert.equal(prisonerAxis(3, took[0]), "pattern");
+  // A black stone stranded by the flip dies too, and player 3 holds black: smothered, no prisoner.
   const left = new Array(size * size).fill(0);
   left[boardIndex(size, 0, 0)] = stoneCode(1, "base");
   left[boardIndex(size, 1, 0)] = stoneCode(3, "base");
   left[boardIndex(size, 0, 1)] = stoneCode(2, "base");
   const stranded = flipStone(left, size, 1, 0)!;
   assert.equal(stranded.length, 1);
-  assert.equal(crossOf(stranded[0]), true);
+  assert.equal(prisonerAxis(3, stranded[0]), null);
 });
 
 test("driftwood: a point needs at least one empty neighbour, however many it has", () => {

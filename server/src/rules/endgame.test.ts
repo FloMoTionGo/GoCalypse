@@ -46,25 +46,21 @@ test("empty points count for the one side that walls them in, shared points coun
   // point at all -- comes away with nothing despite four stones on the board.
   assert.equal(t.black, 0);
   assert.equal(t.white, 4);
-  // All of these are base stones, i.e. walls on the pattern front. Columns 1
-  // and 3 are separate regions there (column 2 is occupied), and neither
-  // borders a pattern stone, so neither counts for anyone.
+  // No gray or transparent stone borders anything here.
   assert.equal(t.gray, 0);
   assert.equal(t.transparent, 0);
 });
 
-test("a stone on the other front is a wall: it scores nothing here, and does not spoil a region", () => {
-  // The gray stone walls its region in on the pattern front and is invisible on
-  // the base front, where the region is left bordering nothing at all.
+test("four colours: a stone of another colour beside a region spoils it, a player's own other colour included", () => {
+  // A gray stone alone walls its region in for gray.
   assert.deepEqual(territory(["5..", "...", "..."]), { black: 0, white: 0, gray: 8, transparent: 0 });
 
-  // A solid black stone beside a gray one: the base front sees a black stone
-  // and one wall, so the seven empty points are black's; the pattern front sees
-  // the mirror image and hands the same seven to gray.
-  assert.deepEqual(territory(["15.", "...", "..."]), { black: 7, white: 0, gray: 7, transparent: 0 });
+  // A black stone beside a gray one, both player 1's: the seven empty points
+  // touch two colours, so they are no one's.
+  assert.deepEqual(territory(["15.", "...", "..."]), { black: 0, white: 0, gray: 0, transparent: 0 });
 });
 
-test("driftwood is a wall on both fronts", () => {
+test("driftwood is a wall for every colour: it borders no one", () => {
   assert.deepEqual(territory(["19.", "...", "..."]), { black: 7, white: 0, gray: 0, transparent: 0 });
 });
 
@@ -73,21 +69,21 @@ test("driftwood is a wall on both fronts", () => {
 // Same regions and the same single-border rule as territoryScore, but kept per
 // point rather than folded into a total, so the client can mark the board.
 
-test("territoryOwners marks each settled point with the side that walls it in", () => {
-  const { board, size } = parse(["15.", "...", "..."]);
-  const base = territoryOwners(board, size, "base");
-  const pattern = territoryOwners(board, size, "pattern");
-  assert.equal(base[0], 0); // the black stone itself scores nothing
-  assert.equal(base[1], 0); // the gray stone is a wall on this front, not territory
-  assert.equal(base.filter((c) => c === SIDE_CODE.black).length, 7);
-  // The pattern front sees the mirror image: gray owns the same seven points.
-  assert.equal(pattern.filter((c) => c === SIDE_CODE.gray).length, 7);
+test("territoryOwners marks each settled point with the colour that walls it in", () => {
+  // Black walls the left column in, gray the right one; the wall between them is two stones thick.
+  const { board, size } = parse([".15.", ".15.", ".15.", ".15."]);
+  const owners = territoryOwners(board, size);
+  assert.equal(owners[1], 0); // a black stone itself scores nothing
+  assert.equal(owners[2], 0); // nor does a gray one
+  assert.equal(owners.filter((c) => c === SIDE_CODE.black).length, 4);
+  assert.equal(owners.filter((c) => c === SIDE_CODE.gray).length, 4);
+  assert.deepEqual([owners[0], owners[3]], [SIDE_CODE.black, SIDE_CODE.gray]);
 });
 
 test("territoryOwners sums to the same totals as territoryScore", () => {
   const { board, size } = parse(["1.2.", "1.2.", "1.2.", "1.2."]);
   const totals = territoryScore(board, size);
-  const base = territoryOwners(board, size, "base");
+  const base = territoryOwners(board, size);
   assert.equal(base.filter((c) => c === SIDE_CODE.black).length, totals.black);
   assert.equal(base.filter((c) => c === SIDE_CODE.white).length, totals.white);
   // Column 1 (indices 1, 5, 9, 13) touches both black and white: nobody's.
@@ -96,26 +92,24 @@ test("territoryOwners sums to the same totals as territoryScore", () => {
 
 test("territoryOwners leaves a driftwood point unowned, same as any other wall", () => {
   const { board, size } = parse(["19.", "...", "..."]);
-  const base = territoryOwners(board, size, "base");
+  const base = territoryOwners(board, size);
   assert.equal(base[1], 0); // the driftwood point itself
   assert.equal(base.filter((c) => c === SIDE_CODE.black).length, 7);
 });
 
-test("the two fronts are counted independently on the same points", () => {
-  // Column 0 black solid stones, column 2 gray stones, columns 1 and 3 empty.
+test("four colours: every point is counted once, for the one colour around it", () => {
+  // Column 0 black stones, column 2 gray stones, columns 1 and 3 empty.
   const t = territory([
     "1.5.",
     "1.5.",
     "1.5.",
     "1.5.",
   ]);
-  // Base front: the gray stones are walls, so column 1 borders black alone and
-  // column 3 borders nothing. Black takes four points.
-  assert.equal(t.black, 4);
+  // Column 1 lies between black and gray: no one's, though one player holds both.
+  assert.equal(t.black, 0);
   assert.equal(t.white, 0);
-  // Pattern front: the black stones are walls, so both empty columns border
-  // gray alone. The same board is worth twice as much on this front.
-  assert.equal(t.gray, 8);
+  // Column 3 touches gray alone.
+  assert.equal(t.gray, 4);
   assert.equal(t.transparent, 0);
 });
 

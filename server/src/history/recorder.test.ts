@@ -149,8 +149,7 @@ test("history recorder: finish names every seat in colour order with its place a
   });
   state.status = "finished";
   state.turnCount = 42;
-  for (let i = 0; i < 25; i++) state.baseTerritoryOwner.push(i % 3);
-  for (let i = 0; i < 25; i++) state.patternTerritoryOwner.push(0);
+  for (let i = 0; i < 25; i++) state.territoryOwner.push(i % 5);
   const record = rec.finish(state, "finished", 9000);
   assert.equal(record.v, 1);
   assert.equal(record.id, "game-0008");
@@ -161,7 +160,7 @@ test("history recorder: finish names every seat in colour order with its place a
   assert.deepEqual(record.players.map((p: any) => p.color), [1, 2, 3, 4]);
   assert.deepEqual(record.players[1], { name: "P2", color: 2, bot: false, place: 1, finalScore: 20, tiebreak: 22, captures: 2 });
   assert.equal(record.players[3].bot, true);
-  assert.equal(record.territory.base.length, 25);
+  assert.equal(record.territory.owners.length, 25);
   assert.doesNotMatch(JSON.stringify(record), /session-/);
 });
 

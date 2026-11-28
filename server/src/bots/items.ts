@@ -98,9 +98,7 @@ function planFlip(view: BotView, style: Style): ItemPlan | null {
     // is exactly the trade a bot should not make. A rival's stone killed across
     // the fronts books no prisoner, so it pays nothing.
     let score = 0;
-    for (const { color, cross } of captured) {
-      score += fightsUs(view, color) ? (cross ? 0 : style.capture) : -style.capture;
-    }
+    for (const c of captured) score += fightsUs(view, c.color) ? style.capture : -style.capture;
     const before = findGroup(view.board, view.size, p.x, p.y, oldAxis);
     const after = findGroup(trial, view.size, p.x, p.y, axisOf(trial[idx]));
     // Only the stone that moved escapes; whatever it left behind stays where it was.
@@ -257,7 +255,7 @@ function planGlide(view: BotView, style: Style, id: "ferry" | "skiff"): ItemPlan
       if (view.repeats?.(trial)) continue;
 
       let score = 0;
-      for (const c of captured) score += fightsUs(view, c.color) ? (c.cross ? 0 : style.capture) : -style.capture;
+      for (const c of captured) score += fightsUs(view, c.color) ? style.capture : -style.capture;
       const after = findGroup(trial, size, dest.x, dest.y, axis);
       if (before.liberties === 1 && after.liberties >= 2) score += style.save;
       if (after.liberties === 1 && captured.length === 0) score -= style.selfAtari;

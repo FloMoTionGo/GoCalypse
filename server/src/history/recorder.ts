@@ -51,7 +51,7 @@ export interface GameSummary {
 
 export interface GameRecord extends GameSummary {
   frames: Frame[];
-  territory?: { base: number[]; pattern: number[] }; // GoState.*TerritoryOwner, finished games only
+  territory?: { owners: number[] }; // GoState.territoryOwner, finished games only
 }
 
 /** A recorder mid-game, as it rides in the room's snapshot (state/persist.ts). */
@@ -179,7 +179,7 @@ export class GameRecorder {
     };
     if (this.private) record.private = true;
     if (scored) {
-      record.territory = { base: Array.from(state.baseTerritoryOwner), pattern: Array.from(state.patternTerritoryOwner) };
+      record.territory = { owners: Array.from(state.territoryOwner) };
     }
     return record;
   }

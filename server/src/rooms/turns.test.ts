@@ -132,19 +132,26 @@ test("four passes in a row end the game: scored, placed and announced", () => {
   passAround(room, clients, 4);
   const state = room.state;
   assert.equal(state.status, "finished");
-  assert.equal(state.baseTerritoryOwner.length, state.size * state.size);
-  assert.equal(state.patternTerritoryOwner.length, state.size * state.size);
+  assert.equal(state.territoryOwner.length, state.size * state.size);
+  assert.equal(state.baseTerritoryOwner.length + state.patternTerritoryOwner.length, 0, "the two maps of the two fronts are no longer sent");
   assert.ok(state.players.every((p: any) => p.place >= 1 && p.place <= 4));
   assert.ok(state.players.some((p: any) => p.place === 1));
   assert.match(state.lastEvent, /^Game over: .* (wins|share first place) with \d+\.$/);
 });
 
+/** Gray walls in the nine points of the top left corner. */
+function grayCorner(room: any) {
+  for (let i = 0; i < 4; i++) put(room, i, 3, stoneCode(1, "pattern"));
+  for (let i = 0; i < 3; i++) put(room, 3, i, stoneCode(1, "pattern"));
+}
+
 test("the room's final count takes prisoners only up to the territory of their front", () => {
   const { room, clients } = startedRoom();
-  // Black walls in the base front, gray the pattern front: color 2 (white+gray)
-  // holds no base territory at all, so the five stones it took there count for nothing.
-  put(room, 3, 3, stoneCode(1, "base"));
-  put(room, 9, 9, stoneCode(1, "pattern"));
+  // Gray walls in a corner of nine points, and a black stone keeps the open board no one's:
+  // color 2 (white+gray) holds no white territory at all, so the five stones it took with
+  // white count for nothing.
+  grayCorner(room);
+  put(room, 9, 9, stoneCode(1, "base"));
   const two = room.state.players.find((p: any) => p.color === 2);
   two.basePrisoners = 5;
   passAround(room, clients, 4);
@@ -159,8 +166,10 @@ test("the room sends each player's counted prisoners with the final count", () =
   // Results reads these instead of applying the cap itself, so a client that is
   // newer than its server never shows a total the server did not count.
   const { room, clients } = startedRoom();
-  put(room, 3, 3, stoneCode(1, "base"));
-  put(room, 9, 9, stoneCode(1, "pattern"));
+  // Nine points of gray in one corner, nine of black in the opposite one.
+  grayCorner(room);
+  for (let i = 9; i < 13; i++) put(room, i, 9, stoneCode(1, "base"));
+  for (let i = 10; i < 13; i++) put(room, 9, i, stoneCode(1, "base"));
   const one = room.state.players.find((p: any) => p.color === 1);
   const two = room.state.players.find((p: any) => p.color === 2);
   one.basePrisoners = 3;

@@ -30,12 +30,13 @@ export interface Style {
   locality: number; // for staying near the last move, falling off with distance
   extension: number; // for a comfortable distance from its own side's stones
   line: number; // for the third and fourth lines, against the first
-  area: number; // per point of estimated ground the move claims for this bot's sides, both fronts
+  area: number; // per point of estimated ground the move claims for this bot's two colours
+  ground: number; // per point of real, walled-in ground of its two colours the move wins, or loses
   thin: number; // subtracted: the group the stone joins is left on two liberties
   selfAtari: number; // subtracted: one liberty left and nothing taken for it
-  hemmed: number; // subtracted per neighbour that is a wall on the played front
-  axisBias: number; // added when the move is on the front it leans to: its lower one, or `prefers` while level
-  prefers: StoneView; // the front it reaches for while its two fronts are level
+  hemmed: number; // subtracted per driftwood log beside the point
+  axisBias: number; // added when the move is in the colour it leans to: its lower total, or `prefers` while level
+  prefers: StoneView; // the colour it reaches for while its two totals are level
   itemBias: number; // added to every item score: how readily it spends a turn at the market
   shopping: string[]; // what it buys, in order
   variation: number; // how many of the best points it draws from
@@ -54,6 +55,7 @@ const BALANCED: Style = {
   extension: 525,
   line: 320,
   area: 300,
+  ground: 2400,
   thin: 700,
   selfAtari: 1600,
   hemmed: 80,
@@ -290,6 +292,7 @@ export function randomStyle(): Style {
     extension: 0,
     line: 0,
     area: 0,
+    ground: 0,
     thin: 0,
     selfAtari: 0,
     hemmed: 0,

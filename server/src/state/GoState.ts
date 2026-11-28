@@ -197,10 +197,8 @@ export class GoState extends Schema {
   // and stones under a Mist read 0, and while a storm's grey lasts every player
   // stone reads GREY_STONE. At the end of the game it is the true board.
   @type(["number"]) seen = new ArraySchema<number>();
-  // Filled in once when the game ends (rules/endgame.ts territoryOwners), one entry
-  // per board point: 0 (none/stone/dame), else the SIDE_CODE of the side that
-  // settled it on that front (base: black 1 / white 2; pattern: gray 3 / transparent 4).
-  // Empty (length 0) until then.
+  // No longer filled since four colours share one board (territoryOwner, below). Kept so a
+  // client from before that skips its two diagrams instead of failing; drop after a release.
   @type(["number"]) baseTerritoryOwner = new ArraySchema<number>();
   @type(["number"]) patternTerritoryOwner = new ArraySchema<number>();
   @type([PlayerState]) players = new ArraySchema<PlayerState>();
@@ -215,6 +213,10 @@ export class GoState extends Schema {
   @type("string") pace: string = "live"; // "live", or "correspondence": seats outlive their sockets (GoRoom CORRESPONDENCE_ROOM)
   @type("boolean") private: boolean = false; // opened with the key: off quick join and the river, reached by its invitation link
   @type(["number"]) deadStones = new ArraySchema<number>(); // board points of the stones judged dead; set when the game ends
+  // Filled in once when the game ends (rules/endgame.ts territoryOwners), one entry per board
+  // point: 0 (a stone, or ground that is no one's), else the SIDE_CODE of the colour that walls
+  // it in (black 1, white 2, gray 3, transparent 4). Empty (length 0) until then.
+  @type(["number"]) territoryOwner = new ArraySchema<number>();
   @type([MarketItem]) market = new ArraySchema<MarketItem>();
   @type([BoardEffect]) effects = new ArraySchema<BoardEffect>();
   @type([HaikuPoint]) haiku = new ArraySchema<HaikuPoint>(); // tonight's haiku points, set when the game starts

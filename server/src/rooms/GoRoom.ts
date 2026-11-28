@@ -31,9 +31,9 @@ import {
   stoneCode,
   StoneView,
   viewValue,
+  prisonerAxis,
 } from "../rules/goRules";
-import { finalResults, SCORING_MODES, ScoringMode, sidesOf, stoneScore, territoryOwners, territoryScore } from "../rules/endgame";
-import { deadStonesBy, frontOf, type DeadStone } from "../rules/deadStones";
+import { countGame, SCORING_MODES, ScoringMode } from "../rules/endgame";
 import {
   CARD_BASE,
   CARD_CELLS,
@@ -168,11 +168,11 @@ const FIREFLIES_PER_MOVE = 3;
 const FIREFLIES_PER_CAPTURE = 5;
 const CONSOLATION_PER_STONE = 3; // paid to the owner of a stone the storm burnt or a river creature took
 
-/** ", smothered 3 gray stones (no points)" for the kills a stone made across the fronts, or "". */
-function smotheredNews(captured: Captured[]): string {
+/** ", smothered 3 gray stones (no points)" for the stones of a colour the player holds that its stone took, or "". */
+function smotheredNews(captured: Captured[], player: number): string {
   const byLook = new Map<string, number>();
   for (const c of captured) {
-    if (!c.cross) continue;
+    if (prisonerAxis(player, c) !== null) continue;
     const look = viewValue(c.view, c.color) ?? "";
     byLook.set(look, (byLook.get(look) ?? 0) + 1);
   }
@@ -1891,7 +1891,7 @@ export class GoRoom extends Room<GoState> {
     const planter = seed && seed.owner !== player.color ? this.state.players.find((p) => p.color === seed.owner) : undefined;
     this.state.lastEvent = `${player.name} played (${x}, ${y})${
       captured.length ? `, captured ${captured.length}` : ""
-    }${planter ? ` and trampled ${planter.name}'s seed` : ""}${smotheredNews(captured)}`;
+    }${planter ? ` and trampled ${planter.name}'s seed` : ""}${smotheredNews(captured, player.color)}`;
     if (player.extra > 0) {
       // Stepping Stones: this stone was the first of two, so the turn stays put.
       player.extra -= 1;
@@ -1907,45 +1907,26 @@ export class GoRoom extends Room<GoState> {
 
   /**
    * Books each captured stone as a prisoner of the player who took it, on the
-   * front its group was judged on -- so a twin stone counts on whichever of its
-   * two fronts actually ran out of liberties. Stones the storm burnt or a river
-   * creature took are not prisoners: their owner is already paid consolation fireflies,
-   * and nobody surrounded them. Nor are stones killed across the fronts: they
-   * are counted as smothered, for no points. Each stone also goes into the
-   * player's colour split, as everyone saw it (captureSlot).
+   * total of the colour that took it (goRules.prisonerAxis). Stones the storm
+   * burnt or a river creature took are not prisoners: their owner is already
+   * paid consolation fireflies, and nobody surrounded them. Nor are stones of a
+   * colour the player holds, their own or their colour-partner's: they are
+   * counted as smothered, for no points. Each stone also goes into the player's
+   * colour split, as everyone saw it (captureSlot).
    */
   private creditPrisoners(player: PlayerState, captured: Captured[]) {
     const { size, status, turnCount, storm } = this.state;
     const grey = status !== "finished" && turnCount < storm.until; // as refreshSeen greys the board
     for (const c of captured) {
-      if (c.cross) player.smothered += 1;
-      else if (c.view === "pattern") player.patternPrisoners += 1;
+      const booked = prisonerAxis(player.color, c);
+      if (booked === null) player.smothered += 1;
+      else if (booked === "pattern") player.patternPrisoners += 1;
       else player.basePrisoners += 1;
       const idx = boardIndex(size, c.point.x, c.point.y);
       const unseen = this.effectAt("mist", idx) !== undefined || this.isFogged(idx);
       const slot = captureSlot(c, grey, unseen);
       player.captures[slot] += 1;
       if (slot === CAPTURES_GREY) this.stormCaptures.push({ color: player.color, slot: captureSlot(c, false, false) });
-    }
-  }
-
-  /**
-   * Japanese scoring: each dead stone is a prisoner for the seats of every colour it died to
-   * (rules/deadStones.ts), on that colour's front. A seat that holds one of the dead stone's
-   * own colours books nothing for it: not its owner, and not the ally who shares that colour.
-   */
-  private bookDeadAsPrisoners(board: number[], dead: DeadStone[]) {
-    for (const { at, by } of dead) {
-      const own = viewsOf(board[at]).map((view) => viewValue(view, board[at]));
-      for (const colour of by) {
-        const front = frontOf(colour);
-        for (const player of this.state.players) {
-          const sides = sidesOf(player.color);
-          if (sides[front] !== colour || own.includes(sides.base) || own.includes(sides.pattern)) continue;
-          if (front === "base") player.basePrisoners += 1;
-          else player.patternPrisoners += 1;
-        }
-      }
     }
   }
 
@@ -2066,25 +2047,20 @@ export class GoRoom extends Room<GoState> {
     this.botTimer?.clear();
     this.botTimer = undefined;
 
-    const mode = state.scoring as ScoringMode;
-    const board = state.board.toArray();
     // Chinese and Japanese tables take dead groups off before counting; the stones stay on
-    // the real board for everyone to see, and only the count goes without them.
-    const dead = mode === "gocalypse" ? [] : deadStonesBy(board, state.size);
-    const counted = board.slice();
-    for (const { at } of dead) {
-      counted[at] = 0;
-      state.deadStones.push(at);
-    }
-    if (mode === "japanese") this.bookDeadAsPrisoners(board, dead);
-    const results = finalResults(
-      territoryScore(counted, state.size),
+    // the real board for everyone to see, and only the count goes without them. On a Japanese
+    // table the seats also book their share of the dead stones (rules/endgame.ts countGame).
+    const { results, dead, owners, prisoners } = countGame(
+      state.board.toArray(),
+      state.size,
+      state.scoring as ScoringMode,
       state.players.map((p) => p.color),
-      state.players.map((p) => ({ base: p.basePrisoners, pattern: p.patternPrisoners })),
-      mode,
-      stoneScore(counted, state.size)
+      state.players.map((p) => ({ base: p.basePrisoners, pattern: p.patternPrisoners }))
     );
+    for (const at of dead) state.deadStones.push(at);
     state.players.forEach((player, i) => {
+      player.basePrisoners = prisoners[i].base;
+      player.patternPrisoners = prisoners[i].pattern;
       player.baseTerritory = results[i].baseTerritory;
       player.patternTerritory = results[i].patternTerritory;
       player.baseCounted = results[i].baseCounted;
@@ -2093,8 +2069,7 @@ export class GoRoom extends Room<GoState> {
       player.tiebreak = results[i].tiebreak;
       player.place = results[i].place;
     });
-    for (const owner of territoryOwners(counted, state.size, "base")) state.baseTerritoryOwner.push(owner);
-    for (const owner of territoryOwners(counted, state.size, "pattern")) state.patternTerritoryOwner.push(owner);
+    for (const owner of owners) state.territoryOwner.push(owner);
 
     // Turns stop here, so a storm still in its three rounds would leave its
     // weather hanging over the final board for good.

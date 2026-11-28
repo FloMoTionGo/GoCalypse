@@ -7,13 +7,15 @@ import {
   isOnBoard,
   isPlayerStone,
   neighbors,
+  prisonerAxis,
   sameView,
+  sharesColour,
   stoneCode,
   StoneView,
   twinCode,
   viewValue,
 } from "../rules/goRules";
-import { isSettled, Prisoners, prisonersWorth, regionAt, ScoringMode, Side, sidesOf, stoneScore, Territory, territoryScore } from "../rules/endgame";
+import { COLOUR_BITS, Ground, groundOf, isSettled, Prisoners, prisonersWorth, regionAt, ScoringMode, Side, sidesOf, stoneScore, Territory, territoryScore } from "../rules/endgame";
 import { koOpenedBy } from "../rules/ko";
 import { Rng } from "./rng";
 import { Style } from "./styles";
@@ -112,6 +114,85 @@ const AREA_REACH = 3;
 // item, and the opening becomes a race to empty fronts rather than shape.
 const AREA_GAIN_CAP = 10;
 
+// The most real ground one move is paid or charged for (Style.ground).
+const GROUND_CAP = 8;
+
+const BIT_OF_SIDE: Record<Side, number> = { black: 1, white: 2, gray: 4, transparent: 8 };
+let groundStamp: Int32Array = new Int32Array(0);
+let groundMark = 0;
+const groundStack: number[] = [];
+
+/**
+ * The settled ground of this bot's two colours a stone on `idx` wins (or loses, below zero):
+ * what its colours hold on `after`, less what they held on `board`. A stone only changes the
+ * region it lands in, so only the regions beside it are read, each no further than a settled
+ * one reaches; a move that lifts stones opens ground elsewhere, and reads the whole board.
+ */
+function groundWon(board: number[], after: number[], size: number, idx: number, lifted: boolean, color: number, ground: Ground): Prisoners {
+  const sides = sidesOf(color);
+  if (lifted) {
+    const was = (ground.totals ??= settledGround(board, size)), now = settledGround(after, size);
+    return { base: now[sides.base] - was[sides.base], pattern: now[sides.pattern] - was[sides.pattern] };
+  }
+  const baseBit = BIT_OF_SIDE[sides.base], patternBit = BIT_OF_SIDE[sides.pattern];
+  const limit = 2 * size;
+  const won = { base: 0, pattern: 0 };
+  if (ground.owner[idx] && ground.region[idx] <= limit) {
+    const bit = 1 << (ground.owner[idx] - 1);
+    if (bit === baseBit) won.base -= ground.region[idx];
+    else if (bit === patternBit) won.pattern -= ground.region[idx];
+  }
+
+  const n = size * size;
+  if (groundStamp.length < n) groundStamp = new Int32Array(n);
+  const { neighbours } = areaScratchFor(size);
+  const first = groundMark + 1;
+  for (let k = idx * 4; k < idx * 4 + 4; k++) {
+    const start = neighbours[k];
+    if (start < 0 || after[start] !== 0) continue;
+    if (groundStamp[start] >= first) continue; // walked already, from another side of the stone
+    groundMark += 1;
+    const mark = groundMark;
+    let count = 0, shared = 15, walled = false, open = false;
+    groundStack.length = 0;
+    groundStack.push(start);
+    groundStamp[start] = mark;
+    while (groundStack.length) {
+      const at = groundStack.pop()!;
+      count += 1;
+      if (count > limit) open = true; // keep walking: the marks have to cover the region, or its other sides are walked again
+      for (let j = at * 4; j < at * 4 + 4; j++) {
+        const q = neighbours[j];
+        if (q < 0) continue;
+        const code = after[q];
+        if (code === 0) {
+          if (groundStamp[q] !== mark) {
+            groundStamp[q] = mark;
+            groundStack.push(q);
+          }
+        } else if (COLOUR_BITS[code]) {
+          shared &= COLOUR_BITS[code];
+          walled = true;
+        }
+      }
+    }
+    if (!open && walled && shared === baseBit) won.base += count;
+    else if (!open && walled && shared === patternBit) won.pattern += count;
+  }
+  return won;
+}
+
+/** The ground each colour holds for good: territoryScore without the regions too wide to be settled. */
+export function settledGround(board: ArrayLike<number>, size: number): Territory {
+  const totals: Territory = { black: 0, white: 0, gray: 0, transparent: 0 };
+  const { region, owner } = groundOf(board, size);
+  for (let i = 0; i < region.length; i++) {
+    if (owner[i] && region[i] <= 2 * size) totals[GROUND_SIDES[owner[i] - 1]] += 1;
+  }
+  return totals;
+}
+const GROUND_SIDES: Side[] = ["black", "white", "gray", "transparent"]; // by SIDE_CODE
+
 function table(values: number[], i: number): number {
   return values[Math.min(Math.max(i, 0), values.length - 1)];
 }
@@ -125,19 +206,17 @@ export function pointOf(size: number, idx: number): { x: number; y: number } {
 }
 
 /**
- * Whether this stone is on the other side of the war it is actually in. Not
- * the same question as "does someone else own it": two of the four seats share
- * each front, so a rival's stone is often our own side's in the only war it
- * takes part in. Removal items may still hit it -- the rules only check the
- * owner -- but doing so does the work of the seat we are fighting.
+ * Whether this stone is a rival's: one that shows no colour we hold. Not the
+ * same question as "does someone else own it": every colour is held by two
+ * seats, so another seat's stone is often of a colour of ours, and it builds our
+ * ground. Removal items may still hit it -- the rules only check the owner --
+ * but doing so does the work of the seats we are fighting.
  */
 export function fightsUs(view: BotView, code: number): boolean {
-  if (!isPlayerStone(code)) return false;
-  const axis = axisOf(code);
-  return !sameView(axis, code, stoneCode(view.color, axis));
+  return isPlayerStone(code) && !sharesColour(code, view.color);
 }
 
-/** Chebyshev distance to the nearest stone sharing this front, or -1 if we have none there yet. */
+/** Chebyshev distance to the nearest stone of the colour this stone is played in, or -1 if there is none yet. */
 function distanceToOwnSide(view: BotView, x: number, y: number, code: number, axis: StoneView): number {
   const { board, size } = view;
   let best = -1;
@@ -182,63 +261,60 @@ function areaScratchFor(size: number): AreaScratch {
   return scratch;
 }
 
-const AREA_FRONTS: [StoneView, Side, Side][] = [
-  ["base", "black", "white"],
-  ["pattern", "gray", "transparent"],
-];
-const SIDE_A = 1, SIDE_B = 2, TIED = 3;
+const AREA_SIDES: Side[] = ["black", "white", "gray", "transparent"];
+const TIED = 0;
+// The colour a board code walks for, as an index into AREA_SIDES plus one: a
+// twin walks as its owner's first colour. 0 for anything that is no stone.
+const AREA_SIDE_OF = [0, 1, 2, 1, 2, 3, 3, 4, 4, 0, 1, 2, 1, 2];
 
 /**
- * A rough count of the ground each side will end up with: every empty point
- * goes to the side whose stones are strictly nearest on that front, if they are
- * within AREA_REACH steps, and to no one on a tie. The real count
- * (territoryScore) only sees regions already walled in, so for most of a game it
- * says nothing; this is what a bot reads instead, to tell building from brawling.
+ * A rough count of the ground each colour will end up with: every empty point
+ * goes to the colour whose stones are strictly nearest, if they are within
+ * AREA_REACH steps, and to no one on a tie -- a tie between this bot's own two
+ * colours included, since ground walled in by two colours is no one's. The real
+ * count (territoryScore) only sees regions already walled in, so for most of a
+ * game it says nothing; this is what a bot reads instead, to tell building from
+ * brawling.
  *
- * One walk per front from both sides' stones at once, over empty points only
- * (any stone, driftwood included, stops it, exactly as it stops a territory
- * flood). Points are reached in order of distance, so the first side to reach
- * one is the nearest; the other side arriving at the same distance makes it a
- * tie, and a tie spreads on as a tie, since both sides are equally near beyond it.
+ * One walk from every colour's stones at once, over empty points only (any
+ * stone, driftwood included, stops it, exactly as it stops a territory flood).
+ * Points are reached in order of distance, so the first colour to reach one is
+ * the nearest; another arriving at the same distance makes it a tie, and a tie
+ * spreads on as a tie, since both are equally near beyond it.
  */
 export function estimateArea(board: number[], size: number): Territory {
   const area: Territory = { black: 0, white: 0, gray: 0, transparent: 0 };
   const n = board.length;
   const { neighbours, dist, side, queue } = areaScratchFor(size);
-  for (const [front, a, b] of AREA_FRONTS) {
-    dist.fill(-1);
-    let tail = 0;
-    for (let i = 0; i < n; i++) {
-      const code = board[i];
-      if (code === 0) continue;
-      const v = viewValue(front, code);
-      if (v !== a && v !== b) continue;
-      dist[i] = 0;
-      side[i] = v === a ? SIDE_A : SIDE_B;
-      queue[tail++] = i;
-    }
-    for (let head = 0; head < tail; head++) {
-      const i = queue[head];
-      const d = dist[i];
-      if (d >= AREA_REACH) continue;
-      const s = side[i];
-      for (let k = i * 4; k < i * 4 + 4; k++) {
-        const q = neighbours[k];
-        if (q < 0 || board[q] !== 0) continue;
-        if (dist[q] === -1) {
-          dist[q] = d + 1;
-          side[q] = s;
-          queue[tail++] = q;
-        } else if (dist[q] === d + 1 && side[q] !== s) {
-          side[q] = TIED;
-        }
+  dist.fill(-1);
+  let tail = 0;
+  for (let i = 0; i < n; i++) {
+    const s = AREA_SIDE_OF[board[i]] || 0;
+    if (s === 0) continue;
+    dist[i] = 0;
+    side[i] = s;
+    queue[tail++] = i;
+  }
+  for (let head = 0; head < tail; head++) {
+    const i = queue[head];
+    const d = dist[i];
+    if (d >= AREA_REACH) continue;
+    const s = side[i];
+    for (let k = i * 4; k < i * 4 + 4; k++) {
+      const q = neighbours[k];
+      if (q < 0 || board[q] !== 0) continue;
+      if (dist[q] === -1) {
+        dist[q] = d + 1;
+        side[q] = s;
+        queue[tail++] = q;
+      } else if (dist[q] === d + 1 && side[q] !== s) {
+        side[q] = TIED;
       }
     }
-    for (let i = 0; i < n; i++) {
-      if (board[i] !== 0 || dist[i] < 0) continue;
-      if (side[i] === SIDE_A) area[a] += 1;
-      else if (side[i] === SIDE_B) area[b] += 1;
-    }
+  }
+  for (let i = 0; i < n; i++) {
+    if (board[i] !== 0 || dist[i] < 0 || side[i] === TIED) continue;
+    area[AREA_SIDES[side[i] - 1]] += 1;
   }
   return area;
 }
@@ -264,8 +340,10 @@ function ownArea(area: Territory, color: number): number {
 export function leaningFront(view: BotView, prefers: StoneView, area: Territory): StoneView {
   const sides = sidesOf(view.color);
   const mode = view.scoring ?? "gocalypse";
-  const base = area[sides.base] + prisonersWorth(mode, view.prisoners.base, area[sides.base]);
-  const pattern = area[sides.pattern] + prisonersWorth(mode, view.prisoners.pattern, area[sides.pattern]);
+  // Under Chinese scoring the stones on the board count instead of prisoners.
+  const stones = mode === "chinese" ? stoneScore(view.board, view.size) : null;
+  const base = area[sides.base] + (stones ? stones[sides.base] : prisonersWorth(mode, view.prisoners.base, area[sides.base]));
+  const pattern = area[sides.pattern] + (stones ? stones[sides.pattern] : prisonersWorth(mode, view.prisoners.pattern, area[sides.pattern]));
   if (base === pattern) return prefers;
   return base < pattern ? "base" : "pattern";
 }
@@ -285,7 +363,8 @@ export function scoreMove(
   y: number,
   axis: StoneView,
   style: Style,
-  areaBefore?: Territory
+  areaBefore?: Territory,
+  groundBefore?: Ground
 ): number | null {
   const { size } = view;
   if (!isOnBoard(size, x, y)) return null;
@@ -384,7 +463,7 @@ export function scoreMove(
   let counted = 0;
   if (areaAfter) {
     for (const front of AXES) {
-      const taken = captured.filter((c) => c.view === front && !c.cross).length;
+      const taken = captured.filter((c) => prisonerAxis(view.color, c) === front).length;
       if (taken === 0) continue;
       counted += takenThatCount(view.scoring ?? "gocalypse", taken, areaAfter[sides[front]], view.prisoners[front]);
     }
@@ -397,6 +476,20 @@ export function scoreMove(
   if (style.area !== 0 && areaAfter) {
     const before = areaBefore ?? estimateArea(view.board, size);
     score += style.area * Math.min(AREA_GAIN_CAP, ownArea(areaAfter, view.color) - ownArea(before, view.color));
+  }
+
+  // ---- the ground it walls in, or spoils -----------------------------------
+  // Ground counts only for the one colour that walls it in. The move that closes
+  // a wall of one colour wins its ground at once; a stone of this bot's other
+  // colour in ground one of its colours already holds turns it into no one's, and
+  // a stone of the same colour there fills a point of it. Open board that one
+  // colour happens to touch alone is not ground yet (isSettled), on either side
+  // of the move.
+  if (style.ground !== 0) {
+    const won = groundWon(view.board, after, size, idx, captured.length > 0, view.color, groundBefore ?? groundOf(view.board, size));
+    const total = won.base + won.pattern;
+    // Ground behind a stone on its last liberty is not won: the next stone there takes it.
+    if (total < 0 || mine.liberties >= 2) score += style.ground * Math.max(-GROUND_CAP, Math.min(GROUND_CAP, total));
   }
 
   if (ownChains > 1) score += style.connect * (ownChains - 1);
@@ -494,12 +587,13 @@ export function rankMoves(view: BotView, style: Style): Candidate[] {
   // The ground before the move is the same for every candidate: count it once.
   // The area weight pays against it, and the front a bot leans to is read off it.
   const before = style.area !== 0 || style.axisBias !== 0 ? estimateArea(view.board, size) : undefined;
+  const ground = style.ground !== 0 ? groundOf(view.board, size) : undefined; // and so is the ground already walled in
 
   for (let idx = 0; idx < view.board.length; idx++) {
     if (view.board[idx] !== 0) continue;
     const { x, y } = pointOf(size, idx);
     for (const axis of AXES) {
-      const score = scoreMove(view, x, y, axis, style, before);
+      const score = scoreMove(view, x, y, axis, style, before, ground);
       if (score !== null) scored.push({ x, y, axis, score: reached.has(idx) ? score - style.capture : score });
     }
   }
@@ -534,6 +628,7 @@ const TACTICAL: Style = {
   extension: 0,
   line: 0,
   area: 0,
+  ground: 0,
   thin: 0,
   selfAtari: 0,
   hemmed: 0,
@@ -637,7 +732,10 @@ export function isPointless(view: BotView, move: Candidate, judge?: Judgement): 
   after[boardIndex(view.size, move.x, move.y)] = code;
   const taken = applyCaptures(after, view.size, move.x, move.y, code, (i) => view.isWarded(i));
   const took = { ...view.prisoners };
-  for (const c of taken) if (!c.cross) took[c.view] += 1;
+  for (const c of taken) {
+    const booked = prisonerAxis(view.color, c);
+    if (booked) took[booked] += 1;
+  }
   const ground = judge?.territory ?? territoryScore(view.board, view.size);
   if (judge) judge.territory = ground;
   const before = frontsOf(view, counted(view, view.board, ground), move.axis, view.prisoners);
@@ -657,12 +755,7 @@ export function isPointless(view: BotView, move: Candidate, judge?: Judgement): 
   //  - somebody else's, and a stone there is a gift rather than a reduction,
   //    because it is surrounded before it lands. Under this count it hands them
   //    a prisoner as well.
-  const { region, borders } = regionAt(
-    view.board,
-    view.size,
-    move.axis,
-    boardIndex(view.size, move.x, move.y)
-  );
-  return isSettled(view.size, region, borders);
+  const { region, owner } = regionAt(view.board, view.size, boardIndex(view.size, move.x, move.y));
+  return isSettled(view.size, region, owner);
 }
 

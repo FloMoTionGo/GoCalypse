@@ -12,8 +12,8 @@
 // actually govern, and says nothing about shopping. `itemBias` and `shopping`
 // are not exercised, and must not be tuned from these results.
 
-import { applyCaptures, boardIndex, isSuicide, stoneCode } from "../rules/goRules";
-import { finalResults, PlayerResult, Prisoners, ScoringMode, stoneScore, territoryScore } from "../rules/endgame";
+import { applyCaptures, boardIndex, isSuicide, prisonerAxis, stoneCode } from "../rules/goRules";
+import { countGame, PlayerResult, Prisoners, ScoringMode } from "../rules/endgame";
 import { KoWatch, PositionHistory } from "../rules/ko";
 import { chooseAction } from "./index";
 import { Rng } from "./rng";
@@ -108,7 +108,10 @@ export function playMatch(seed: number, styles: Style[], options: MatchOptions =
     if (captured.length === 0 && isSuicide(board, size, action.x, action.y)) {
       throw new Error(`bot played a suicide at turn ${turns}`);
     }
-    for (const c of captured) if (!c.cross) took[seat][c.view] += 1; // a smothered stone is no prisoner
+    for (const c of captured) {
+      const booked = prisonerAxis(color, c); // null: a smothered stone is no prisoner
+      if (booked) took[seat][booked] += 1;
+    }
 
     positions.record(board);
     kos.open(board, idx, captured, turns, turns + SEATS);
@@ -118,12 +121,7 @@ export function playMatch(seed: number, styles: Style[], options: MatchOptions =
     stones += 1;
   }
 
-  const results = finalResults(
-    territoryScore(board, size),
-    styles.map((_, seat) => seat + 1),
-    took,
-    options.scoring,
-    stoneScore(board, size)
-  );
+  // Counted as the room counts it (rules/endgame.ts countGame): Japanese and Chinese tables without their dead stones.
+  const { results } = countGame(board, size, options.scoring ?? "gocalypse", styles.map((_, seat) => seat + 1), took);
   return { results, turns, stones, board, finished };
 }

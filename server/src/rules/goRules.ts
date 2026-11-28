@@ -2,28 +2,31 @@
 // Hand-rolled (not a general Go rules library) since colors, captures, and
 // board mutation all need to interact with the powerup system.
 //
-// Each player has a fixed identity along two axes — a base tone (black or
-// white) and a pattern (gray or transparent):
+// There are four colours on one board: black, white, gray and transparent.
+// Each player holds two of them, a first colour (black or white) and a second
+// (gray or transparent):
 //   1 = black+gray   2 = white+gray   3 = black+transparent   4 = white+transparent
 //
-// But a stone doesn't carry both axes at once. Each move, the player picks
-// which front that particular stone fights on:
-//   - left click  -> a solid stone in their BASE color (black/white),
-//                    fighting only in the base-view war (black vs white).
-//   - right click -> their gray or transparent stone, on the PATTERN axis,
-//                    fighting only in the pattern-view war (gray vs transparent).
-// A stone is neutral ("a wall") on the axis it didn't commit to: it still
-// occupies the cell (so it blocks a liberty there), but it never merges
-// into a group, and can never be captured, on that other axis.
+// A stone shows one colour. Each move, the player picks which:
+//   - left click  -> a stone of their FIRST colour (black/white);
+//   - right click -> a stone of their SECOND colour (gray/transparent).
+// Every colour is its own side. Stones of one colour merge into a group,
+// whoever placed them, and any two different colours are rivals, a player's own
+// two included: a group with no liberties dies whoever filled them. The only
+// wall is driftwood.
 //
-// Board cells therefore store a CODE, not just a player id:
+// In the code the two colours are still the two "axes" or "views", "base" and
+// "pattern": the names predate four colours (each used to be a front of its
+// own, with the other front's stones as walls), and they are on the wire.
+//
+// Board cells store a CODE, not just a player id:
 //   0        = empty
-//   1..4     = that player's BASE-axis stone
-//   5..8     = that player's PATTERN-axis stone (player id + 4)
-//   9        = DRIFTWOOD: a neutral piece owned by no one, a wall on both views
-//   10..13   = that player's TWIN stone (Twin Wick, player id + 9): it fights on
-//              BOTH fronts at once, so it merges and captures on both -- and is
-//              captured when either of its two groups runs out of liberties
+//   1..4     = that player's stone of its FIRST colour (the "base" axis)
+//   5..8     = that player's stone of its SECOND colour ("pattern", player id + 4)
+//   9        = DRIFTWOOD: a neutral piece owned by no one, a wall for everyone
+//   10..13   = that player's TWIN stone (Twin Wick, player id + 9): it shows
+//              BOTH of its owner's colours, so it merges with groups of both --
+//              and is captured when either of its two groups runs out of liberties
 //   14       = GREY_STONE: never on the true board. It is what GoState.seen shows
 //              for every player stone while a storm's grey lasts, so no client
 //              is told whose stone is whose (GoRoom.refreshSeen).
@@ -34,6 +37,8 @@ export interface Point {
 }
 
 export type StoneView = "base" | "pattern";
+/** The four colours. Each is its own side: stones of one colour merge, whoever placed them. */
+export type Side = "black" | "white" | "gray" | "transparent";
 
 /** Optional capture shield: a group containing any protected cell can't be captured. */
 export type IsProtected = (idx: number) => boolean;
@@ -68,7 +73,7 @@ export function ownerOf(code: number): number {
 }
 
 /**
- * The one front a single-axis stone (1..8) fights on. A twin stone fights on
+ * The axis of the one colour a plain stone (1..8) shows. A twin stone shows
  * both, so callers that judge groups use `viewsOf`; this says "base" for a twin
  * only so that it never returns nonsense.
  */
@@ -76,7 +81,7 @@ export function axisOf(code: number): StoneView {
   return code > 4 && !isTwin(code) ? "pattern" : "base";
 }
 
-/** Every front this stone fights on: one for a normal stone, both for a twin. */
+/** The axes of the colours this stone shows: one for a normal stone, both for a twin. */
 export function viewsOf(code: number): StoneView[] {
   return isTwin(code) ? ["base", "pattern"] : [axisOf(code)];
 }
@@ -86,7 +91,7 @@ export function flipAxisCode(code: number): number {
   return code > 4 ? code - 4 : code + 4;
 }
 
-/** This code's value on `view`, or null if it's a wall there (neutral pieces are walls on both views). */
+/** The colour this code shows on `view`, or null if it shows none there (a stone of the other axis, or a neutral piece). */
 export function viewValue(view: StoneView, code: number): string | null {
   if (!isPlayerStone(code) || (!isTwin(code) && axisOf(code) !== view)) return null;
   const player = ownerOf(code);
@@ -101,7 +106,23 @@ export function sharesColour(code: number, player: number): boolean {
   });
 }
 
-/** Whether two (non-empty) codes are on the same side for this view. Never true if either is a wall on this view. */
+/** The colours a code shows: one for a stone, two for a twin, none for an empty point or driftwood. */
+export function coloursOf(code: number): Side[] {
+  if (!isPlayerStone(code)) return [];
+  return viewsOf(code).map((view) => viewValue(view, code) as Side);
+}
+
+/**
+ * The one colour every set contains, or null: when there are no sets, when they
+ * share no colour, or when they share two (twins only, which wall for neither).
+ */
+export function commonColour(sets: Side[][]): Side | null {
+  if (sets.length === 0) return null;
+  const shared = sets[0].filter((c) => sets.every((set) => set.includes(c)));
+  return shared.length === 1 ? shared[0] : null;
+}
+
+/** Whether two (non-empty) codes show the same colour on this view. Never true if either shows none there. */
 export function sameView(view: StoneView, a: number, b: number): boolean {
   const va = viewValue(view, a);
   const vb = viewValue(view, b);
@@ -128,9 +149,9 @@ export function neighbors(size: number, x: number, y: number): Point[] {
 /**
  * Flood-fills the group containing (x, y) under a single view and reports
  * its liberties. Grouping is anchored to the code at (x, y): a neighbor
- * joins the group if it shares that anchor's value on this view. Walls
- * (stones neutral on this view) never join, but being non-empty they still
- * block -- they just don't add a liberty either.
+ * joins the group if it shows that anchor's colour on this view. Stones of
+ * any other colour never join, but being non-empty they still block -- they
+ * just don't add a liberty either.
  */
 export function findGroup(
   board: ArrayLike<number>,
@@ -166,12 +187,29 @@ export function findGroup(
   return { group, liberties };
 }
 
-/** One stone lifted off the board, and the front its group was judged on. */
+/** One stone lifted off the board, the axis its group was judged on, and the stone that took it. */
 export interface Captured {
   point: Point;
   color: number; // the board code that was removed
-  view: StoneView; // the front the dead group was judged on
-  cross: boolean; // killed by a stone of the other front: it scores no prisoner (ideas.md §11.6)
+  view: StoneView; // the axis of the colour the dead group showed
+  by: number; // the code of the stone whose landing took it: it decides whose prisoner it is (prisonerAxis)
+}
+
+/**
+ * Which of `player`'s two totals a captured stone counts on, or null when it is
+ * no prisoner at all. A stone of a colour the player holds, their own or their
+ * colour-partner's, is smothered: off the board, for no points. Any other stone
+ * is a prisoner on the total of the colour that took it: the colour the landing
+ * stone (`by`) shares with the player. The player's own twin counts on the first
+ * colour, as does a stone that shows none of the player's colours.
+ */
+export function prisonerAxis(player: number, c: Captured): StoneView | null {
+  if (sharesColour(c.color, player)) return null;
+  if (isTwin(c.by) && ownerOf(c.by) === player) return "base";
+  const shown = coloursOf(c.by);
+  if (shown.includes(STONE_BASE[player] as Side)) return "base";
+  if (shown.includes(STONE_PATTERN[player] as Side)) return "pattern";
+  return "base";
 }
 
 // A player's captured stones split by colour (PlayerState.captures): one count
@@ -183,7 +221,7 @@ export const CAPTURE_SLOTS = 10;
 /**
  * Where a captured stone is booked: by what everyone could see when it was
  * taken, so the split tells nobody what the grey or a mist hid (findings B5).
- * A twin stone counts as its owner's stone of the front it died on.
+ * A twin stone counts as its owner's stone of the colour it died in.
  */
 export function captureSlot(c: Captured, grey: boolean, unseen: boolean): number {
   if (unseen) return CAPTURES_UNSEEN;
@@ -193,23 +231,20 @@ export function captureSlot(c: Captured, grey: boolean, unseen: boolean): number
 
 /**
  * After a stone lands on (x, y), remove any adjacent group left with zero
- * liberties. A group is always judged on ITS OWN front -- a liberty is a
- * liberty whoever filled it, so a solid black stone can smother a gray
- * group just by occupying its last free point, even though the two never
- * fight each other. (The front a stone commits to decides who it *merges*
- * with and who can be captured *together with* it, not who can suffocate it.)
+ * liberties. A liberty is a liberty whoever filled it: a stone of any colour
+ * takes a group of any other colour by occupying its last free point. (The
+ * colour of a stone decides who it *merges* with and who can be captured
+ * *together with* it, not who can suffocate it.)
  *
  * The only neighbouring group skipped is one that merges with the stone just
  * placed: that group now contains the new stone, so it isn't a capture but a
  * suicide, which `isSuicide` decides separately. Driftwood is never a target
- * (it isn't a player stone and owns no front).
+ * (it isn't a player stone and shows no colour).
  *
  * Returns the list of captured points, each tagged with the code that was
- * removed and the front its group was judged on. The front matters for a twin
- * stone, which fights on both and can die on either: it decides which front
- * the prisoner is credited to (rules/endgame.ts). A kill is `cross` when the
- * placed stone doesn't fight on that front (black smothering gray): the stones
- * die all the same, but nobody books them as prisoners. A twin never crosses.
+ * removed, the axis its group was judged on (a twin stone can die in either of
+ * its colours) and the code of the stone that landed. Whose prisoner a stone
+ * is, if anyone's, is `prisonerAxis`'s to say.
  */
 export function applyCaptures(
   board: number[],
@@ -224,8 +259,8 @@ export function applyCaptures(
 
   for (const n of neighbors(size, x, y)) {
     const nIdx = index(size, n.x, n.y);
-    // A twin neighbour is judged on each of its two fronts in turn; a group
-    // taken on the first one may already have removed it.
+    // A twin neighbour is judged in each of its two colours in turn; a group
+    // taken in the first one may already have removed it.
     for (const view of viewsOf(board[nIdx])) {
       const nCode = board[nIdx];
       if (!isPlayerStone(nCode)) break;
@@ -240,7 +275,7 @@ export function applyCaptures(
       if (liberties === 0 && !shielded) {
         for (const p of group) {
           const pIdx = index(size, p.x, p.y);
-          captured.push({ point: p, color: board[pIdx], view, cross: !viewsOf(placedCode).includes(view) });
+          captured.push({ point: p, color: board[pIdx], view, by: placedCode });
           board[pIdx] = 0;
         }
       }
@@ -251,8 +286,8 @@ export function applyCaptures(
 }
 
 /**
- * True if the stone already sitting at (x, y) has zero liberties on the one
- * view it participates in. Call this after the stone is placed and captures
+ * True if the stone already sitting at (x, y) has zero liberties in a colour
+ * it shows. Call this after the stone is placed and captures
  * have been applied -- a move that captured something (opening up new
  * liberties) will correctly no longer read as suicide.
  */
@@ -281,8 +316,8 @@ export function canPlaceNeutral(board: ArrayLike<number>, size: number, x: numbe
 }
 
 /**
- * Flips the player stone at (x, y) to its owner's other axis, as if it had
- * just been placed there on the new axis: every neighbouring group left
+ * Flips the player stone at (x, y) to its owner's other colour, as if it had
+ * just been placed there in the new colour: every neighbouring group left
  * without liberties is captured, including a former group-mate the flip just
  * split off (the stone stops merging with it, and what's left has nowhere to
  * breathe). The flip is illegal (returns null, board untouched) only if
@@ -297,7 +332,7 @@ export function flipStone(
 ): Captured[] | null {
   const idx = index(size, x, y);
   const oldCode = board[idx];
-  if (!isPlayerStone(oldCode) || isTwin(oldCode)) return null; // a twin has no other front to turn to
+  if (!isPlayerStone(oldCode) || isTwin(oldCode)) return null; // a twin has no other colour to turn to
 
   const trial = board.slice();
   const newCode = flipAxisCode(oldCode);

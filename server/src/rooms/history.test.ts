@@ -34,7 +34,7 @@ test("history room: a game played to the end is saved once, as finished, with ev
   assert.deepEqual(record.players.map((p: any) => p.color), [1, 2, 3, 4]);
   assert.ok(record.endedAt >= record.startedAt);
   assert.equal(record.turns, room.state.turnCount);
-  assert.equal(record.territory.base.length, 169);
+  assert.equal(record.territory.owners.length, 169);
 });
 
 test("history room: the saved frames play the game back, from the empty board to Game over", () => {

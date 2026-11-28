@@ -213,6 +213,7 @@ const PINNED: Style = {
   extension: 350,
   line: 200,
   area: 0,
+  ground: 0,
   thin: 0,
   selfAtari: 1600,
   hemmed: 100,
@@ -253,9 +254,15 @@ test("a match by a frozen style still comes out move for move the same", () => {
   // §11.6, asked for by the user on 2026-10-24). A kill by a stone of the other
   // front books no prisoner, so the bot pays it no capture weight, and selfplay
   // stops counting it as one. The match is shorter: 269 turns, 257 stones.
+  //
+  // 2026-11-28, 47eebda9 -> ed0722e2: four colours on one board (asked for by the
+  // user on 2026-11-11, tasks/2026-11-11_four_colours). Territory is counted once,
+  // for the one colour around a region; a capture is a prisoner unless the bot
+  // holds the stone's colour; the area estimate walks four colours at once. The
+  // match is longer: 301 turns, 293 stones.
   const match = playMatch(20260922, [PINNED, PINNED, PINNED, PINNED]);
-  assert.equal(digest(match.board), "47eebda9");
-  assert.deepEqual([match.turns, match.stones, match.finished], [269, 257, true]);
+  assert.equal(digest(match.board), "ed0722e2");
+  assert.deepEqual([match.turns, match.stones, match.finished], [301, 293, true]);
 });
 
 test("the drifter still only offers legal points", () => {
@@ -449,31 +456,30 @@ test("a small region walled in by one side is territory, and filling it is point
   for (let x = 0; x < size; x++) v.board[boardIndex(size, x, 3)] = stoneCode(1, "pattern");
   for (let x = 0; x < size; x++) v.board[boardIndex(size, x, 4)] = 9;
 
-  const { region, borders } = regionAt(v.board, size, "base", boardIndex(size, 2, 1));
-  assert.deepEqual([region, [...borders]], [10, ["black"]]);
-  assert.equal(isSettled(size, region, borders), true);
+  const { region, owner } = regionAt(v.board, size, boardIndex(size, 2, 1));
+  assert.deepEqual([region, owner], [10, "black"]);
+  assert.equal(isSettled(size, region, owner), true);
 
   const fill = rankMoves(v, heron()).find((c) => c.x === 2 && c.y === 1 && c.axis === "base");
   assert.ok(fill, "the fill is a legal point");
   assert.equal(isPointless(v, fill), true);
 });
 
-test("a stone that costs the bot a point on its other front is pointless", () => {
-  // A settled 5x5 found by search: player 1 sits on both fronts, and the gray
-  // point (4,0) walls off a region that gray was already counting, so the stone
-  // leaves the bot a point worse off without taking anything for it.
+test("a stone of the bot's other colour that spoils its own ground is pointless", () => {
+  // Player 1 holds four points in black (top left) and three in gray (the right
+  // edge). A gray stone at (0,0) leaves black's four between two colours: no one's.
   const size = 5;
   const v = view(size, 1);
-  v.board = [0, 5, 5, 1, 0, 5, 1, 5, 0, 5, 5, 5, 1, 0, 1, 1, 0, 0, 0, 5, 6, 0, 5, 2, 1];
+  v.board = [0, 0, 1, 5, 0, 0, 0, 1, 5, 0, 1, 1, 1, 5, 0, 0, 0, 0, 5, 5, 0, 0, 0, 0, 0];
   const score = (board: number[]) => {
     const area = territoryScore(board, size);
     const sides = sidesOf(1);
     return Math.min(area[sides.base], area[sides.pattern]);
   };
   const after = v.board.slice();
-  after[boardIndex(size, 4, 0)] = stoneCode(1, "pattern");
-  assert.equal(score(after), score(v.board) - 1, "the move really does cost a point");
-  const drop = rankMoves(v, heron()).find((c) => c.x === 4 && c.y === 0 && c.axis === "pattern");
+  after[boardIndex(size, 0, 0)] = stoneCode(1, "pattern");
+  assert.deepEqual([score(v.board), score(after)], [3, 0], "the move really does cost the lower total");
+  const drop = rankMoves(v, heron()).find((c) => c.x === 0 && c.y === 0 && c.axis === "pattern");
   assert.ok(drop, "the stone is a legal point the bot would otherwise rank");
   assert.equal(isPointless(v, drop), true);
 });
@@ -497,10 +503,12 @@ test("a move that would repeat a board position is not offered", () => {
 });
 
 // A ko on 5x5: black (1) takes white's (1,1) by playing (2,1). In KO_WALLED the
-// points around (1,1) are white's gray stones instead -- walls on the base front
-// -- so black could never fill there, and white takes the stone straight back.
+// points around (1,1) are player 2's gray stones instead -- rivals of black, so
+// filling there would leave black's two stones on one liberty -- and white takes
+// the stone straight back. The black stone in the far corner gives black ground
+// to expect, so the prisoner counts under the cap on both boards.
 const KO_OPEN = [".12..", "12.2.", ".12..", ".....", "....."];
-const KO_WALLED = [".62..", "62.2.", ".62..", ".....", "....."];
+const KO_WALLED = [".62..", "62.2.", ".62..", ".....", "....1"];
 
 function board(rows: string[]): number[] {
   return rows.join("").split("").map((c) => (c === "." ? 0 : Number(c)));
@@ -517,6 +525,7 @@ const TAKES_ONLY: Style = {
   extension: 0,
   line: 0,
   area: 0,
+  ground: 0,
   thin: 0,
   hemmed: 0,
   axisBias: 0,
@@ -597,11 +606,12 @@ test("a capture past the prisoner cap pays no capture weight at all", () => {
   assert.equal(over, 0);
 });
 
-test("a cross-front capture pays no capture weight: the stones die, but score no prisoners", () => {
-  // A gray stone of ours fills the white stone's last liberty: it dies on the base front, which gray does not fight on.
+test("a capture pays the capture weight whichever of the bot's colours makes it: the stone is a prisoner on that colour's total", () => {
+  // A gray stone of ours fills the white stone's last liberty. Gray and white are rivals like any two colours,
+  // so the stone is a prisoner on the gray total, under the cap of the ground gray can expect there.
   const v = captureOffered();
   const across = scoreMove(v, 2, 3, "pattern", CAPTURE_ONLY);
-  assert.equal(across, 0);
+  assert.equal(across, CAPTURE_ONLY.capture);
   assert.equal(scoreMove(v, 2, 3, "base", CAPTURE_ONLY), CAPTURE_ONLY.capture, "the same kill with a black stone pays");
 });
 
@@ -737,23 +747,19 @@ test("a 4-bot match on 19x19 ends on passes, well inside its turn cap", () => {
 test("judging a turn counts the ground before the move once per decision, not once per candidate", () => {
   const size = 9;
   const v = view(size, 1);
-  // A cross of four walls, one of each stone: black and white side by side down
-  // the middle, gray and transparent side by side across it. Every empty point
-  // is one side's settled territory on both fronts, so every candidate is
-  // pointless and the bot passes -- after judging them all.
+  // A cross of walls two stones thick, one colour to a quarter: black walls in
+  // the top left, white the top right, gray the bottom left and transparent the
+  // bottom right. Every empty point is one colour's settled territory, so every
+  // candidate is pointless and the bot passes -- after judging them all.
+  const quarter = (x: number, y: number) => (y <= 3 ? (x <= 3 ? stoneCode(1, "base") : stoneCode(2, "base")) : x <= 3 ? stoneCode(1, "pattern") : stoneCode(3, "pattern"));
   for (let i = 0; i < size; i++) {
-    if (i !== 3 && i !== 4) {
-      v.board[boardIndex(size, 3, i)] = stoneCode(1, "base");
-      v.board[boardIndex(size, 4, i)] = stoneCode(2, "base");
-    }
-    v.board[boardIndex(size, i, 3)] = stoneCode(1, "pattern");
-    v.board[boardIndex(size, i, 4)] = stoneCode(2, "pattern");
+    for (const [x, y] of [[3, i], [4, i], [i, 3], [i, 4]]) v.board[boardIndex(size, x, y)] = quarter(x, y);
   }
   const judging: Style = {
     ...temperamentFor(0),
     name: "judging",
     capture: 0, save: 0, atari: 0, connect: 0, contact: 1, cut: 0, locality: 0, extension: 0, line: 0,
-    area: 0, thin: 0, selfAtari: 0, hemmed: 0, axisBias: 0, itemBias: 0,
+    area: 0, ground: 0, thin: 0, selfAtari: 0, hemmed: 0, axisBias: 0, itemBias: 0,
     variation: 1,
     judgement: true,
   };
