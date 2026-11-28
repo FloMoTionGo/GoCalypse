@@ -42,7 +42,7 @@ export function summaryOf(record: GameRecord): GameSummary {
 
 /** A table's seats, as far as the noise rule needs them. */
 export interface SeatedGame {
-  room?: string; // "go_custom" | "go_debug"; a record from before rooms were written down counts as a match
+  room?: string; // "go_custom" | "go_corr" | "go_debug"; a record from before rooms were written down counts as a match
   players?: { bot: boolean }[];
 }
 
@@ -56,7 +56,7 @@ export type Noise = "bots" | "debug";
  * seat was a bot (purge --any-bot).
  */
 export function noiseOf(game: SeatedGame, opts: { anyBot?: boolean } = {}): Noise | undefined {
-  if (game.room !== undefined && game.room !== "go_custom") return "debug";
+  if (game.room !== undefined && game.room !== "go_custom" && game.room !== "go_corr") return "debug";
   const players = game.players ?? [];
   if (players.length && (opts.anyBot ? players.some((p) => p.bot) : players.every((p) => p.bot))) return "bots";
   return undefined;

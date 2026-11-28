@@ -196,6 +196,16 @@ const RESTORE_GRACE_MS = 120_000;
 // The close code for a socket whose seat was taken up on another socket with the same key
 // (web/main.js: "open in another tab").
 export const TAKEN_ELSEWHERE = 4100;
+// Correspondence tables (tasks/2026-11-28_lobby_modes/PROPOSAL.md section 4) are a room name of
+// their own, not an option: the matchmaker ignores a filter a client leaves out, so a quick join
+// from a page that knows nothing of the pace would otherwise sit down at one.
+export const CORRESPONDENCE_ROOM = "go_corr";
+// A correspondence table nobody has moved at for this long closes itself: with no deadline per
+// move, this and "give up the seat" are the only ways out of a table somebody abandoned.
+export const CORRESPONDENCE_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
+const IDLE_CHECK_EVERY_MS = 60 * 60 * 1000;
+// Correspondence seats one browser's key may hold at once: each keeps a table in memory for weeks.
+export const CORRESPONDENCE_SEATS_PER_KEY = 8;
 
 // Every human seat's secret -> the rooms it sits at, kept by the rooms (keepKey, dropKey,
 // onDispose), so /rejoin finds a returning player's table in one step. One browser's secret may
@@ -218,6 +228,7 @@ export interface KeyTable {
   size: number;
   scoring: string;
   private: boolean;
+  pace: string; // "live" | "correspondence"
   turn: string; // the name of the seat on turn
   yourTurn: boolean;
   you: string; // the name of this secret's seat
@@ -306,6 +317,13 @@ export class GoRoom extends Room<GoState> {
   private stormCaptures: { color: number; slot: number }[] = [];
   // What each client may send per second (util/limits.ts): past it, messages are dropped.
   private budget = new MessageBudget();
+  // When the last turn was taken (a correspondence table's 30 days run from here); saved with the game.
+  private movedAt = Date.now();
+
+  /** A correspondence table: seats outlive their sockets (CORRESPONDENCE_ROOM). */
+  private get slow(): boolean {
+    return this.state.pace === "correspondence";
+  }
 
   /**
    * At the matchmaking step, before a seat is reserved or a room opened: what
@@ -334,6 +352,7 @@ export class GoRoom extends Room<GoState> {
     state.size = size;
     this.kos = new KoWatch(size);
     state.scoring = scoringOf(options?.scoring);
+    state.pace = this.roomName === CORRESPONDENCE_ROOM ? "correspondence" : "live";
     // A private table (the key on the lobby board): only a real true, never a value that merely looks like one.
     state.private = options?.private === true;
     if (state.private) void this.setPrivate(true);
@@ -381,12 +400,14 @@ export class GoRoom extends Room<GoState> {
       }
       if (restored.history) this.recorder = GameRecorder.load(restored.history);
       this.stormCaptures = restored.stormCaptures ?? [];
+      if (typeof restored.movedAt === "number") this.movedAt = restored.movedAt;
     }
     this.setState(state);
     this.publishSeats();
     this.refreshSeen();
     this.updateForecast();
     this.saveTimer = this.clock.setInterval(() => this.saveSnapshot(), SAVE_EVERY_MS);
+    if (this.slow) this.clock.setInterval(() => this.closeIfIdle(), IDLE_CHECK_EVERY_MS);
 
     // Every handler runs within the client's budget (util/limits.ts): past it, the
     // message is dropped, and the first drop says so once. Each handler marks the
@@ -406,6 +427,7 @@ export class GoRoom extends Room<GoState> {
     this.onMessage("flipCardStone", (client, message: CardCellMessage) => within(client) && this.handleCardCell(client, message, "flip"));
     this.onMessage("removeCardStone", (client, message: CardCellMessage) => within(client) && this.handleCardCell(client, message, "remove"));
     this.onMessage("lanternFestival", (client) => within(client) && this.handleLanternFestival(client));
+    this.onMessage("giveUpSeat", (client) => within(client) && this.handleGiveUpSeat(client));
 
     if (restored) this.resumeRestored();
   }
@@ -424,6 +446,7 @@ export class GoRoom extends Room<GoState> {
       size: this.state.size,
       scoring: this.state.scoring,
       private: this.state.private,
+      pace: this.state.pace,
       turn: turn?.name ?? "",
       yourTurn: turn === seat,
       you: seat.name,
@@ -442,6 +465,7 @@ export class GoRoom extends Room<GoState> {
     this.autoDispose = false;
     this.saveSnapshot();
     this.scheduleBotTurn();
+    if (this.slow) return; // a correspondence seat waits for its player as long as it takes
     this.clock.setTimeout(() => {
       this.autoDispose = true; // disposes the room if nobody came back
       this.state.players.forEach((player, i) => {
@@ -467,6 +491,7 @@ export class GoRoom extends Room<GoState> {
       kos: this.kos.save(),
       history: this.recorder?.save(),
       stormCaptures: this.stormCaptures,
+      movedAt: this.movedAt,
     } satisfies Snapshot);
     if (json === this.lastSaved) return;
     try {
@@ -505,6 +530,13 @@ export class GoRoom extends Room<GoState> {
     // with one seat left; the second would become a fifth player (color 5).
     if (this.state.status !== "waiting" || this.state.players.length >= MAX_PLAYERS) {
       throw new Error("This table is full.");
+    }
+    if (this.slow) {
+      // The seat will be come back to on another day, and the key is the only way back to it.
+      if (!key) throw new Error("This browser can't keep a seat, and a correspondence table needs one that does.");
+      if (tablesForKey(key).filter((t) => t.pace === "correspondence").length >= CORRESPONDENCE_SEATS_PER_KEY) {
+        throw new Error(`You already sit at ${CORRESPONDENCE_SEATS_PER_KEY} correspondence games. Finish one, or give up a seat, first.`);
+      }
     }
     this.countSocket(client, auth);
 
@@ -566,6 +598,7 @@ export class GoRoom extends Room<GoState> {
     // player who actually dropped can still get their own seat back.
     this.lock();
     this.makeRoomForReturns();
+    if (this.slow) this.autoDispose = false; // nobody at the table is the usual state of a correspondence game
     if (process.env.HISTORY !== "off") {
       this.recorder = new GameRecorder({ room: this.roomName, size: this.state.size, private: this.state.private });
       this.recorder.capture(this.state);
@@ -857,6 +890,10 @@ export class GoRoom extends Room<GoState> {
     const player = this.state.players[playerIndex];
     player.connected = false;
 
+    // Correspondence: leaving the page, on purpose or not, keeps the seat. No 60 s rule and no
+    // keeper; the key sits its player down again (onJoin), and "give up the seat" is its own message.
+    if (this.slow && this.state.status === "playing") return;
+
     if (this.state.status === "playing" && consented) {
       // Left on purpose: a random bot takes the seat at once (a table of nothing
       // but bots then closes in scheduleBotTurn).
@@ -874,6 +911,24 @@ export class GoRoom extends Room<GoState> {
       if (player.sessionId !== client.sessionId) return;
       this.seatToBot(player, playerIndex);
     }
+  }
+
+  /** "Give up the seat" at a correspondence table: a keeper plays it from here on, as for a player who leaves a live one. */
+  private handleGiveUpSeat(client: Client) {
+    this.dirty = true;
+    if (!this.slow || this.state.status !== "playing") return;
+    const playerIndex = this.findPlayerIndex(client.sessionId);
+    const player = this.state.players[playerIndex];
+    if (!player || player.bot) return;
+    this.seatToBot(player, playerIndex, true);
+  }
+
+  /** A correspondence game nobody has moved at for CORRESPONDENCE_IDLE_MS closes; what was played is kept as abandoned (onDispose). */
+  private closeIfIdle(now = Date.now()) {
+    if (!this.slow || this.state.status !== "playing") return;
+    if (now - this.movedAt < CORRESPONDENCE_IDLE_MS) return;
+    console.log(`GoRoom ${this.roomId}: no move for 30 days, closing`);
+    void this.disconnect();
   }
 
   /**
@@ -1147,6 +1202,7 @@ export class GoRoom extends Room<GoState> {
       leaving.extra = 0; // an unused second stone is lost with the turn
     }
     this.recorder?.capture(this.state); // the turn's stone, item or pass
+    this.movedAt = Date.now();
     this.state.turnCount += 1;
     if (this.state.turnCount >= this.state.storm.until) this.resolveStormCaptures();
     const order = this.turnOrder();
@@ -1902,6 +1958,11 @@ export class GoRoom extends Room<GoState> {
     this.recorder?.capture(this.state);
     this.saveHistory("finished");
     this.forgetSnapshot();
+    if (this.slow) {
+      // The game is over: the table closes like any other once nobody is at it.
+      this.autoDispose = true;
+      if (this.clients.length === 0) void this.disconnect();
+    }
   }
 
   /** A stall for this item, stocked for a full table: its copies shared, a fair share each. */

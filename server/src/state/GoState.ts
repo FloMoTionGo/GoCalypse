@@ -198,6 +198,7 @@ export class GoState extends Schema {
   @type("number") shopAfter: number = 5; // the market opens for the whole table once this many rounds are done
   @type("number") handLimit: number = 5; // cards a player may hold at once, the Stone Card included
   @type("string") scoring: string = "gocalypse"; // how this table counts (rules/endgame.ts SCORING_MODES)
+  @type("string") pace: string = "live"; // "live", or "correspondence": seats outlive their sockets (GoRoom CORRESPONDENCE_ROOM)
   @type("boolean") private: boolean = false; // opened with the key: off quick join and the river, reached by its invitation link
   @type(["number"]) deadStones = new ArraySchema<number>(); // board points of the stones judged dead; set when the game ends
   @type([MarketItem]) market = new ArraySchema<MarketItem>();

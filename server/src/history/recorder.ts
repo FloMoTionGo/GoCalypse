@@ -39,7 +39,7 @@ export type Outcome = "finished" | "abandoned";
 export interface GameSummary {
   v: 1;
   id: string;
-  room: string; // "go_custom" | "go_debug"
+  room: string; // "go_custom" | "go_corr" | "go_debug"
   size: number;
   startedAt: number;
   endedAt: number;
