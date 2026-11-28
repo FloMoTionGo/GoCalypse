@@ -1,6 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    { "test": "dead stones, cut off: two cut-off stones of rival colours side by side both stand", "feature": "dead-cut-off-race", "tier": "server", "since": "2026-11-28" }
-  ]
+  "pending": []
 }

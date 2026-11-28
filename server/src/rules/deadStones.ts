@@ -29,7 +29,8 @@ import { boardIndex, DRIFTWOOD, isPlayerStone, neighbors, viewsOf, viewValue } f
 //   5. A STRAGGLER is dead too: a chain of a living group that touches none of
 //      the group's eyes and touches a living rival's stone, and that is cut
 //      off: no empty point joins it to the rest and it has two liberties or
-//      fewer, or one point joins it and it is on its last liberty. Sharing an empty region with a living group makes
+//      fewer, or one point joins it and it is on its last liberty. Another
+//      straggler is no living rival: two of them side by side both stand. Sharing an empty region with a living group makes
 //      a stone part of that group, but it does not make it safe.
 //
 // Anything else stands. A twin stone goes only if it is dead in both colours;
@@ -199,6 +200,8 @@ function stragglers(board: ArrayLike<number>, size: number, standing: ArrayLike<
   const alive = eyed.map((e) => e.big || e.eyes.size >= 2);
   // The living colours on each point: what a straggler has to touch to be hemmed in.
   const living: Set<string>[] = Array.from({ length: board.length }, () => new Set<string>());
+  const cut: { colour: string; chain: number[] }[] = []; // the chains that are cut off, in board order of their groups
+  const unsafe = new Set<number>(); // their stones
   groups.forEach((group, g) => {
     if (alive[g]) for (const at of group.points) living[at].add(group.colour);
   });
@@ -252,19 +255,28 @@ function stragglers(board: ArrayLike<number>, size: number, standing: ArrayLike<
       const links = linksOf(c);
       if (!(links === 0 && beside[c].size <= 2) && !(links === 1 && free.size <= 1)) return;
       if (chain.some((at) => coloursOf(board[at]).length > 1)) return; // a twin: when in doubt, it stands
-      const by = new Set<string>();
-      for (const at of chain) {
-        for (const next of around(size, at)) for (const colour of living[next]) if (colour !== group.colour) by.add(colour);
-      }
-      if (!by.size) return;
       const holes = new Set<number>();
       for (const at of beside[c]) holes.add(regionAt[at]);
       let hole = chain.length;
       for (const r of holes) hole += regions[r].points.length;
       if (hole > 2 * size) return;
-      for (const at of chain) out.set(at, by);
+      cut.push({ colour: group.colour, chain });
+      for (const at of chain) unsafe.add(at);
     });
   });
+
+  // A cut-off chain dies to the living rivals it touches, but not to another cut-off chain:
+  // two of them side by side are a race that whoever moves first wins, so both stand.
+  for (const { colour, chain } of cut) {
+    const by = new Set<string>();
+    for (const at of chain) {
+      for (const next of around(size, at)) {
+        if (unsafe.has(next)) continue;
+        for (const rival of living[next]) if (rival !== colour) by.add(rival);
+      }
+    }
+    if (by.size) for (const at of chain) out.set(at, by);
+  }
   return out;
 }
 

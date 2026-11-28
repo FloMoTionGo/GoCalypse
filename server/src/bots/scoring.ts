@@ -124,8 +124,8 @@ const groundStack: number[] = [];
 /**
  * The settled ground of this bot's two colours a stone on `idx` wins (or loses, below zero):
  * what its colours hold on `after`, less what they held on `board`. A stone only changes the
- * region it lands in, so only the regions beside it are read, each no further than a settled
- * one reaches; a move that lifts stones opens ground elsewhere, and reads the whole board.
+ * region it lands in, so only the regions beside it are read, each once; a move that lifts
+ * stones opens ground elsewhere, and reads the whole board.
  */
 function groundWon(board: number[], after: number[], size: number, idx: number, lifted: boolean, color: number, ground: Ground): Prisoners {
   const sides = sidesOf(color);
@@ -145,6 +145,11 @@ function groundWon(board: number[], after: number[], size: number, idx: number, 
   const n = size * size;
   if (groundStamp.length < n) groundStamp = new Int32Array(n);
   const { neighbours } = areaScratchFor(size);
+  // The marks are kept in 32 bits: long before they run out, start them again.
+  if (groundMark > 0x3fffffff) {
+    groundStamp.fill(0);
+    groundMark = 0;
+  }
   const first = groundMark + 1;
   for (let k = idx * 4; k < idx * 4 + 4; k++) {
     const start = neighbours[k];
