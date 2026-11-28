@@ -186,3 +186,66 @@ test("room: a Honte seated from the welcome screen reads: its stone lands some e
   room.clock.clear();
   room.onDispose();
 });
+
+// ---- from the review of the room's reading (tasks/2026-11-28_better_bots) -----------
+
+test("room: an error while a bot reads is reported to the room, not thrown at the server, and the table can go on", async () => {
+  const t = tableWithBot(reader());
+  const reported: string[] = [];
+  t.room.onUncaughtException = (error: Error, where: string) => reported.push(`${where}: ${error.message}`);
+  // What Node does with an error nobody caught: Colyseus answers it by shutting every room down.
+  const escaped: Error[] = [];
+  const catchIt = (error: Error) => escaped.push(error);
+  process.on("uncaughtException", catchIt);
+  try {
+    const turn = t.room.state.turnCount;
+    t.room.applyMove = () => {
+      throw new Error("the board broke");
+    };
+    t.room.runBotTurn();
+    await loop(() => reported.length > 0 || escaped.length > 0);
+    await loop(() => false, 20);
+    assert.deepEqual(escaped, [], "nothing reached the process");
+    assert.equal(reported.length, 1, "the room was told");
+    assert.match(reported[0], /the board broke/);
+    assert.equal(t.room.state.turnCount, turn, "the turn was not played");
+    assert.equal(t.room.botReading, undefined, "and no reading is left standing");
+    // The table is not stuck on a reading that is over: the bot turn can be scheduled again.
+    delete t.room.applyMove;
+    t.room.scheduleBotTurn();
+    assert.notEqual(t.room.botTimer, undefined, "the bot's pause is set afresh");
+  } finally {
+    process.off("uncaughtException", catchIt);
+    t.close();
+  }
+});
+
+test("room: a reading is dropped when the server shuts down, so no stone lands after the last save", async () => {
+  const t = tableWithBot(reader(400));
+  const turn = t.room.state.turnCount;
+  t.room.runBotTurn();
+  assert.notEqual(t.room.botReading, undefined, "it is reading");
+  t.room.onBeforeShutdown();
+  assert.equal(t.room.botReading, undefined, "the shutdown stopped it");
+  await loop(() => false, 400);
+  assert.equal(t.room.state.turnCount, turn);
+  assert.equal(t.stones(), 0);
+  t.close();
+});
+
+test("room: a table left with nothing but bots closes rather than read on", async () => {
+  const t = tableWithBot(reader(400));
+  const turn = t.room.state.turnCount;
+  t.room.runBotTurn();
+  assert.notEqual(t.room.botReading, undefined, "it is reading");
+  // The last person's seat goes to a bot, which asks for the bot turn afresh (seatToBot).
+  for (const p of Array.from(t.room.state.players as any[])) p.bot = true;
+  const before: number = t.room.disconnects;
+  t.room.scheduleBotTurn();
+  assert.equal(t.room.disconnects, before + 1, "nobody is left to watch: the room closes");
+  assert.equal(t.room.botReading, undefined);
+  await loop(() => false, 400);
+  assert.equal(t.room.state.turnCount, turn, "and no stone is played on the way out");
+  assert.equal(t.stones(), 0);
+  t.close();
+});

@@ -1,4 +1,23 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "room: an error while a bot reads is reported to the room, not thrown at the server, and the table can go on",
+      "feature": "bot-reading-room",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "room: a reading is dropped when the server shuts down, so no stone lands after the last save",
+      "feature": "bot-reading-room",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "room: a table left with nothing but bots closes rather than read on",
+      "feature": "bot-reading-room",
+      "tier": "server",
+      "since": "2026-11-29"
+    }
+  ]
 }
