@@ -1,4 +1,29 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "correspondence: a finished game's table stays for three days, so a player who was away finds the result, and then closes",
+      "feature": "finished-kept",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence: a finished table is saved, and comes back from a restart still showing its result for what is left of the three days",
+      "feature": "finished-kept",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence restart: a waiting table comes back on the river with its board size, and a quick join for that size and scoring sits down at it",
+      "feature": "finished-kept",
+      "tier": "integration",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence restart: a waiting ? table comes back as a ? table, with the size it drew",
+      "feature": "finished-kept",
+      "tier": "integration",
+      "since": "2026-11-28"
+    }
+  ]
 }
