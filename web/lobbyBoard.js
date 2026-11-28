@@ -469,6 +469,22 @@
     const picked = m.mode === scoringPick() ? " (picked)" : ": play a black stone here to pick it";
     return `${m.name} scoring${picked}. ${m.text[0].toUpperCase()}${m.text.slice(1)}.`;
   }
+  // The sign in the river (#lobby-sign): the caption's words for the eye. It stands while the pointer is on
+  // the island, the keyboard is on the board, a message is being told, or a lobby islet holds it
+  // (lobbyIslets.js holdSign); otherwise it is under water, keeping its last words as it sinks.
+  const signEl = document.getElementById("lobby-sign");
+  const signTextEl = document.getElementById("lobby-sign-text");
+  let pointerOn = false, held = false;
+  function refreshSign() {
+    if (!signEl || !signTextEl) return;
+    const up = pointerOn || keyboard || held || (!!message && now() < messageUntil);
+    if (up && signTextEl.textContent !== captionEl.textContent) signTextEl.textContent = captionEl.textContent;
+    signEl.classList.toggle("up", up);
+  }
+  wrap.addEventListener("pointerenter", () => { pointerOn = true; refreshSign(); });
+  wrap.addEventListener("pointerleave", () => { pointerOn = false; refreshSign(); });
+  new MutationObserver(refreshSign).observe(captionEl, { childList: true, characterData: true, subtree: true }); // an islet writes the caption itself
+
   function updateCaption() {
     let text;
     const p = keyboard ? cursor : hover;
@@ -490,6 +506,7 @@
       if (n) text = `${n} of ${MAX_BOTS} bots seated. ` + text;
     }
     if (captionEl.textContent !== text) captionEl.textContent = text;
+    refreshSign();
     for (const el of labelsEl.children) {
       const row = el.dataset.row === undefined ? -1 : Number(el.dataset.row);
       const col = el.dataset.col === undefined ? -1 : Number(el.dataset.col);
@@ -704,7 +721,7 @@
   // lobbyIslets.js hands the caption back with refreshCaption once the pointer leaves an islet.
   const solid = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) solid[i] = region[i] !== R_NONE ? 1 : 0;
-  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, startCol: START_COL, freeRow: FREE_ROW, freeCol: FREE_COL, colOf, tengen: grown.tengen, stoneAt, sizes: SIZES, refreshCaption: updateCaption };
+  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, startCol: START_COL, freeRow: FREE_ROW, freeCol: FREE_COL, colOf, tengen: grown.tengen, stoneAt, sizes: SIZES, refreshCaption: updateCaption, holdSign: (on) => { held = !!on; refreshSign(); } };
   updateCaption();
 
   function tick() {

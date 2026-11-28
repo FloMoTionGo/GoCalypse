@@ -33,13 +33,17 @@
           <input id="name-input" type="text" placeholder="YourNameHere" maxlength="24" autocomplete="nickname" spellcheck="false" />
         </label>
       </div>
+      <!-- What the point under the pointer does, on a sign that rises from the river right of the island's top
+           (lobbyBoard.js writes it, logo.js places it). The words are #lobby-caption's, which screen readers get. -->
+      <div id="lobby-sign" aria-hidden="true"><div class="sign-board"><p id="lobby-sign-text"></p></div></div>
       <!-- The pixel sign is for the mouse; the footer's GitHub link is the one in the tab order. -->
       <a id="github-link" href="https://github.com/FloMoTionGo/GoCalypse" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" title="GoCalypse on GitHub"></a>
     </div>
     <section id="lobby">
       <p class="tagline">4-player Go by the lantern river. Custom captures. A night market.</p>
-      <!-- What the point under the pointer does; lobbyBoard.js speaks seat changes through #lobby-announce instead. -->
-      <p id="lobby-caption" class="hint"></p>
+      <!-- What the point under the pointer does, in words for screen readers (it describes the board); the eye reads it
+           on #lobby-sign in the river. lobbyBoard.js speaks seat changes through #lobby-announce instead. -->
+      <p id="lobby-caption" class="visually-hidden"></p>
       <p id="lobby-announce" class="visually-hidden" aria-live="polite"></p>
       <!-- Joins like the board's Start point; main.js sets its label ("Play online" / "Play with N bots"). -->
       <button id="join-button" type="button">Play online</button>

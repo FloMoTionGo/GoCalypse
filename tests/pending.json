@@ -1,47 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "lobby sign: a scoring mode under the pointer raises a sign in the river right of the island's top, with that mode on it",
-      "feature": "lobby-sign",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "lobby sign: a board size under the pointer is written on the sign too",
-      "feature": "lobby-sign",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "lobby sign: a bot's seat and Start are written on the sign as well",
-      "feature": "lobby-sign",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "lobby sign: it sinks again when the pointer leaves the island",
-      "feature": "lobby-sign",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "lobby sign: the caption is no longer shown as a line of text under the scene",
-      "feature": "lobby-sign",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "lobby sign: the keyboard's point is written on the sign while the board has the focus",
-      "feature": "lobby-sign",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "islets: no slot stands where the info sign rises, and the river still has its twelve",
-      "feature": "lobby-sign",
-      "tier": "web",
-      "since": "2026-11-28"
-    }
-  ]
+  "pending": []
 }

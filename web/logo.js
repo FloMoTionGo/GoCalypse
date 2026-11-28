@@ -100,6 +100,10 @@
   const ISLAND_SHIFT = 0.25;
   const ISLAND_TOP = 103; // just under the descenders
   const SIGN_Y = 87; // top of the GitHub signboard, at the end of the word
+  // The info sign (lobbyBoard.js, #lobby-sign): in the water right of the island's top. Its width is
+  // style.css's; the height is what its longest text takes, kept free of lobby islets (lobbyIslets.js).
+  const INFO = { dx: 4, dy: 6, w: 244, h: 112 };
+  const infoEl = document.getElementById("lobby-sign");
   const H = ISLE ? ISLAND_TOP + ISLE.H * ISLE_PX + 24 : 124;
   const LANE_Y = H - 13; // floating lanterns' lane, the last stretch of river
 
@@ -567,6 +571,13 @@
       width: `${ISLE.W * ISLE_PX * u}px`,
     });
     ISLE.wrap.style.setProperty("--np", String(u * ISLE_PX));
+    const info = infoBox();
+    if (infoEl && info) Object.assign(infoEl.style, { left: `${info.x * u}px`, top: `${info.y * u}px` });
+  }
+  /** Where the info sign stands, in scene px. */
+  function infoBox() {
+    if (!ISLE || !scene) return null;
+    return { x: scene.islandX + ISLE.W * ISLE_PX + INFO.dx, y: ISLAND_TOP + INFO.dy, w: INFO.w, h: INFO.h };
   }
   let signLit = false;
   if (githubLink) {
@@ -599,6 +610,7 @@
     return {
       W: scene.W, H, fade: FADE, laneY: LANE_Y, islandTop: ISLAND_TOP, islandX: scene.islandX,
       islandW: ISLE ? ISLE.W * ISLE_PX : 0, islandH: ISLE ? ISLE.H * ISLE_PX : 0,
+      sign: infoBox(),
     };
   }
   window.GoLogo = { fit, geometry }; // main.js, back home from the table; lobbyIslets.js
