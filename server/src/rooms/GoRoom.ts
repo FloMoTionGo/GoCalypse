@@ -1127,6 +1127,9 @@ export class GoRoom extends Room<GoState> {
   // Saves the game one last time, then lets the shutdown go on: the disconnects
   // it causes must not overwrite the snapshot, nor onDispose delete it.
   onBeforeShutdown() {
+    // A bot still reading its move must not land the stone after this last
+    // save: the table comes back from the snapshot, and the bot's turn with it.
+    this.stopBotThinking();
     this.saveSnapshot();
     this.shuttingDown = true;
     super.onBeforeShutdown();
@@ -1729,7 +1732,8 @@ export class GoRoom extends Room<GoState> {
       this.state.status === "playing" &&
       reading.turn === this.state.turnCount &&
       reading.playerIndex === this.state.turnIndex &&
-      this.state.players[reading.playerIndex]?.bot
+      this.state.players[reading.playerIndex]?.bot &&
+      this.state.players.some((p) => !p.bot) // with nobody left to watch, the table closes below instead
     ) {
       return;
     }
@@ -1808,8 +1812,14 @@ export class GoRoom extends Room<GoState> {
    * the stone lands when the reading is done, a fraction of a second after the
    * bot's pause. Everything the reading needs was copied when it started
    * (bots/index.ts startAction), so nothing here reads the table until the end
-   * -- and at the end the turn must still be this bot's: a person may have
-   * taken the seat back, the game may be over, the table closed.
+   * -- and at the end the turn must still be this bot's: the game may be over
+   * or the table closed, and should a seat ever go back from a bot to a person,
+   * the turn is the person's.
+   *
+   * A slice runs from the event loop, not from a handler Colyseus guards. An
+   * error in one would reach the process, which Colyseus answers by shutting
+   * every room down; so each slice is guarded here and the error handed to the
+   * room, as an error in the bot's timer always was.
    */
   private readBotTurn(playerIndex: number, sessionId: string, pending: PendingAction) {
     const mine = { turn: this.state.turnCount, playerIndex, dropped: false };
@@ -1817,25 +1827,31 @@ export class GoRoom extends Room<GoState> {
     const slice = readingSlice(this.state.size);
     const work = () => {
       if (mine.dropped) return;
-      if (!pending.reading!.step(slice)) {
-        setImmediate(work);
-        return;
+      try {
+        if (!pending.reading!.step(slice)) {
+          setImmediate(work);
+          return;
+        }
+        if (this.botReading === mine) this.botReading = undefined;
+        const seat = this.state.players[playerIndex];
+        if (
+          this.state.status !== "playing" ||
+          this.state.turnCount !== mine.turn ||
+          this.state.turnIndex !== playerIndex ||
+          !seat ||
+          !seat.bot ||
+          seat.sessionId !== sessionId
+        ) {
+          return;
+        }
+        this.dirty = true;
+        this.actBot(playerIndex, pending.finish());
+        this.refreshSeen(); // so the stone is in `seen` at once, whenever the next patch goes out
+      } catch (error) {
+        // The reading is over either way: left standing, it would swallow every later bot turn of this seat.
+        if (this.botReading === mine) this.botReading = undefined;
+        this.onUncaughtException(error instanceof Error ? error : new Error(String(error)), "readBotTurn");
       }
-      if (this.botReading === mine) this.botReading = undefined;
-      const seat = this.state.players[playerIndex];
-      if (
-        this.state.status !== "playing" ||
-        this.state.turnCount !== mine.turn ||
-        this.state.turnIndex !== playerIndex ||
-        !seat ||
-        !seat.bot ||
-        seat.sessionId !== sessionId
-      ) {
-        return;
-      }
-      this.dirty = true;
-      this.actBot(playerIndex, pending.finish());
-      this.refreshSeen(); // the stone goes out with the turn it ends, as in scheduleBotTurn
     };
     // The first slice waits its turn too: the call that started the reading returns at once.
     setImmediate(work);
