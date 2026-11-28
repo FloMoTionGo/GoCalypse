@@ -1,4 +1,4 @@
-import { BOARD_SIZES } from "./sizes";
+import { BOARD_SIZES, RANDOM_SIZE, isRandomSize } from "./sizes";
 
 /**
  * Who is waiting (GET /tables, index.ts): the home screen says "2 waiting at
@@ -17,7 +17,7 @@ export type TableListing = {
   private?: boolean;
   size?: unknown;
   createdAt?: unknown;
-  metadata?: { seats?: unknown };
+  metadata?: { seats?: unknown; size?: unknown };
 };
 
 export type TableSummary = { size: number; waiting: number; tables: number };
@@ -35,10 +35,21 @@ const DEFAULT_SIZE = 13;
 const MAX_LOBBIES = 24; // more than any river has slots for; the home screen shows the nearest
 const SEAT = /^(p|bot:[a-z]{1,16})$/;
 
-/** The table's board size, or null for one the home screen can't offer. */
+/**
+ * The table's pool: the board size it was asked with, RANDOM_SIZE for a "?" table, or null for one the
+ * home screen can't offer.
+ */
 function sizeOf(room: TableListing): number | null {
   const size = room.size === undefined ? DEFAULT_SIZE : room.size;
-  return typeof size === "number" && BOARD_SIZES.includes(size) ? size : null;
+  return typeof size === "number" && (size === RANDOM_SIZE || BOARD_SIZES.includes(size)) ? size : null;
+}
+
+/** The lines on the table's board: its pool's size, or what a "?" table drew (null until it has said so). */
+function linesOf(room: TableListing): number | null {
+  const size = sizeOf(room);
+  if (size !== RANDOM_SIZE) return size;
+  const drawn = room.metadata?.size;
+  return isRandomSize(drawn) ? (drawn as number) : null;
 }
 
 /** A public table with a person waiting and a seat free. */
@@ -46,7 +57,7 @@ function open(room: TableListing): boolean {
   return !room.locked && !room.private && room.clients > 0 && room.clients < room.maxClients;
 }
 
-/** Public tables with a person waiting and a seat free, counted per board size, smallest board first. */
+/** Public tables with a person waiting and a seat free, counted per board size ("?" tables together, as RANDOM_SIZE), smallest first. */
 export function summarizeTables(listings: TableListing[]): TableSummary[] {
   const bySize = new Map<number, TableSummary>();
   for (const room of listings) {
@@ -78,10 +89,10 @@ const createdAt = (room: TableListing) => {
 /** Every open lobby with its seats, for the home screen's islets: oldest first, at most MAX_LOBBIES. */
 export function listTables(listings: TableListing[]): Lobby[] {
   return listings
-    .filter((room) => open(room) && sizeOf(room) !== null && typeof room.roomId === "string")
+    .filter((room) => open(room) && linesOf(room) !== null && typeof room.roomId === "string")
     .sort((a, b) => createdAt(a) - createdAt(b) || String(a.roomId).localeCompare(String(b.roomId)))
     .slice(0, MAX_LOBBIES)
-    .map((room) => ({ roomId: room.roomId!, size: sizeOf(room)!, seats: seatsOf(room) }));
+    .map((room) => ({ roomId: room.roomId!, size: linesOf(room)!, seats: seatsOf(room) }));
 }
 
 /**

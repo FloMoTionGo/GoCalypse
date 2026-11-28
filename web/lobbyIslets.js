@@ -268,9 +268,12 @@
     const isleR = g.islandX + g.islandW;
     const top = g.islandTop + 14, bottom = g.laneY - 16;
     const zones = [[g.fade + 4, g.islandX - 4], [isleR + 4, g.W - g.fade - 4]];
+    // The info sign (g.sign, logo.js) rises right of the island's top: no islet stands in its water.
+    const q = g.sign;
+    const clear = (s) => !q || !(s.x + CELL_W / 2 - 6 > q.x && s.x - CELL_W / 2 + 6 < q.x + q.w && s.y - 40 < q.y + q.h && s.y + 40 > q.y);
     let ch = bottom - top;
-    while (ch > CELL_H && gridSlots(zones, Math.max(CELL_W, ch * 0.92), ch, top, bottom, () => 0.5).length < WANT_SLOTS) ch -= 2;
-    const slots = gridSlots(zones, Math.max(CELL_W, ch * 0.92), Math.max(CELL_H, ch), top, bottom, rng(7));
+    while (ch > CELL_H && gridSlots(zones, Math.max(CELL_W, ch * 0.92), ch, top, bottom, () => 0.5).filter(clear).length < WANT_SLOTS) ch -= 2;
+    const slots = gridSlots(zones, Math.max(CELL_W, ch * 0.92), Math.max(CELL_H, ch), top, bottom, rng(7)).filter(clear);
     const icx = (g.islandX + isleR) / 2, icy = g.islandTop + g.islandH / 2;
     return slots.sort((a, b) => Math.hypot(a.x - icx, (a.y - icy) * 1.4) - Math.hypot(b.x - icx, (b.y - icy) * 1.4));
   }
@@ -723,8 +726,10 @@
     hover = roomId;
     const tb = roomId && lobbies.get(roomId);
     wrap.style.cursor = tb && core.joinable(tb) ? "pointer" : "";
+    const isle = window.GoLobbyIsland;
     if (tb) captionEl.textContent = captionFor(tb);
-    else if (had && window.GoLobbyIsland && window.GoLobbyIsland.refreshCaption) window.GoLobbyIsland.refreshCaption(); // the main island's caption back
+    if (isle && isle.holdSign) isle.holdSign(!!tb); // the islet's words on the sign in the river while the pointer is on it
+    if (!tb && had && isle && isle.refreshCaption) isle.refreshCaption(); // the main island's caption back
     if (redraw && !moving) render(now()); // the free seats and "Join" at once, not at the next ambient frame
   }
   /** Keeps the hovered islet's caption as its lobby changes (fills, sinks); one that is gone lets go of the pointer. */
