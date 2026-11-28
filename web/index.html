@@ -36,11 +36,19 @@
       <!-- What the point under the pointer does, on a sign that rises from the river right of the island's top
            (lobbyBoard.js writes it, logo.js places it). The words are #lobby-caption's, which screen readers get. -->
       <div id="lobby-sign" aria-hidden="true"><div class="sign-board"><p id="lobby-sign-text"></p></div></div>
+      <!-- A fingerpost in the river right of the word (logo.js places it, and hides it where the river has no water
+           for it): its boards open what the footer's links of the same name open. Like the GitHub sign they are
+           for the mouse; the links are the ones in the tab order. -->
+      <div id="water-post" hidden>
+        <button id="post-replays" class="post-sign" type="button" tabindex="-1" aria-hidden="true"><span class="b">Replays</span></button>
+        <button id="post-help" class="post-sign" type="button" tabindex="-1" aria-hidden="true"><span class="b">How to play</span></button>
+      </div>
       <!-- The pixel sign is for the mouse; the footer's GitHub link is the one in the tab order. -->
       <a id="github-link" href="https://github.com/FloMoTionGo/GoCalypse" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" title="GoCalypse on GitHub"></a>
     </div>
     <section id="lobby">
-      <p class="tagline">4-player Go by the lantern river. Custom captures. A night market.</p>
+      <!-- Said to screen readers only: under the scene the page shows Play, the status line and the links. -->
+      <p class="tagline visually-hidden">4-player Go by the lantern river. Custom captures. A night market.</p>
       <!-- What the point under the pointer does, in words for screen readers (it describes the board); the eye reads it
            on #lobby-sign in the river. lobbyBoard.js speaks seat changes through #lobby-announce instead. -->
       <p id="lobby-caption" class="visually-hidden"></p>

@@ -499,7 +499,7 @@ function waitingAtPick() {
 
 function renderPresence() {
   presenceEl.replaceChildren();
-  presenceEl.hidden = tablesWaiting === null;
+  presenceEl.hidden = tablesWaiting === null || !tablesWaiting.length; // nobody waiting: no line (its words stay for the tests and for a reader that asks)
   if (tablesWaiting === null) return renderLobbyBots();
   if (!tablesWaiting.length) {
     presenceEl.textContent = "Nobody is waiting right now. Bring bots, or open a table and wait.";

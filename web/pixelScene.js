@@ -3080,12 +3080,12 @@
   }
 
   // The home screen is a stage too (logo.js): the logo's river scene, the word
-  // and the bot board's island in it, and under it the text -- tagline, Play,
-  // status line and footer -- all in art pixels, k device pixels each.
+  // and the bot board's island in it, and under it the text -- Play, status
+  // line, who is waiting and footer -- all in art pixels, k device pixels each.
   const HOME = {
     share: 0.75, // of the window the home screen aims to take
     gap: 6, // between the scene and the text
-    text: 66, // the text under the scene (the caption's three lines went onto the sign in the river)
+    text: 58, // the text under the scene (the caption went onto the sign in the river, the tagline off the page)
   };
 
   /**

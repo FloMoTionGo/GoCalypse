@@ -104,6 +104,18 @@
   // style.css's; the height is what its longest text takes, kept free of lobby islets (lobbyIslets.js).
   const INFO = { dx: 4, dy: 6, w: 244, h: 112 };
   const infoEl = document.getElementById("lobby-sign");
+  // The fingerpost (#water-post): its middle this far right of the word's end, its cap this far down;
+  // it needs POST.half of water each side of it before the river's fade, or it stays away.
+  const POST = { dx: 62, y: 18, half: 54 };
+  const postEl = document.getElementById("water-post");
+  if (postEl) {
+    // Its boards open what the footer's links of the same name open.
+    postEl.addEventListener("click", (evt) => {
+      const board = evt.target.closest && evt.target.closest("button");
+      const link = board && document.getElementById(board.id === "post-help" ? "home-help" : "home-replays");
+      if (link) link.click();
+    });
+  }
   const H = ISLE ? ISLAND_TOP + ISLE.H * ISLE_PX + 24 : 124;
   const LANE_Y = H - 13; // floating lanterns' lane, the last stretch of river
 
@@ -524,7 +536,7 @@
       surf.blit(signLit ? MARK.A : MARK.S, g.x + 3, g.y + 3);
     }
 
-    return { W, render, sign, islandX };
+    return { W, render, sign, islandX, wordRight: lastX };
   }
 
   // ---------------------------------------------------------------------------
@@ -556,6 +568,11 @@
         width: `${(SIGN / W) * 100}%`,
         height: `${(SIGN / H) * 100}%`,
       });
+    }
+    if (postEl) {
+      const x = scene.wordRight + POST.dx;
+      postEl.hidden = x + POST.half > W - FADE + 8;
+      Object.assign(postEl.style, { left: `${(x / W) * 100}%`, top: `${(POST.y / H) * 100}%` });
     }
     image = ctx.createImageData(W, H);
     draw(performance.now());

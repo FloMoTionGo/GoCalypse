@@ -53,8 +53,9 @@ h1 { margin: 0 0 calc(2 * var(--px)); color: var(--amber); }
   margin: 0 auto;
   text-align: center;
 }
-/* Under the scene, HOME.text art px in all (pixelScene.js): the tagline, Play, the status line
-   and the footer. What a point does is written on the sign in the river (#lobby-sign). */
+/* Under the scene, HOME.text art px in all (pixelScene.js): Play, the status line, who is waiting
+   (only when somebody is) and the footer's links. What a point does is written on the sign in the
+   river (#lobby-sign); the tagline is said to screen readers only. */
 #lobby .tagline { margin: 0; color: var(--cream); font-size: max(var(--min-font), calc(6.75 * var(--px))); line-height: 1.2; }
 #logo-wrap { position: relative; width: fit-content; margin: 0 auto; line-height: 0; }
 #logo { display: block; }
@@ -196,6 +197,27 @@ h1 { margin: 0 0 calc(2 * var(--px)); color: var(--amber); }
 @media (prefers-reduced-motion: reduce) {
   #lobby-sign, #lobby-sign .sign-board { transition: none; }
 }
+/* The fingerpost (index.html #water-post, placed by logo.js): one post standing in the river right of the word,
+   two kaya boards nailed to it, Replays over How to play, in the island's pixels like the info sign. */
+#water-post { --sp: calc(2 * var(--px)); position: absolute; z-index: 2; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(2 * var(--sp)); padding: calc(3 * var(--sp)) 0 calc(9 * var(--sp)); line-height: 1; }
+#water-post[hidden] { display: none; }
+#water-post::before { /* the post, behind the boards, from its lit cap down into the water */
+  content: ""; position: absolute; top: 0; bottom: var(--sp); left: 50%; margin-left: calc(-2 * var(--sp)); width: calc(4 * var(--sp));
+  background: linear-gradient(90deg, var(--ink) 0 25%, var(--slate) 25% 50%, var(--ink) 50%);
+  box-shadow: 0 calc(-1 * var(--sp)) 0 var(--cream);
+}
+#water-post::after { /* foam at its foot */
+  content: ""; position: absolute; bottom: 0; left: 50%; margin-left: calc(-5 * var(--sp)); width: calc(10 * var(--sp)); height: var(--sp);
+  background: linear-gradient(90deg, var(--cream) 0 20%, transparent 20% 80%, var(--cream) 80%);
+}
+#water-post .post-sign { position: relative; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; line-height: 1; cursor: pointer; }
+#water-post .post-sign:first-child { left: calc(5 * var(--sp)); } /* the upper board hangs a little to the right */
+#water-post .post-sign .b {
+  display: block; padding: calc(3.5 * var(--sp)) calc(5 * var(--sp)) calc(3 * var(--sp));
+  border: var(--sp) solid var(--ink); background: var(--amber); box-shadow: inset 0 var(--sp) 0 var(--cream);
+  color: var(--ink); font-weight: 700; font-size: max(var(--min-font), calc(6.5 * var(--sp))); line-height: 1.15; white-space: nowrap;
+}
+#water-post .post-sign:hover .b { background: var(--cream); }
 /* Play: a kaya plank under the island, its front edge catching the light like the deck's. */
 #lobby #join-button {
   display: block;
