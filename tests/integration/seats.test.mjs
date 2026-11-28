@@ -45,3 +45,17 @@ test("seats per key over the wire: one key at two games, /rejoin with a room id 
   const none = await post("/my-tables", { playerKey: "nobody-sits-here" });
   assert.deepEqual(await none.json(), { tables: [] });
 });
+
+test("seats per key over the wire: the same key sitting down again on a second socket takes the seat, and the first socket is closed with 4100", async () => {
+  const key = `two-tabs-${Math.random().toString(36).slice(2)}`;
+  const first = await gameWithBots(key, 9);
+  let closed = null;
+  first.onLeave((code) => (closed = code));
+  const res = await post("/rejoin", { playerKey: key, roomId: first.roomId });
+  assert.equal(res.status, 200);
+  const second = await new Client(server.ws).consumeSeatReservation(await res.json());
+  open.push(second);
+  await until(() => closed !== null, 5000, "the first socket to be closed");
+  assert.equal(closed, 4100, "told the table is open somewhere else");
+  await until(() => second.state.players.some((p) => p.sessionId === second.sessionId && p.name === "Wanderer"), 5000, "the seat on the second socket");
+});

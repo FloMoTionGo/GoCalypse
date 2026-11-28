@@ -27,10 +27,11 @@ const typeServer = (value) =>
   b.ev(`(() => { serverInput.value = ${JSON.stringify(value)}; serverInput.dispatchEvent(new Event("change", { bubbles: true })); return serverInput.value; })()`);
 const footerServer = () => b.ev("document.querySelector('#server-menu summary').textContent");
 
-test("server: the seat secret is kept per server host, so another host gets another key", async () => {
+// Since seats per key (tasks/2026-11-28_lobby_modes) the secret lives in localStorage, so it outlives the tab.
+test("server: the seat secret is kept in localStorage per server host, so it outlives the tab and another host gets another key", async () => {
   const here = await b.ev("playerKey()");
   assert.ok(here.length >= 32, `a key: ${here}`);
-  const names = await b.ev("Object.keys(sessionStorage).filter((k) => k.startsWith('gocalypse.playerKey.'))");
+  const names = await b.ev("Object.keys(localStorage).filter((k) => k.startsWith('gocalypse.playerKey.'))");
   assert.ok(names.some((n) => n.includes("127.0.0.1")), `the key's name carries the host: ${names.join(", ")}`);
   await typeServer("wss://example.test");
   const there = await b.ev("playerKey()");
