@@ -165,6 +165,20 @@ export class LastAction extends Schema {
   @type("number") player: number = 0; // color of whoever acted
 }
 
+/**
+ * One line of a correspondence table's catch-up log (GoRoom.noteEvent): an event line as
+ * GoState.lastEvent told it to everyone, with the turn it happened in, the point of the move or
+ * item behind it (-1, -1 when there is none) and the colour whose turn it was (0 for what
+ * happened between two turns).
+ */
+export class LogEntry extends Schema {
+  @type("string") text: string = "";
+  @type("number") turn: number = 0;
+  @type("number") x: number = -1;
+  @type("number") y: number = -1;
+  @type("number") color: number = 0;
+}
+
 /** One line of a haiku on the board (rules/haiku.ts): where it lies, and who collected it. */
 export class HaikuPoint extends Schema {
   @type("string") haiku: string = ""; // "moon" | "river" | "tree"
@@ -204,6 +218,9 @@ export class GoState extends Schema {
   @type([MarketItem]) market = new ArraySchema<MarketItem>();
   @type([BoardEffect]) effects = new ArraySchema<BoardEffect>();
   @type([HaikuPoint]) haiku = new ArraySchema<HaikuPoint>(); // tonight's haiku points, set when the game starts
+  // The last two rounds of event lines, oldest first, at a correspondence table only: what a
+  // player who was away missed. Nothing in it that lastEvent did not already tell everyone.
+  @type([LogEntry]) log = new ArraySchema<LogEntry>();
   @type(LastAction) action = new LastAction();
   @type(StormState) storm = new StormState();
   @type(RiverState) river = new RiverState();

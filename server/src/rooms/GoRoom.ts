@@ -1,6 +1,6 @@
 import { AuthContext, Client, Delayed, ErrorCode, Room, ServerError } from "colyseus";
 import { ArraySchema, StateView } from "@colyseus/schema";
-import { BOT_SESSION, BoardEffect, CreatureState, GoState, HaikuPoint, MarketItem, PlayerState } from "../state/GoState";
+import { BOT_SESSION, BoardEffect, CreatureState, GoState, HaikuPoint, LogEntry, MarketItem, PlayerState } from "../state/GoState";
 import { randomGuestName, sanitizeName } from "../util/usernames";
 import { addressLimits, MessageBudget } from "../util/limits";
 import { clientIp } from "../util/net";
@@ -204,6 +204,8 @@ export const CORRESPONDENCE_ROOM = "go_corr";
 // move, this and "give up the seat" are the only ways out of a table somebody abandoned.
 export const CORRESPONDENCE_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
 const IDLE_CHECK_EVERY_MS = 60 * 60 * 1000;
+// The catch-up log never holds more lines than this, whatever happened within its two rounds.
+const CATCH_UP_LINES = 24;
 // Correspondence seats one browser's key may hold at once: each keeps a table in memory for weeks.
 export const CORRESPONDENCE_SEATS_PER_KEY = 8;
 // A correspondence table gathers its players over days, not minutes; one that has not filled by then closes.
@@ -348,6 +350,8 @@ export class GoRoom extends Room<GoState> {
   // The quick-join pool the table was opened in: the size asked for (RANDOM_SIZE for a "?" table,
   // whatever it drew) and the scoring. Saved with the table, so a restored room is listed in the same pool.
   private pool = { size: BOARD_SIZE, scoring: "" };
+  // The action (GoState.action.seq) the catch-up log has already put a line to.
+  private notedSeq = 0;
 
   /** A correspondence table: seats outlive their sockets (CORRESPONDENCE_ROOM). */
   private get slow(): boolean {
@@ -447,6 +451,7 @@ export class GoRoom extends Room<GoState> {
       // A table that ended before this was saved counts its three days from now.
       this.finishedAt = typeof restored.finishedAt === "number" ? restored.finishedAt : Date.now();
       this.pool = restored.pool ?? { size: state.size, scoring: state.scoring };
+      this.notedSeq = state.action.seq; // whatever was done before the restart has its line already
     }
     this.setState(state);
     this.publishSeats();
@@ -815,7 +820,43 @@ export class GoRoom extends Room<GoState> {
    * without the stone that ended the old one.
    */
   onBeforePatch() {
+    this.noteEvent(0, this.state.turnCount);
     this.refreshSeen();
+  }
+
+  /**
+   * The catch-up log of a correspondence table (GoState.log): the event line as it stands goes
+   * into the log, once. A line that only grew (the river's news added to a move) replaces its
+   * shorter self. `color` is whose turn the line belongs to and `turn` its turn count; a line
+   * that came with a move or an item takes that action's point and player. Lines older than two
+   * rounds are dropped.
+   */
+  private noteEvent(color: number, turn: number) {
+    if (!this.slow) return;
+    const text = this.state.lastEvent;
+    if (!text) return;
+    const log = this.state.log;
+    const last = log.length ? log[log.length - 1] : undefined;
+    if (last && last.text === text) return;
+    if (last && text.startsWith(last.text)) {
+      last.text = text;
+      return;
+    }
+    const entry = new LogEntry();
+    entry.text = text;
+    entry.turn = turn;
+    entry.color = color;
+    const action = this.state.action;
+    if (action.seq !== this.notedSeq) {
+      this.notedSeq = action.seq;
+      entry.x = action.x;
+      entry.y = action.y;
+      entry.color = action.player || color;
+    }
+    log.push(entry);
+    const oldest = entry.turn - 2 * MAX_PLAYERS; // two rounds back from this line's own turn
+    while (log.length > CATCH_UP_LINES || log[0].turn <= oldest) log.shift();
+    this.dirty = true;
   }
 
   /**
@@ -1316,6 +1357,7 @@ export class GoRoom extends Room<GoState> {
       leaving.extra = 0; // an unused second stone is lost with the turn
     }
     this.recorder?.capture(this.state); // the turn's stone, item or pass
+    this.noteEvent(leaving?.color ?? 0, this.state.turnCount); // the turn's own line, before the weather writes over it
     this.movedAt = Date.now();
     this.state.turnCount += 1;
     if (this.state.turnCount >= this.state.storm.until) this.resolveStormCaptures();
@@ -1334,6 +1376,7 @@ export class GoRoom extends Room<GoState> {
     // What the turn change brought: seeds grown, fires out, a storm, a river
     // creature come or gone with the stones it took (and its news, just added).
     this.recorder?.capture(this.state);
+    this.noteEvent(0, this.state.turnCount); // what the turn change brought, if it wrote a line of its own
     this.scheduleBotTurn();
   }
 
