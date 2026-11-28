@@ -626,8 +626,8 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
    name's row and one across the stones' row. The name sits on the first line; the turn-order
    digit (the place, once the game is over), the two stones, the captures and the Kata on the
    second, the plates of the row's colour hiding the lines under them. The seat whose turn it
-   is (the winners, at the end) is lit cream, grid and all, as its lantern is. Positions are
-   in the row's art px. */
+   is (the winners, at the end) is lit cream, grid and all. The Lantern Festival's night
+   darkens all of them with the scene (main.js shadePlayers). Positions are in the row's art px. */
 #board-stage { position: relative; }
 #players { position: absolute; inset: 0; pointer-events: none; color: var(--ink); } /* the water and the board stay the canvas's */
 .player-row {

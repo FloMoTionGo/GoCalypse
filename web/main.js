@@ -1053,6 +1053,7 @@ function frame() {
   effects = P.pruneEffects(effects, now, reduced);
   if (storm && now - storm.start >= P.STORM_SECONDS) storm = null;
   if (festival && now - festival.start >= P.FESTIVAL_SECONDS) festival = null;
+  shadePlayers(festival ? P.festivalDark(festival, now, reduced) : 0);
   const snap = viewedSnap();
   // The recall strip must not give away what a fog hides: a fog on the board now covers the older boards too.
   const displayBoard = veiled(
@@ -1072,8 +1073,7 @@ function frame() {
     storm: snap ? null : storm,
     // live scenery, like the weather: drawn as it is now even while looking back
     river: [riverCreatures.crab, riverCreatures.spirit].filter(Boolean),
-    // the landing's lanterns, and the round on the river boat's sign (the round looked back
-    // at, while recalling an older board)
+    // the round on the river boat's sign (the round looked back at, while recalling an older board)
     ...landingView(lastState, snap ? snap.turnCount : turnCount),
     market: marketView(lastState), // live scenery too: tonight's boats, even while looking back
     garland: garlandView(lastState), // and the turns to the next roll
@@ -1104,21 +1104,23 @@ function frame() {
 }
 
 /**
- * The turn as the scene draws it (pixelScene.js render `seats` and `round`): each
- * seat's lantern in turn order, lit on its turn (the winner's at the end), null
- * for an open seat; and the round of `turns`, on the river boat's sign.
+ * The turn as the scene draws it (pixelScene.js render `round`): the round of `turns`, on
+ * the river boat's sign. Whose turn it is shows on the islands' rows (renderPlayers).
  */
 function landingView(state, turns = turnCount) {
-  if (!state) return { seats: [], round: 1 };
-  const players = Array.from(state.players);
-  const inOrder = players.slice().sort((a, b) => a.color - b.color);
-  const playing = state.status === "playing", finished = state.status === "finished";
-  const current = playing ? players[state.turnIndex] : null;
-  const seats = [0, 1, 2, 3].map((i) => {
-    const p = inOrder[i];
-    return p ? { color: p.color, lit: finished ? p.place === 1 : p === current } : null;
-  });
-  return { seats, round: roundLength > 0 ? Math.floor(turns / roundLength) + 1 : 1 };
+  return { round: state && roundLength > 0 ? Math.floor(turns / roundLength) + 1 : 1 };
+}
+
+/**
+ * The Lantern Festival's night over the players' rows: they are the page's, laid over the
+ * scene's islands, so the scene's night (pixelScene.js applyNight) cannot reach them. The
+ * same share of their light goes, the lit seat's row included; `night` is P.festivalDark.
+ */
+let shownNight = 0;
+function shadePlayers(night) {
+  if (night === shownNight) return;
+  shownNight = night;
+  playersEl.style.filter = night > 0 ? `brightness(${+(1 - P.FESTIVAL_DARKNESS * night).toFixed(3)})` : "";
 }
 
 /**
@@ -2741,7 +2743,7 @@ function playerGridLine(dir, pos) {
  * stones at board size, so black, white, gray and see-through read at a glance,
  * the stones it has captured (its final score at the end) and its Kata, small:
  * rivals may look. The ember marks my seat and (B) a bot's; the seat whose turn it
- * is (the winners, at the end) is lit, as its lantern is. No fireflies: the board
+ * is (the winners, at the end) is lit. No fireflies: the board
  * shows mine, and the others' are their own business until the game ends.
  */
 function renderPlayers(state) {

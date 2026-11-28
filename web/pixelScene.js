@@ -58,6 +58,18 @@
   const FESTIVAL_DARKNESS = 0.5; // the night: a see-through black layer over the whole scene, this strong at its height
   const FESTIVAL_LIGHT_R = 24; // how far a festival lantern's glow reaches into the night, onto the board too
   const STONE_LANTERN_LIGHT_R = 19; // and the stone lantern's, while it burns
+  /**
+   * How dark the festival has made the scene `time` seconds on the clock, 0..1: in, held, out.
+   * Times FESTIVAL_DARKNESS it is the share of its light a pixel loses (applyNight); the page
+   * lays the same night over what it draws on the scene itself (main.js shadePlayers).
+   */
+  function festivalDark(fest, time, reduced) {
+    const el = time - fest.start;
+    if (el < 0 || el >= FESTIVAL_SECONDS) return 0;
+    if (reduced) return 1;
+    return Math.min(1, el / FESTIVAL_DARK_FADE, (FESTIVAL_SECONDS - el) / FESTIVAL_DARK_FADE);
+  }
+
   /** The festival's layout seed: the same on every screen, different for each game and each seat that lights one. */
   function festivalSeed(roomId, by) {
     const key = `${roomId}:${by}`;
@@ -208,14 +220,6 @@
     return [isl.x + 14, isl.x + 64, isl.x + isl.w - 13];
   }
 
-  /** The lantern post at an island's tip and its arm over the channel, with the hook at the channel's middle. */
-  function drawIslandPost(surf, isl, L) {
-    const postX = isl.x + isl.w - 2;
-    for (let y = isl.y - 7; y < isl.y; y++) { surf.set(postX - 1, y, K); surf.set(postX, y, S); surf.set(postX + 1, y, K); }
-    for (let x = postX - 1; x <= L.channelCx + 1; x++) surf.set(x, isl.y - 7, K);
-    surf.set(L.channelCx, isl.y - 6, K);
-  }
-
   // ---------------------------------------------------------------------------
   // Static layer: bank, water base, the deck (frame, front face, kaya, grid)
   // ---------------------------------------------------------------------------
@@ -250,15 +254,10 @@
       }
     }
 
-    // The landing's islands: top, front face and the posts under it; the lantern post and its
-    // arm over the channel too, so the water's animation leaves them alone.
+    // The landing's islands: top, front face and the posts under it.
     for (const isl of L.islands) {
       for (let y = isl.y; y < isl.y + isl.h + isl.front; y++) for (let x = isl.x; x < isl.x + isl.w; x++) setR(x, y, R_ISLAND);
       for (const px of islandPosts(isl)) for (let y = isl.y + isl.h + isl.front; y < isl.y + isl.h + isl.front + 2; y++) for (let d = 0; d < 3; d++) setR(px + d, y, R_ISLAND);
-      const postX = isl.x + isl.w - 2;
-      for (let y = isl.y - 7; y < isl.y; y++) for (let d = -1; d <= 1; d++) setR(postX + d, y, R_ISLAND);
-      for (let x = postX - 1; x <= L.channelCx + 1; x++) setR(x, isl.y - 7, R_ISLAND);
-      setR(L.channelCx, isl.y - 6, R_ISLAND);
     }
 
     // Bank: night grass -- ink ground with a soft teal "lawn" dither along
@@ -389,8 +388,8 @@
 
     // The islands: a lacquer frame like the deck's (slate rim light on the top and left
     // edges and the front edge, mitred corners), a kaya top (its grid and plates are the
-    // players panel's row, laid over it by main.js), a front face with slate seams, posts,
-    // and the lantern post at the tip with its arm over the channel.
+    // players panel's row, laid over it by main.js), a front face with slate seams, and posts.
+    // Whose turn it is shows on the row alone: nothing hangs by an island.
     for (const isl of L.islands) {
       const x0 = isl.x, y0 = isl.y, x1 = isl.x + isl.w - 1, y1 = isl.y + isl.h - 1, F = isl.frame;
       for (let y = y0; y <= y1; y++) {
@@ -419,7 +418,6 @@
       for (const px of islandPosts(isl)) {
         for (let y = y1 + isl.front + 1; y < y1 + isl.front + 3; y++) { s.set(px, y, K); s.set(px + 1, y, S); s.set(px + 2, y, K); }
       }
-      drawIslandPost(s, isl, L);
     }
 
     // Kaya: flat amber, no bevel, and nothing else on
@@ -1761,14 +1759,6 @@
       });
     }
 
-    /** How dark the festival has made the scene `time` seconds on the clock, 0..1: in, held, out. */
-    function festivalDark(fest, time, reduced) {
-      const el = time - fest.start;
-      if (el < 0 || el >= FESTIVAL_SECONDS) return 0;
-      if (reduced) return 1;
-      return Math.min(1, el / FESTIVAL_DARK_FADE, (FESTIVAL_SECONDS - el) / FESTIVAL_DARK_FADE);
-    }
-
     const NIGHT_GLOW_CORE = 6; // px round a light that the night leaves alone altogether: the lantern itself
     /** A soft round glow in the night: all of it spared within the core of (cx, cy), none from `radius` on, eased both ways. Glows add up. */
     const glowStamps = new Map(); // radius -> the glow's falloff, worked out once: (2r + 1) squared, row by row
@@ -2082,23 +2072,8 @@
       }
     }
 
-    // --- the landing, and the boats on the wide river ----------------------------------
+    // --- the boats on the wide river ---------------------------------------------------
 
-    /**
-     * The landing's hanging lanterns: each seat's on its island's arm over the channel,
-     * lit on that seat's turn (the winner's, at the end), with its light on the water;
-     * an open seat (null) leaves the hook empty. The post and the arm are drawn again
-     * here, over any lantern drifting under them.
-     */
-    function drawLanding(seats, t) {
-      L.islands.forEach((isl, i) => {
-        drawIslandPost(surf, isl, L);
-        const seat = seats[i];
-        if (!seat) return;
-        if (seat.lit) drawReflection(L.channelCx, isl.y + 12, t, 7, true);
-        surf.blit(G.turnLantern(seat.color, !!seat.lit), L.channelCx - 8, isl.y - 6);
-      });
-    }
     // A little boat drifting up and down the wide river, carrying the round number on a
     // signboard. It is scenery with one job: it moves on its own clock, not the game's, and
     // only the number on its sign follows the play.
@@ -2657,8 +2632,6 @@
      *   effects:       [placeEffect(...) | captureEffect(...) | makeEffect(kind, ...)],
      *   overlays:      [{kind: "lily" | "ward" | "drift" | "fire" | "seed" | "mist" | "fog", x, y, owner, until}] -- timed board
      *                  pieces; each shows its rounds left, and owned ones carry their owner's mark,
-     *   seats:         [{color, lit} | null] x4, in turn order: each seat's lantern over the channel by its
-     *                  island, lit on its turn (the winner's at the end); null an open seat,
      *   market:        {sign: {text, lit}, stalls: [{id, state, price, stock, left, turn}]}: the Night Market's
      *                  boats (state: open | poor | bought | sold | closed); omit for none,
      *   round:         the number on the boat's signboard: the round being played (scenery: it drifts on its own clock),
@@ -2726,14 +2699,12 @@
       // The festival's lanterns are drawn after the dark has fallen, so they alone stay bright (8c).
       const festivalLanterns = st.festival ? festivalFloats(st.festival, time, reduced) : [];
       floats.sort((a, b) => a.y - b.y);
-      const seats = st.seats || [];
       const lights = [];
       const toroFrame = Math.floor(t * ANIMS.toro.fps) % ANIMS.toro.frames.length;
       for (const fl of floats) if (!fl.out) lights.push({ x: fl.x, y: fl.y - 2, r: 9, s: 0.55 });
       const lanterns = garlandAt(st.garland && st.garland.every);
       const lanternOut = garlandOut(st.garland, lanterns.length, t, reduced);
       lanterns.forEach((g, i) => { if (!lanternOut(i)) lights.push({ x: g.x, y: 5, r: 7, s: 0.45 }); });
-      seats.forEach((seat, i) => { if (seat && seat.lit && L.islands[i]) lights.push({ x: L.channelCx, y: L.islands[i].y + 2, r: 13, s: 0.6 }); });
       const flies = fireflies.map((ff) => fireflyState(ff, t));
       if (!weather) for (const ff of flies) if (ff.frame === 2) lights.push({ x: ff.x, y: ff.y, r: 3.5, s: 0.7 });
       for (const lt of lights) surf.ramp(G.LIGHT, lt.x, lt.y, lt.r, lt.s, 1, noLight);
@@ -2745,8 +2716,7 @@
         surf.blitCentered(fl.out ? ANIMS.floatLantern.frames[0] : lantern, fl.x, fl.y); // out: the same lantern, still, its light and reflection gone
       }
 
-      // 3b. the landing's hanging lanterns, then the boats on the wide river
-      drawLanding(seats, t);
+      // 3b. the boats on the wide river
       drawBoat(t, "R" + (st.round === undefined ? 1 : st.round), ROUND_BOAT);
       if (st.fireflies !== undefined) drawBoat(t, String(st.fireflies), FIREBOAT);
 
@@ -3105,6 +3075,8 @@
     SPACING,
     AMBIENT_FPS,
     FESTIVAL_SECONDS,
+    FESTIVAL_DARKNESS,
+    festivalDark,
     festivalSeed,
     PASS_SIGN_SECONDS,
     pointLabel,

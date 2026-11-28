@@ -1,6 +1,6 @@
 // The Landing (tasks/2026-11-07_turn_landing/PLAN.md): the turn overview moves out
 // of the sidebar into the river. Left of the deck, one island per seat in turn
-// order, its lantern hanging over the channel and lit on that seat's turn;
+// order (nothing hangs by it: whose turn it is shows on the island's row);
 // lanterns drifting round the islands on loops of their own. The boat with the
 // round on its sign drifts along the wide river at the bottom.
 import { test } from "node:test";
@@ -83,20 +83,6 @@ test("landing: the stage is wider by the landing alone, and a maximised window k
     assert.equal(P.stageSize(n).w, OLD_WIDTH[n] + LANDING + 72, `${n}: across: the old scene, the landing and the market's water`);
     for (const [w, h, ks] of want) assert.equal(P.pickScale(w, h, 1, n).k, ks[i], `${n}x${n} in ${w}x${h}`);
   });
-});
-
-test("landing: each seat's lantern hangs over the channel by its island, lit on that seat's turn and dark otherwise; an open seat has none", () => {
-  const scene = P.createScene({ size: 13 });
-  const L = scene.layout, W = scene.width;
-  const lantern = (i) => [L.channelCx - 9, L.islands[i].y - 6, 19, 17];
-  const at = (seats) => draw(scene, { time: 1, reducedMotion: true, seats });
-  const lit0 = at(seatsLit(0)), lit2 = at(seatsLit(2));
-  assert.notEqual(box(lit0, W, lantern(0)), box(lit2, W, lantern(0)), "seat 1's lantern goes out when the turn moves on");
-  assert.notEqual(box(lit0, W, lantern(2)), box(lit2, W, lantern(2)), "seat 3's lights up");
-  assert.equal(box(lit0, W, lantern(1)), box(lit2, W, lantern(1)), "seat 2's stays dark");
-  const open = seatsLit(0);
-  open[3] = null;
-  assert.notEqual(box(lit0, W, lantern(3)), box(at(open), W, lantern(3)), "an open seat: no lantern");
 });
 
 test("landing: nothing hangs by an island: no post at its tip, no arm over the channel and no stones sign, whoever's turn it is", () => {
