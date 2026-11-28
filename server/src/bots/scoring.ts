@@ -13,7 +13,6 @@ import {
   stoneCode,
   StoneView,
   twinCode,
-  viewValue,
 } from "../rules/goRules";
 import { COLOUR_BITS, Ground, groundOf, isSettled, Prisoners, prisonersWorth, regionAt, ScoringMode, Side, sidesOf, stoneScore, Territory, territoryScore } from "../rules/endgame";
 import { koOpenedBy } from "../rules/ko";

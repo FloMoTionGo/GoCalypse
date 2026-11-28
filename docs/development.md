@@ -108,7 +108,7 @@ and can fire a thunderstorm on demand. The one exception is the Lantern Festival
     powerup by implementing `PowerupDefinition` (with a price) and adding it
     to the registry. The client needs a sprite/icon for new ids
     (`web/sprites.js` `powerupIcon`).
-  - `src/bots/` — the bots: `scoring.ts` values every point on both fronts,
+  - `src/bots/` — the bots: `scoring.ts` values every point in both of a bot's colours,
     `items.ts` decides what to buy and use, `styles.ts` holds the weights that
     make each bot different (and the three seatable ones), `index.ts` picks a
     stone or an item. Plain functions over a plain board, tested without a

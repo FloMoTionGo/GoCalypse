@@ -229,13 +229,9 @@
     return done("help_driftwood_wall", s);
   }
 
-  /** Ground walled in by black alone, marked; the same ground behind black and gray, unmarked. */
+  /** The Scoring chapter's corner, walled by black and gray together: no marks, it is no one's. */
   function oneColourWall() {
-    const one = board(["**b", "**b", "bb."]), two = board(["..b", "..g", "bg."]);
-    const s = blank(one.w + 3 + two.w, one.h);
-    s.blit(one, 0, 0);
-    s.blit(two, one.w + 3, 0);
-    return done("help_one_colour_wall", s);
+    return done("help_one_colour_wall", board(["..b", "..g", "bg."]));
   }
 
   function connects() {

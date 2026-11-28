@@ -112,16 +112,6 @@ export function coloursOf(code: number): Side[] {
   return viewsOf(code).map((view) => viewValue(view, code) as Side);
 }
 
-/**
- * The one colour every set contains, or null: when there are no sets, when they
- * share no colour, or when they share two (twins only, which wall for neither).
- */
-export function commonColour(sets: Side[][]): Side | null {
-  if (sets.length === 0) return null;
-  const shared = sets[0].filter((c) => sets.every((set) => set.includes(c)));
-  return shared.length === 1 ? shared[0] : null;
-}
-
 /** Whether two (non-empty) codes show the same colour on this view. Never true if either shows none there. */
 export function sameView(view: StoneView, a: number, b: number): boolean {
   const va = viewValue(view, a);

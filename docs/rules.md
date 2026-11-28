@@ -3,7 +3,7 @@
 Every rule, item and bot. The game's own *How to play* covers the same ground
 with pictures. [Back to the README](../README.md)
 
-## Stones and fronts
+## Stones and colours
 
 **Four stones:** black, white, gray and transparent. Black and white are
 solid, gray is solid slate, and transparent is an ink ring with a glint and
@@ -16,7 +16,8 @@ stone (black, white, gray and transparent), and powerups bought at a
 Night Market with fireflies earned in play (see below). Guests get a random
 display name if not registered.
 
-Each player has an identity along two axes, one of four combos. The combos
+Each player holds one of four combos of two colours, so every colour is held
+by two players. The combos
 are dealt at random each game (never twice in one room), and turns go in
 combo order, so black and white alternate and whoever gets combo 1 starts:
 
@@ -27,32 +28,27 @@ combo order, so black and white alternate and whoever gets combo 1 starts:
 | 3     | black      | transparent |
 | 4     | white      | transparent |
 
-But a stone doesn't carry both axes at once — each move, the player picks
-which front that particular stone fights on:
+But a stone shows only one colour — each move, the player picks which:
 
-- **Left click** — their black or white stone, fighting only in the **base
-  view**: black vs white, the other front irrelevant.
-- **Right click** — their gray or transparent stone, fighting only in the
-  **pattern view** (the code's name for this second front): gray vs
-  transparent, base irrelevant.
+- **Left click** — a stone of their **first colour**, black or white (the
+  code calls it the **base** axis or view).
+- **Right click** — a stone of their **second colour**, gray or transparent
+  (**pattern** in the code).
 
-The two views are independent, simultaneous 2-team Go games sharing the
-same board. A stone is **neutral on the axis it didn't commit to** — it
-still occupies the cell (blocking a liberty there), but it never merges
-into a group or gets captured on that other view, i.e. it's a wall. Since
-two players always share the *other* axis (e.g. players 1 and 3 are both
-black), stones from different players merge into one group when they share
-a view's value — a black stone from player 1 and a black stone from player
-3 fight the base war together.
+The four colours share one board, and **every colour is its own side**.
+Stones of one colour merge into one group whoever placed them — a black
+stone from player 1 and a black stone from player 3 stand together. Any two
+different colours are rivals, **a player's own two included**: your black
+and your gray do not merge and can capture each other. The only wall is
+driftwood: it belongs to no one and can't be captured.
 
-**Liberties are liberties, whoever fills them.** The front a stone commits
-to decides who it *merges* with and who it can be captured *with* — not who
-can suffocate it. A group is always judged on its own front, so a wall of
-solid white stones kills a gray group by taking its last free point,
-even though neither fights the other's war. That includes your own stones on
-your other front. The one exception is the group the new stone joins: that
-isn't a capture but suicide, which is still checked only on the one view the
-stone participates in. See `server/src/rules/goRules.test.ts` for the exact
+**Liberties are liberties, whoever fills them.** The colour of a stone
+decides who it *merges* with and who it can be captured *with* — not who
+can suffocate it. A stone of any colour kills a group of any other colour
+by taking its last free point; a wall of white stones kills a gray group
+as well as a black one. The one exception is the group the new stone
+joins: that isn't a capture but suicide, checked on the colour the stone
+shows. See `server/src/rules/goRules.test.ts` for the exact
 mechanics.
 
 ## Ko
@@ -79,55 +75,59 @@ On your turn you can **pass** (the *Pass* button in the header) instead of
 placing a stone. When **all four players pass in a row** the game ends; a stone
 or an item played in between starts the count again.
 
-The board is then counted the **Japanese way — territory only**, once on each
-front:
+The board is then counted the **Japanese way — territory only**, once over the
+whole board:
 
 - **a stone is worth nothing in itself**, only the ground it surrounds,
-- every **empty** point whose empty region touches only one side's stones counts
-  one point for that side.
+- every **empty** point whose empty region touches stones of only one colour
+  counts one point for that colour.
 
-A stone that is a wall on a front (its owner committed it to the other front,
-or it is driftwood) counts for no one there and doesn't spoil a region for
-anyone, like the edge of the board. Nothing is removed as dead first, since
+Ground walled in by two colours is no one's, even when one player holds both.
+Driftwood counts for no one and doesn't spoil a region for
+anyone, like the edge of the board. A twin stone (Twin Wick) shows both its
+owner's colours, so it fits a wall of either. Nothing is removed as dead first, since
 nobody is there to agree what is dead: **capture what should go before you
 pass**, or it lives and keeps its ground. Stones standing on a burning point
 still wall a region in.
 
-On top of its side's territory each player counts its own **prisoners**: the
-stones *it* captured on that front over the match. Territory belongs to a side,
+On top of its colours' territory each player counts its own **prisoners**: the
+stones *it* captured over the match, each on the total of the colour of the
+stone that took it (a left-click stone books on your first colour, a
+right-click stone on your second, a twin on the first). Territory belongs to a colour,
 so the two seats holding it share it; prisoners belong to whoever played the
 capturing move, the same way fireflies do — so take the capture rather than
-leave it to the ally who shares your front. Stones the storm burns or a river
+leave it to the ally who shares your colour. Stones the storm burns or a river
 creature takes are not prisoners: their owner is already paid consolation
-fireflies, and nobody surrounded them. Nor are stones **smothered** across the fronts: a group killed by
-a stone of the other front (black filling a gray group's last liberty) leaves the
+fireflies, and nobody surrounded them. Nor are stones you **smother**: a captured stone of a colour
+you hold, your own or your colour-partner's, leaves the
 board and still pays the capture fireflies, but scores no prisoner; Results shows
 how many each player smothered.
 
-**Never more prisoners than territory:** on each front, prisoners count only up
-to the territory your side holds there. With 4 points of ground and 9 stones
-taken on a front, 4 of them count; with no ground there, none do. A front is
+**Never more prisoners than territory:** on each colour, prisoners count only up
+to the territory that colour holds. With 4 points of ground and 9 stones
+taken with a colour, 4 of them count; with no ground, none do. A colour is
 worth at most twice its ground, so fighting pays only as far as you also hold
 land (`countedPrisoners` in `rules/endgame.ts`).
 
 That gives every player two totals, territory + counted prisoners on each of its two
-fronts. **A player's final score is the lower of the two; the higher one only
+colours. **A player's final score is the lower of the two; the higher one only
 breaks ties.** Players level on both numbers share a place. The welcome screen
 explains this too, and a *Results* window opens when the game ends, showing each
-front as its total over `territory + captured` (`4 territory + 4 of 9 captured`
-when some prisoners did not count).
+colour as its total over `territory + captured` (`4 territory + 4 of 9 captured`
+when some prisoners did not count). The room and bot self-play count a finished
+board with one function, `countGame` in `rules/endgame.ts`.
 
 ## Scoring modes
 
-A table picks how it counts on the lobby board, default GoCalypse. Every mode
-counts per front, the lower front is your score and the higher breaks ties.
+A table picks how it counts on the lobby board (GC, JP, CN), default GoCalypse. Every mode
+counts per colour, the lower of your two totals is your score and the higher breaks ties.
 **GoCalypse**: territory plus your prisoners, never more prisoners than
 territory; whatever stands is alive. **Japanese**: territory plus every
-prisoner. **Chinese**: territory plus your side's stones, no prisoners. Japanese
+prisoner. **Chinese**: territory plus that colour's stones on the board, no prisoners. Japanese
 and Chinese take dead groups off first (`server/src/rules/deadStones.ts`). Life and
-death are read across **all four colours** at once, not front by front: an eye is
+death are read across **all four colours** at once: an eye is
 an empty region walled only by the group's own stones (and driftwood), so stones of
-another colour, of either front, make no eyes for it, and a stone dies in the
+another colour make no eyes for it, and a stone dies in the
 ground of any colour that lives there, or between two such colours (a black stone inside transparent's ground
 goes like one inside white's). A group goes when it has too few eyes, lies in
 ground no wider than a settled one, and is nearer to living stones of other
@@ -137,22 +137,24 @@ side by side do not save each other. A stone cut off from its living group goes
 too: one that touches none of the group's eyes and touches a living rival, when
 no empty point joins it to the rest and it has two liberties or fewer, or one
 point joins it and it is on its last liberty. When in doubt, a group stands. On a
-Japanese table each dead stone is a prisoner for the seats of each colour around
-it, on that colour's front; a seat that holds the dead stone's own colour books
-nothing for it. A stone that died between two colours pays both, so a seat that
-holds both counts it once on each of its fronts. That is more than a stone smothered across the fronts during
-play earns, which scores no prisoner.
+Japanese table each dead stone goes to every colour around it. Each colour's dead
+stones, counted over the whole board, are then split evenly between the players
+who hold that colour (two at a full table), rounded down: 5 dead stones for
+black give 2 each. A player who holds a colour the dead stone shows takes no
+part of it, and the other holder still gets only half. A stone that died between
+two colours goes to both. Captures made during the game are never split. On a
+Chinese table dead stones count for nothing and their ground opens up.
 
 ## How bots play it out
 
 Bots play the board out and then stop. A move is worth a turn when it takes
-stones that still count under the cap, or saves stones, when it raises the bot's score (the lower of its two fronts), or
+stones that still count under the cap, or saves stones, when it raises the bot's score (the lower of its two totals), or
 when it is simply still open or contested ground. That last one is what fills
 every dame: a bot keeps playing to the very end rather than passing on a board
 that still has something on it.
 
 What it won't do is spend a turn on **settled territory** — a small region
-walled in by a single side. Its own, because under this count filling your own
+walled in by a single colour. Its own, because under this count filling your own
 ground just hands the point back; anyone else's, because a stone dropped into a
 surrounded region is a gift, and a prisoner for them on top.
 
@@ -196,10 +198,10 @@ Prices grow with the tier: tier 1 costs 25-40, tier 2 45-80, tier 3 130-400. (Wi
 |---|---|---|
 | Firefly Jar | 25 | Free. Your captures earn double fireflies for the rest of this turn and your next 3. |
 | Seedling | 30 | Plant a seed on an empty point; it grows into your stone after 3 rounds, as a seed, a sprout and a sapling. In its first round anyone's stone tramples it; after that only you may play there. Left click plants a solid seed, right click a gray or transparent one (Esc cancels). |
-| Mist | 30 | Free. Your next stone is hidden in a mist until the end of the round: the others can't see which front it fights on. (The server doesn't send the others that stone at all, only you get it.) |
+| Mist | 30 | Free. Your next stone is hidden in a mist until the end of the round: the others can't see which of your two colours it is. (The server doesn't send the others that stone at all, only you get it.) |
 | Bait | 30 | Free, and on sale every match. Toss it onto an edge point: the river crab or spirit nearer to it along the edge walks over and takes its stones from there when its timer runs out. Only defensive: refused (and kept) when the new reach holds another player's stone, with no creature out, or on the point it already faces. |
 | Fog | 35 | Rolls a fog over a 3x3 area for 2 rounds: stones inside can't be captured or removed (like a ward over the whole area), and nobody can see them, the caster and the stones' owners included, and the move recall strip leaves them out too (the server sends nobody the stones under it). No stone can be placed inside it (moves, Ferry, Skiff, Echo Chime and growing seeds are all refused there). |
-| Driftwood | 30 | Neutral log on an empty point: a wall on both fronts, owned by no one, uncapturable. Floats away after 3 rounds. Can't smother a group. |
+| Driftwood | 30 | Drop a log on an empty point with at least one empty point beside it: a wall that no one owns or can capture, and that counts as no one's border. Floats away after 3 rounds. Can't take a group's last liberty. |
 | Lily Pad | 40 | Reserves an empty point for 3 rounds: only you may play there. |
 
 **Tier 2**
@@ -210,8 +212,8 @@ Prices grow with the tier: tier 1 costs 25-40, tier 2 45-80, tier 3 130-400. (Wi
 | Ferry | 50 | Move one of your stones one step to an empty point beside it (pick the stone, then the point). Captures are judged as if you had played it there. |
 | Skiff | 65 | Send one of your stones gliding along its row or column to an empty point, as far as the way is clear (pick the stone, then the point). |
 | Lantern Ward | 60 | One of your groups can't be captured or removed until the end of your next turn. If it has no liberties when the ward lapses, it's removed. |
-| Twin Wick | 70 | Free. Your next stone fights on **both** fronts: it joins and captures on both, but is lost if either of its groups runs out of liberties. Can't be turned over. |
-| Turn the Lantern | 80 | Flips one of your stones to your other front (black/white <-> gray/transparent); captures count on the new front, and a former group-mate left with no liberties is captured too. Refused only if the flipped stone itself would have none. |
+| Twin Wick | 70 | Free. Your next stone is **both** of your colours at once: it joins your groups of both colours, but is lost if either of them runs out of liberties. Can't be turned over. |
+| Turn the Lantern | 80 | Turns one of your stones to your other colour (black/white <-> gray/transparent); captures are judged with its new colour, and a former group-mate left with no liberties is captured too. Refused only if the flipped stone itself would have none. |
 
 A stone the Ferry, the Skiff or the 川 haiku moves **crosses the board on a
 raft**: it never vanishes and reappears, which used to read as a stone killed by
@@ -409,10 +411,15 @@ data is copied, and its search and neural networks are left out.
 
 The bots build rather than brawl. A capture is paid only for the stones that
 still fit under the prisoner cap, judged against the ground the bot can expect
-to hold on that front. Every move is paid for the ground it claims: a rough
-estimate gives each empty point to the side whose stones are nearest on that
-front, within three steps (`estimateArea` in `bots/scoring.ts`), capped at 10
-points a move. A stone that leaves its group on two liberties is penalised:
+to hold in that colour. A rival, to a bot, is any stone showing no colour it
+holds. Every move is paid for the ground it claims: a rough
+estimate walks all four colours at once and gives each empty point to the
+colour whose stones are nearest, within three steps (`estimateArea` in
+`bots/scoring.ts`), capped at 10 points a move; a point equally near two
+colours, the bot's own two included, is no one's. A second weight, `ground`,
+pays for real one-colour ground a move walls in and charges for ground it
+spoils, so a bot does not wall its black ground with its gray. Bots lean to
+the lower of their two totals, since that is their score. A stone that leaves its group on two liberties is penalised:
 three seats move before its owner does again, and any stone fills a liberty.
 In 280 self-play matches on 13x13 this cut the stones captured per match from
 120 to about 57, ko retakes from 22 to 4, and raised the territory held at the

@@ -7,13 +7,13 @@ A free-for-all Go variant for four players, online and synced live.
 ## The game
 
 Each player holds two stones: black or white on the left mouse button, gray or
-transparent on the right. A stone fights on one of two **fronts**, black against
-white or gray against transparent. The fronts are two Go games sharing one
-board. On the front it doesn't fight on, a stone is only a wall, and the two
-players who share a colour fight that front together.
+transparent on the right. That makes **four colours** on one board, and every
+colour is its own side: stones of one colour stand together whoever placed
+them, and any two colours are rivals, your own two included. Each colour is
+held by two players, who share its territory.
 
-When all four players pass in a row, each front is counted. **Your score is the
-lower of your two fronts**, so you have to hold both.
+When all four players pass in a row, the board is counted. **Your score is the
+lower of your two colours' totals**, so you have to hold both.
 
 Around the Go:
 
