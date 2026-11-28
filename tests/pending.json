@@ -1,4 +1,12 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    { "test": "help: the Four colours chapter says every colour fights every other and only driftwood is a wall", "feature": "four-colours-words", "tier": "gui", "since": "2026-11-28" },
+    { "test": "help: nothing a player reads in How to play says front", "feature": "four-colours-words", "tier": "gui", "since": "2026-11-28" },
+    { "test": "table: Results shows one territory diagram for the whole board, captioned Territory", "feature": "four-colours-words", "tier": "gui", "since": "2026-11-28" },
+    { "test": "table: Results draws no territory diagram for a server that sends no territoryOwner", "feature": "four-colours-words", "tier": "gui", "since": "2026-11-28" },
+    { "test": "help art: the Four colours chapter has its pictures, and the two fronts' are gone", "feature": "four-colours-words", "tier": "web", "since": "2026-11-28" },
+    { "test": "index.html: nothing in How to play says front, and its first chapter is Four colours", "feature": "four-colours-words", "tier": "web", "since": "2026-11-28" },
+    { "test": "items: no description speaks of fronts, and Driftwood is the one wall", "feature": "four-colours-words", "tier": "server", "since": "2026-11-28" }
+  ]
 }

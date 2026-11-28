@@ -69,3 +69,26 @@ test("index.html loads helpArt.js from the site after sprites.js and before main
   assert.ok(at("helpArt.js") > at("sprites.js"), "after sprites.js");
   assert.ok(at("helpArt.js") < at("main.js"), "before main.js");
 });
+
+// Four colours on one board (tasks/2026-11-11_four_colours).
+
+test("help art: the Four colours chapter has its pictures, and the two fronts' are gone", () => {
+  for (const name of ["tabColours", "fourColours", "driftwoodWall", "oneColourWall"]) {
+    assert.equal(typeof art().PICTURES[name], "function", `${name} exists`);
+    const spr = sheetOf(art().PICTURES[name]());
+    assert.ok(drawn(spr), `${name} is not blank`);
+    assert.ok(inPalette(spr), `${name} is in the palette`);
+  }
+  for (const name of ["tabFronts", "frontsVs"]) assert.equal(art().PICTURES[name], undefined, `${name} is gone`);
+});
+
+test("index.html: nothing in How to play says front, and its first chapter is Four colours", () => {
+  const h = html();
+  const start = h.indexOf('<dialog id="welcome"');
+  const dialog = h.slice(start, h.indexOf("</dialog>", start));
+  const text = dialog.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]+>/g, " ");
+  assert.deepEqual(text.match(/\bfronts?\b/gi) || [], []);
+  assert.doesNotMatch(dialog, /welcome-fronts|tabFronts|frontsVs/);
+  assert.match(dialog, /id="welcome-colours-fold"[^>]*data-tab="tabColours"/);
+  assert.match(dialog, /<summary>Four colours<\/summary>/);
+});

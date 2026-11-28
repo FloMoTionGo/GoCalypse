@@ -130,3 +130,11 @@ test("nothing is stocked twice, and the tier 3 stall is Echo Chime or Stepping S
     assert.ok(["echo_chime", "stepping_stones"].includes(dear[0]), dear[0]);
   }
 });
+
+// Four colours on one board (tasks/2026-11-11_four_colours): no item's text speaks of fronts.
+
+test("items: no description speaks of fronts, and Driftwood is the one wall", () => {
+  for (const item of allPowerups()) assert.doesNotMatch(item.description, /\bfronts?\b/i, item.id);
+  assert.match(getPowerup("driftwood")!.description, /a wall that no one owns or can capture/);
+  assert.match(getPowerup("turn_lantern")!.description, /your other colour/);
+});

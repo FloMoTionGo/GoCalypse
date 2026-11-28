@@ -154,6 +154,30 @@ test("table: four passes end the game and Results opens by itself with every sea
   assert.equal(await b.ev("resultButton.hidden"), false);
 });
 
+test("table: Results shows one territory diagram for the whole board, captioned Territory", async () => {
+  const r = await b.ev(`({
+    owners: lastState.territoryOwner ? lastState.territoryOwner.length : -1,
+    points: lastState.size * lastState.size,
+    boards: document.querySelectorAll("#result-territory .territory-board").length,
+    labels: Array.from(document.querySelectorAll("#result-territory .territory-label")).map((e) => e.textContent),
+  })`);
+  assert.equal(r.owners, r.points, "the server sent one owner per point");
+  assert.equal(r.boards, 1);
+  assert.deepEqual(r.labels, ["Territory"]);
+});
+
+test("table: Results draws no territory diagram for a server that sends no territoryOwner", async () => {
+  const r = await b.ev(`(() => {
+    const old = Object.create(lastState);
+    Object.defineProperty(old, "territoryOwner", { value: undefined });
+    renderResultTerritory(old);
+    const none = document.getElementById("result-territory").children.length;
+    renderResultTerritory(lastState);
+    return { none, back: document.getElementById("result-territory").children.length };
+  })()`);
+  assert.deepEqual(r, { none: 0, back: 1 });
+});
+
 test("table: Results closes, and the Results button opens it again", async () => {
   await b.ev("resultCloseButton.click(); true");
   await b.waitFor("!resultEl.open", 3000, "Results to close");

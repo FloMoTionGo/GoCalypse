@@ -133,3 +133,23 @@ test("help: at the table the steps show my own stones, and Items tonight's marke
   }
   rig.assertClean("How to play at the table");
 });
+
+// Four colours on one board (tasks/2026-11-11_four_colours): the first chapter explains them.
+
+test("help: the Four colours chapter says every colour fights every other and only driftwood is a wall", async () => {
+  const r = await b.ev(`(() => {
+    const fold = document.getElementById("welcome-colours-fold");
+    return fold ? { label: fold.querySelector("summary").textContent.trim(), text: fold.querySelector(".chapter").textContent, facts: fold.querySelectorAll(".fact").length } : null;
+  })()`);
+  assert.ok(r, "the chapter is there");
+  assert.equal(r.label, "Four colours");
+  assert.equal(r.facts, 6);
+  assert.match(r.text, /Black, white, gray and transparent all fight each other/);
+  assert.match(r.text, /Only driftwood is a wall/);
+  assert.match(r.text, /Walled in by two colours, even your own two, it is no one's/);
+});
+
+test("help: nothing a player reads in How to play says front", async () => {
+  const said = await b.ev(`(welcomeEl.textContent.match(/[^.]*\\bfronts?\\b[^.]*/gi) || []).map((s) => s.trim())`);
+  assert.deepEqual(said, []);
+});
