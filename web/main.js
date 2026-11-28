@@ -2726,6 +2726,7 @@ function renderSidebar(state) {
 // each stone, and a line across the name's row and across the stones' row.
 const ISLAND_GRID = { cols: [8, 26, 44, 62, 80, 98, 116], rows: [7, 26] };
 const NAME_PLATE_MAX = 117; // art px: the name's plate, across the island's first line
+const NAME_PLATE_KATA = 92; // and where the seat's Kata stands at the line's end: up to a pixel before it
 
 /** A line of an island's grid: down at `pos` art px from its left, or across at `pos` from its top. */
 function playerGridLine(dir, pos) {
@@ -2741,8 +2742,8 @@ function playerGridLine(dir, pos) {
  * everything. On the first line the name, on a plate of the row's colour; on the
  * second the turn-order digit (its place, once the game is over), both of its
  * stones at board size, so black, white, gray and see-through read at a glance,
- * the stones it has captured (its final score at the end) and its Kata, small:
- * rivals may look. The ember marks my seat and (B) a bot's; the seat whose turn it
+ * the stones it has captured (its final score at the end); and at the row's right end,
+ * half way down the island, its Kata, small: rivals may look. The ember marks my seat and (B) a bot's; the seat whose turn it
  * is (the winners, at the end) is lit. No fireflies: the board
  * shows mine, and the others' are their own business until the game ends.
  */
@@ -2858,6 +2859,7 @@ function renderPlayers(state) {
         kata.className = "kata";
         kata.append(mini);
         row.append(kata);
+        row.classList.add("has-kata");
       }
       playersEl.appendChild(row);
     });
@@ -2976,21 +2978,34 @@ playersEl.addEventListener("focusout", hideCaptureTip);
 /**
  * A name too long for its plate shrinks (--fit) until the plate fits the island's
  * first line, so every name stays on one line: 24 code points at most
- * (server/src/util/usernames.ts). Again on every resize: below 11 device px the
- * font stops shrinking (--min-font) and the plate cuts the name short instead.
+ * (server/src/util/usernames.ts). Where the seat's Kata stands at the line's end the
+ * plate ends before it; a name that cannot shrink that far (the longest ones beside an
+ * AWAY stamp) takes the whole line instead, over the Kata's corner (.wide-name). Again
+ * on every resize: below 11 device px the font stops shrinking (--min-font) and the
+ * plate cuts the name short instead.
  */
 function fitPlayerNames() {
-  const limit = NAME_PLATE_MAX * artPx();
   for (const row of playersEl.querySelectorAll(".player-row")) {
-    row.style.removeProperty("--fit");
-    const plate = row.querySelector(".plate"), name = plate.querySelector(".name"), bot = plate.querySelector(".bot");
-    if (name.scrollWidth <= name.clientWidth) continue;
-    const botW = bot ? bot.getBoundingClientRect().width : 0;
-    const rest = plate.getBoundingClientRect().width - name.getBoundingClientRect().width - botW;
-    let fit = Math.floor(((limit - rest) / (name.scrollWidth + botW)) * 100) / 100;
-    row.style.setProperty("--fit", String(fit));
-    for (let tries = 0; tries < 10 && name.scrollWidth > name.clientWidth; tries++) row.style.setProperty("--fit", String((fit -= 0.02)));
+    row.classList.remove("wide-name");
+    if (fitPlayerName(row, NAME_PLATE_MAX) || !row.classList.contains("has-kata")) continue;
+    row.classList.add("wide-name");
+    fitPlayerName(row, NAME_PLATE_MAX);
   }
+}
+
+/** Shrinks a row's name until its plate is `max` art px wide at most (less before a Kata); true when the whole name shows. */
+function fitPlayerName(row, max) {
+  const narrow = row.classList.contains("has-kata") && !row.classList.contains("wide-name");
+  const limit = (narrow ? NAME_PLATE_KATA : max) * artPx();
+  row.style.removeProperty("--fit");
+  const plate = row.querySelector(".plate"), name = plate.querySelector(".name"), bot = plate.querySelector(".bot");
+  if (name.scrollWidth <= name.clientWidth) return true;
+  const botW = bot ? bot.getBoundingClientRect().width : 0;
+  const rest = plate.getBoundingClientRect().width - name.getBoundingClientRect().width - botW;
+  let fit = Math.floor(((limit - rest) / (name.scrollWidth + botW)) * 100) / 100;
+  row.style.setProperty("--fit", String(fit));
+  for (let tries = 0; tries < 10 && name.scrollWidth > name.clientWidth; tries++) row.style.setProperty("--fit", String((fit -= 0.02)));
+  return name.scrollWidth <= name.clientWidth;
 }
 
 // ---- the hand of item cards under the board ---------------------------------

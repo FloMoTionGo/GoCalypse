@@ -106,7 +106,7 @@ test("landing: each island's grid runs edge to edge, the digit and both stones o
     near(r.capt.cx, r.v[3].cx, `island ${i}'s captured icon on line 3`);
     near(r.count.cx, r.v[4].cx, `island ${i}'s count on line 4`, m.px);
     near(r.kata.cx, (r.v[5].cx + r.v[6].cx) / 2, `island ${i}'s Kata between lines 5 and 6`);
-    near(r.kata.cy, r.h[1].cy, `island ${i}'s Kata on the stones' line`);
+    near(r.kata.cy, r.row.cy, `island ${i}'s Kata half way down the island`);
     near(r.plate.cy, r.h[0].cy, `island ${i}'s name on the first line across`);
   });
 });
