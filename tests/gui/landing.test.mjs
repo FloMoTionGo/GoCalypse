@@ -3,7 +3,7 @@
 // seat in turn order. Each island carries the Kaya scorebook's grid edge to
 // edge, the name on its first line, the digit, both stones, the captures and
 // the Kata on its second; the round lives on the river boat's sign and whose
-// turn it is on the lanterns, so the header keeps only YOUR TURN. Joined under the longest
+// turn it is on the lit island, so the header keeps only YOUR TURN. Joined under the longest
 // name the server allows, with three bots in a debug room; the tests share one
 // page and run in order.
 import { test, before, after } from "node:test";
@@ -185,11 +185,11 @@ test("landing: a seat's captures tip opens beside its island, over the water, no
   assert.ok(m.top <= m.countCy && m.bottom >= m.countCy, "level with the count");
 });
 
-test("landing: the seat whose turn it is has its lantern lit, the river boat's sign shows the round, and the header says only YOUR TURN", async () => {
+test("landing: the seat whose turn it is has its island lit, the river boat's sign shows the round, and the header says only YOUR TURN", async () => {
   const look = `(() => {
     const v = landingView(lastState), label = document.getElementById("hdr-label");
     const order = Array.from(lastState.players).sort((a, b) => a.color - b.color);
-    return { sign: v.round, moored: "boat" in v, lit: v.seats.map((s) => !!(s && s.lit)), turnSeat: order.indexOf(lastState.players[lastState.turnIndex]),
+    return { sign: v.round, moored: "boat" in v, lit: Array.from(playersEl.querySelectorAll(".player-row")).map((r) => r.classList.contains("current")), turnSeat: order.indexOf(lastState.players[lastState.turnIndex]),
       round: Math.floor(lastState.turnCount / Array.from(lastState.players).length) + 1,
       label: label.hidden ? "" : label.dataset.text || "", lantern: !document.getElementById("hdr-lantern").hidden,
       name: document.getElementById("hdr-name").textContent };
@@ -198,7 +198,7 @@ test("landing: the seat whose turn it is has its lantern lit, the river boat's s
   let m = await b.ev(look);
   assert.equal(m.sign, m.round, "the round on the river boat's sign");
   assert.equal(m.moored, false, "no boat moored at an island");
-  assert.deepEqual(m.lit, [0, 1, 2, 3].map((i) => i === m.turnSeat), "my lantern alone lit");
+  assert.deepEqual(m.lit, [0, 1, 2, 3].map((i) => i === m.turnSeat), "my island alone lit");
   assert.match(m.label, /YOUR TURN/, "the header calls me");
   assert.doesNotMatch(m.label, /R\d/, "but leaves the round to the boat");
   assert.equal(m.lantern, false, "no lantern in the header");
@@ -209,6 +209,27 @@ test("landing: the seat whose turn it is has its lantern lit, the river boat's s
   assert.equal(m.moored, false, "and still no boat at the islands");
   assert.deepEqual(m.lit, [0, 1, 2, 3].map((i) => i === m.turnSeat), "the light moves on with the turn");
   assert.equal(m.label, "", "the header is quiet on another's turn");
+});
+
+test("festival night: the players' rows on the islands go dark with the scene, the lit seat's too, and are bright again after it", async () => {
+  const shade = `(() => {
+    const f = getComputedStyle(playersEl).filter, m = /^brightness\\(([\\d.]+)\\)$/.exec(f);
+    const lit = playersEl.querySelector(".player-row.current");
+    return { filter: f, keep: m ? +m[1] : null, lit: !!lit, litOwn: lit ? getComputedStyle(lit).filter : null };
+  })()`;
+  assert.equal((await b.ev(shade)).filter, "none", "before it: as bright as ever");
+  await b.ev("festival = { seed: 5, start: clock() - 17 }; true");
+  await b.waitFor("getComputedStyle(playersEl).filter !== 'none'", 3000, "the night to reach the islands");
+  let m = await b.ev(shade);
+  assert.equal(m.keep, 0.5, `at its height the rows keep half their light, as the scene does: ${m.filter}`);
+  assert.equal(m.lit, true, "the lit seat's row is one of them");
+  assert.equal(m.litOwn, "none", "with no light of its own over the night");
+  await b.ev("festival = { seed: 5, start: clock() - 1.5 }; true");
+  await b.waitFor("(() => { const m = /brightness\\(([\\d.]+)\\)/.exec(getComputedStyle(playersEl).filter); return !!m && +m[1] > 0.6; })()", 3000, "the night falling");
+  m = await b.ev(shade);
+  assert.ok(m.keep > 0.6 && m.keep < 0.8, `half way in they are half way there: ${m.filter}`);
+  await b.ev("festival = null; true");
+  await b.waitFor("getComputedStyle(playersEl).filter === 'none'", 3000, "the night to lift off the islands");
 });
 
 test("landing: the page stays clean", () => {

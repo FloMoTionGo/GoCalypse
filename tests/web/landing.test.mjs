@@ -99,6 +99,30 @@ test("landing: each seat's lantern hangs over the channel by its island, lit on 
   assert.notEqual(box(lit0, W, lantern(3)), box(at(open), W, lantern(3)), "an open seat: no lantern");
 });
 
+test("landing: nothing hangs by an island: no post at its tip, no arm over the channel and no stones sign, whoever's turn it is", () => {
+  const { G } = loadWeb();
+  const INK = G.PALETTE_RGB[G.INDEX.K].join(), SLATE = G.PALETTE_RGB[G.INDEX.S].join();
+  for (const n of SIZES) {
+    const scene = P.createScene({ size: n });
+    const L = scene.layout, W = scene.width;
+    const at = (seats) => draw(scene, { time: 1, reducedMotion: true, seats });
+    const none = at(undefined);
+    const px = (x, y) => none.slice((y * W + x) * 4, (y * W + x) * 4 + 3).join();
+    assert.equal(diffOutside(at(seatsLit(0)), none, W, scene.height, [0, 0, 0, 0]), 0, `${n}: the scene is the same on seat 1's turn`);
+    assert.equal(diffOutside(at(seatsLit(2)), none, W, scene.height, [0, 0, 0, 0]), 0, `${n}: and on seat 3's`);
+    L.islands.forEach((isl, i) => {
+      const where = `${n}x${n} island ${i}`, postX = isl.x + isl.w - 2;
+      for (let y = isl.y - 7; y < isl.y; y++) assert.equal(scene.regionAt(postX, y), P.REGION.WATER, `${where}: water where the post stood (${y})`);
+      for (let x = postX; x <= L.channelCx + 1; x++) assert.equal(scene.regionAt(x, isl.y - 7), P.REGION.WATER, `${where}: water where the arm ran (${x})`);
+      const post = [], arm = [];
+      for (let y = isl.y - 7; y < isl.y; y++) post.push(px(postX, y));
+      for (let x = postX; x <= L.channelCx + 1; x++) arm.push(px(x, isl.y - 7));
+      assert.ok(post.some((c) => c !== SLATE), `${where}: no slate post`);
+      assert.ok(arm.some((c) => c !== INK), `${where}: no ink arm`);
+    });
+  }
+});
+
 test("round boat: it drifts left and right along the wide river at the bottom on its own clock, only the number on its sign following the play", () => {
   const scene = P.createScene({ size: 19 });
   const L = scene.layout, W = scene.width, H = scene.height;
