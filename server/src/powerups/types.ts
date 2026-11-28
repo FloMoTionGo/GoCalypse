@@ -22,8 +22,9 @@ export interface PowerupContext {
   /** Adds a timed board marker lasting `rounds` full rounds from now. */
   addEffect(kind: EffectKind, x: number, y: number, owner: number, rounds: number, axis?: "base" | "pattern"): void;
   /**
-   * Credits captures made by this powerup to the user: score, fireflies, and a
-   * prisoner on each dead group's own front (rules/endgame.ts).
+   * Credits captures made by this powerup to the user: score, fireflies, and each
+   * stone as a prisoner on the total of the colour that took it, or as smothered
+   * (rules/endgame.ts).
    */
   creditCaptures(captured: Captured[]): void;
   /**

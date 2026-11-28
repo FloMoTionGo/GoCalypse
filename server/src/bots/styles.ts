@@ -71,20 +71,20 @@ const BALANCED: Style = {
  * Three weights have no counterpart in two-player Go and are where this
  * variant actually lives:
  *
- *  - `atari` is worth less here than it is there. The player sharing your
- *    front is not you: leave a group on one liberty and your ally may take it
+ *  - `atari` is worth less here than it is there. The player sharing a
+ *    colour with you is not you: leave a group on one liberty and your ally may take it
  *    and bank the 5 fireflies a stone, because GoRoom credits captures to
  *    whoever plays the move, not to the side that gains.
  *  - `hemmed` prices driftwood. It takes a liberty like any stone and can
  *    never be taken back off the board, so a point hemmed in by logs is worth
  *    less than one hemmed in by enemies.
- *  - `axisBias` pulls a bot towards the war it is losing. A player's score is
- *    the lower of its two fronts, so it is paid on the lower one (by the area
+ *  - `axisBias` pulls a bot towards the colour it is behind in. A player's score is
+ *    the lower of its two totals, so it is paid on the lower one (by the area
  *    estimate plus the prisoners that count, scoring.ts `leaningFront`).
  *    `prefers` decides only while the two are level: the opening, where it
  *    is the most visible difference between two bots at the same table. The
  *    favourite used to hold all game, and it cost the bot with the strongest
- *    pull most: Moyo, pinned to the pattern front, scored 3.5 points a game
+ *    pull most: Moyo, pinned to its second colour, scored 3.5 points a game
  *    less. 300 is where a table of four scores best; 600 brings more ko
  *    retakes, and every bot gains on its own from 300 (tasks/bot_strength).
  */
@@ -161,7 +161,7 @@ export function oldToad(): Style {
   };
 }
 
-/** Opens on the pattern war and builds with walls: the other three keep bumping into it. */
+/** Opens in its second colour and builds with walls: the other three keep bumping into it. */
 export function moth(): Style {
   return {
     ...BALANCED,

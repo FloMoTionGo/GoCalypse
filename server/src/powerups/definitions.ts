@@ -81,7 +81,7 @@ const lanternWard: PowerupDefinition = {
     if (idx === -1) return false;
     const code = ctx.state.board[idx];
     if (!isPlayerStone(code) || ownerOf(code) !== ownColor(ctx)) return false;
-    // A twin stone belongs to two groups, one per front: both are warded.
+    // A twin stone belongs to two groups, one per colour: both are warded.
     const effects = ctx.state.effects, before = effects.length;
     for (const view of viewsOf(code)) {
       const { group } = findGroup(ctx.state.board.toArray(), ctx.size, ctx.target!.x, ctx.target!.y, view);

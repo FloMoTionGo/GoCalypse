@@ -46,7 +46,7 @@ export interface BotView {
   /** Seats at this table, and how many of them have passed in a row already. */
   seats: number;
   passes: number;
-  /** Stones this bot has captured so far, by front: they count at the end. */
+  /** Stones this bot has captured so far, by the colour that took them: they count at the end. */
   prisoners: Prisoners;
   powerups: string[];
   bought: string[];
@@ -109,9 +109,9 @@ const LOCALITY = [100, 100, 80, 55, 35, 20, 10]; // 0 = the last move itself
 // corner as somebody's before it is walled in.
 const AREA_REACH = 3;
 
-// The most ground one move is paid for. A first stone on an empty front claims
+// The most ground one move is paid for. A stone alone on open board claims
 // two dozen points of estimate; uncapped, that dwarfs every other term and every
-// item, and the opening becomes a race to empty fronts rather than shape.
+// item, and the opening becomes a race to open board rather than shape.
 const AREA_GAIN_CAP = 10;
 
 // The most real ground one move is paid or charged for (Style.ground).
@@ -320,7 +320,7 @@ export function estimateArea(board: number[], size: number): Territory {
 }
 
 /**
- * The estimated ground of this bot's two sides, summed over both fronts. Only
+ * The estimated ground of this bot's two colours, added together. Only
  * its own: counting the rival's loss too pays a stone for touching theirs (it
  * cuts their reach short), and that measured as more contact, not less.
  */
@@ -330,11 +330,11 @@ function ownArea(area: Territory, color: number): number {
 }
 
 /**
- * The front this bot leans to: the lower of its two, because the lower one is
+ * The colour this bot leans to: the one with the lower total, because that is
  * its score (rules/endgame.ts) and ground piled onto the higher one is wasted.
- * Each front is its side's estimated ground there plus the prisoners this bot
- * took on it, no more of them than that ground, as the final count has it.
- * While the two are level -- an empty board, say -- it leans to the front its
+ * Each total is that colour's estimated ground plus the prisoners this bot
+ * took with it, no more of them than that ground, as the final count has it.
+ * While the two are level -- an empty board, say -- it leans to the colour its
  * Style prefers, and that is when four bots look most unlike each other.
  */
 export function leaningFront(view: BotView, prefers: StoneView, area: Territory): StoneView {
@@ -349,13 +349,13 @@ export function leaningFront(view: BotView, prefers: StoneView, area: Territory)
 }
 
 /**
- * What this point is worth to this bot on this front, or null if the move is
+ * What this point is worth to this bot in this colour, or null if the move is
  * illegal (or is one no bot should make: filling its own eye).
  *
  * The terms are GoSequencer's classic scorer written over this board, plus the
  * three variant terms styles.ts describes. Each neighbouring group is judged
- * on its own front, exactly as applyCaptures judges it: the front this stone
- * picks decides who it merges with, not who it can suffocate.
+ * in its own colour, exactly as applyCaptures judges it: the colour this stone
+ * is played in decides who it merges with, not who it can suffocate.
  */
 export function scoreMove(
   view: BotView,
@@ -376,7 +376,7 @@ export function scoreMove(
   if (view.isBurning(idx)) return null; // still alight after the storm
   if (view.isFogged?.(idx)) return null; // lost in fog
 
-  // A lit Twin Wick makes the next stone a twin whichever front was picked, and
+  // A lit Twin Wick makes the next stone a twin whichever colour was picked, and
   // a twin is lost if EITHER of its groups runs out of liberties, so it is
   // judged by the tighter of the two.
   const code = view.twin ? twinCode(view.color) : stoneCode(view.color, axis);
@@ -390,7 +390,7 @@ export function scoreMove(
   let rescued = 0;
   let touching = 0;
   let hemmed = 0;
-  let open = false; // an empty neighbour, or one that isn't on our side of this front
+  let open = false; // an empty neighbour, or one that doesn't show this stone's colour
 
   for (const n of neighbors(size, x, y)) {
     const nIdx = boardIndex(size, n.x, n.y);
@@ -405,19 +405,19 @@ export function scoreMove(
       continue;
     }
 
-    // A group is judged on its OWN front -- a liberty is a liberty whoever
-    // fills it -- so a stone that committed to the other front is a target
-    // too, not the harmless wall it looks like. The only group that is ours
-    // is the one this stone merges into, and that one is judged on the front
-    // this stone is played on: a twin next to it (which fights on both) joins
-    // it there, and its group on the other front gains nothing from the move.
+    // A group is judged in its OWN colour -- a liberty is a liberty whoever
+    // fills it -- so a stone of any other colour is a target, this bot's own
+    // other colour included. The only group that is ours is the one this
+    // stone merges into, and that one is judged in the colour this stone is
+    // played in: a twin next to it (which shows two colours) joins it there,
+    // and its group in its other colour gains nothing from the move.
     const friendly = sameView(axis, nCode, code);
     if (!friendly) {
       touching += 1;
       open = true;
     }
     const front = friendly ? axis : axisOf(nCode);
-    const key = nIdx * 2 + (front === "pattern" ? 1 : 0); // one stone can sit in a group on each front
+    const key = nIdx * 2 + (front === "pattern" ? 1 : 0); // a twin sits in a group of each of its colours
     if (seen.has(key)) continue;
 
     const { group, liberties } = findGroup(view.board, size, n.x, n.y, front);
@@ -430,7 +430,7 @@ export function scoreMove(
     }
   }
 
-  // Every neighbour already on our side of this front: filling it gains
+  // Every neighbour already shows this stone's colour: filling it gains
   // nothing and usually costs a liberty. Unless one of them is down to its last
   // liberty -- then the point is no eye but the one move that saves it. That is
   // exactly what a ko looks like to the stone that just took it, and a bot that
@@ -452,12 +452,12 @@ export function scoreMove(
   // ---- what the move took -------------------------------------------------
   // Paid to the mover: the room credits captures per player, so taking the
   // stones yourself is worth more than leaving them to the ally who shares this
-  // front. But prisoners count only up to the territory on their front
-  // (countedPrisoners, rules/endgame.ts), so only the stones that still fit
-  // under that cap are paid -- the ground this side can expect to hold there,
-  // less what this bot has already taken. Past the cap a capture is worth what
+  // colour. But prisoners count only up to the territory of the colour that took
+  // them (countedPrisoners, rules/endgame.ts), so only the stones that still fit
+  // under that cap are paid -- the ground that colour can expect to hold, less
+  // what this bot has already taken with it. Past the cap a capture is worth what
   // it does for the ground and for the stones it saves, and nothing more; so is
-  // a kill across the fronts (Captured.cross), which books no prisoner at all.
+  // a stone of a colour this bot holds (prisonerAxis), which books no prisoner at all.
   const sides = sidesOf(view.color);
   const areaAfter = style.area !== 0 || captured.length > 0 ? estimateArea(after, size) : null;
   let counted = 0;
@@ -471,8 +471,8 @@ export function scoreMove(
   let score = style.capture * counted;
 
   // ---- the ground it claims -----------------------------------------------
-  // Paid per point of estimated ground this bot's sides gain, on both fronts (a
-  // stone is a wall on the front it did not pick, so it moves that one too).
+  // Paid per point of estimated ground this bot's two colours gain together (a
+  // stone of one cuts the other's reach short too, so it moves both).
   if (style.area !== 0 && areaAfter) {
     const before = areaBefore ?? estimateArea(view.board, size);
     score += style.area * Math.min(AREA_GAIN_CAP, ownArea(areaAfter, view.color) - ownArea(before, view.color));
@@ -574,8 +574,8 @@ function holdsKo(board: number[], size: number, idx: number, captured: Captured[
 }
 
 /**
- * Every legal point on both fronts, best first. Ties break by board index and
- * then by front, so the ordering depends on the position alone and the draw
+ * Every legal point in both colours, best first. Ties break by board index and
+ * then by axis, so the ordering depends on the position alone and the draw
  * that follows depends only on the seed.
  */
 export function rankMoves(view: BotView, style: Style): Candidate[] {
@@ -585,7 +585,7 @@ export function rankMoves(view: BotView, style: Style): Candidate[] {
   // timer runs out: it is worth a capture less.
   const reached = new Set((view.creatures || []).flatMap((c) => c.reach));
   // The ground before the move is the same for every candidate: count it once.
-  // The area weight pays against it, and the front a bot leans to is read off it.
+  // The area weight pays against it, and the colour a bot leans to is read off it.
   const before = style.area !== 0 || style.axisBias !== 0 ? estimateArea(view.board, size) : undefined;
   const ground = style.ground !== 0 ? groundOf(view.board, size) : undefined; // and so is the ground already walled in
 
@@ -654,11 +654,11 @@ function counted(view: BotView, board: number[], territory: Territory): Territor
 }
 
 /**
- * The bot's two fronts, by the axis a stone is played on. Each is what the
- * final count would give it there: its side's territory plus the prisoners it
- * took on that front, no more of them than that territory. Prisoners are not a constant that cancels out of the
- * comparison below -- they decide WHICH front is the lower one, and the lower
- * front is the score.
+ * The bot's two totals, by the axis a stone is played on. Each is what the
+ * final count would give that colour: its territory plus the prisoners the bot
+ * took with it, no more of them than that territory. Prisoners are not a constant that cancels out of the
+ * comparison below -- they decide WHICH total is the lower one, and the lower
+ * total is the score.
  */
 function frontsOf(
   view: BotView,
@@ -702,8 +702,8 @@ export interface Judgement {
  *  1. it takes stones that still count under the prisoner cap, or saves stones
  *     (the TACTICAL probe) -- a group left standing is a group that counts
  *     against nobody;
- *  2. it raises the bot's score, the lower of its two fronts, each of them that
- *     side's territory plus the prisoners this bot took there, up to that
+ *  2. it raises the bot's score, the lower of its two totals, each of them that
+ *     colour's territory plus the prisoners this bot took with it, up to that
  *     territory;
  *  3. the point is still open ground -- the empty region it sits in is walled in
  *     by no one, or contested between two sides -- and playing it does not cost
@@ -715,9 +715,9 @@ export interface Judgement {
  * territory and there is nothing there left to win -- the bot's own, which it
  * would only be filling in, or somebody else's, where a stone is a gift.
  *
- * A stone is a wall on the front it did not pick, so it can also take a point
- * off the bot's OTHER front. Spending a turn to end up behind is never worth it,
- * whatever else the move does.
+ * A stone of one colour in ground the bot's other colour holds turns that ground
+ * into no one's, so a move can also take points off the bot's OTHER total.
+ * Spending a turn to end up behind is never worth it, whatever else the move does.
  */
 export function isPointless(view: BotView, move: Candidate, judge?: Judgement): boolean {
   if (move.score <= 0) return true;
@@ -750,8 +750,8 @@ export function isPointless(view: BotView, move: Candidate, judge?: Judgement): 
   // and how a bot keeps going to the very end. Settled territory is not:
   //
   //  - ours, and a stone there only eats into what we had already won. The
-  //    score above cannot always see that -- it is the LOWER front, and the
-  //    front being spent may be the higher one -- so it is caught here;
+  //    score above cannot always see that -- it is the LOWER total, and the
+  //    total being spent may be the higher one -- so it is caught here;
   //  - somebody else's, and a stone there is a gift rather than a reduction,
   //    because it is surrounded before it lands. Under this count it hands them
   //    a prisoner as well.

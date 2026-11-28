@@ -37,7 +37,7 @@ export interface ItemPlan {
   target: Point;
   /** Where the stone lands, for the items that move one (Ferry, Skiff). */
   target2?: Point;
-  /** The front a Seedling grows into. */
+  /** The colour a Seedling grows into. */
   axis?: StoneView;
   score: number;
 }
@@ -80,7 +80,7 @@ function planWard(view: BotView, style: Style): ItemPlan | null {
   return best;
 }
 
-/** Turn the Lantern -- a stone changes front, for what it takes on the new one or to step out of atari. */
+/** Turn the Lantern -- a stone changes colour, for what it takes in the new one or to step out of atari. */
 function planFlip(view: BotView, style: Style): ItemPlan | null {
   let best: ItemPlan | null = null;
 
@@ -95,8 +95,8 @@ function planFlip(view: BotView, style: Style): ItemPlan | null {
     // Since the storm rules a flip no longer refuses when it strands the group
     // it leaves: it captures it. So the stones it takes have to be counted by
     // side -- the room credits every one of them to us, our own included, which
-    // is exactly the trade a bot should not make. A rival's stone killed across
-    // the fronts books no prisoner, so it pays nothing.
+    // is exactly the trade a bot should not make. A stone of a colour we hold
+    // books no prisoner either (it is smothered), so it is charged, not paid.
     let score = 0;
     for (const c of captured) score += fightsUs(view, c.color) ? style.capture : -style.capture;
     const before = findGroup(view.board, view.size, p.x, p.y, oldAxis);
@@ -165,7 +165,7 @@ function isBlocked(view: BotView, idx: number): boolean {
  */
 function planSeedling(view: BotView, ranked: Candidate[]): ItemPlan | null {
   for (const next of ranked.slice(1, 6)) {
-    // The same point on the other front is still the point we play this turn.
+    // The same point in the other colour is still the point we play this turn.
     if (next.x === ranked[0].x && next.y === ranked[0].y) continue;
     const cell = boardIndex(view.size, next.x, next.y);
     if (isBlocked(view, cell) || view.hasSeed?.(cell)) continue;
@@ -277,7 +277,7 @@ function planGlide(view: BotView, style: Style, id: "ferry" | "skiff"): ItemPlan
 
 /**
  * Echo Chime -- a stone on one of our best points and a second on its mirror
- * through the centre. The chime always rings on the base front, and it is
+ * through the centre. The chime always rings in the first colour, and it is
  * worth both stones when the echo can sound on a point worth having.
  */
 function planEcho(view: BotView, style: Style, ranked: Candidate[]): ItemPlan | null {
@@ -411,10 +411,10 @@ function baitTarget(view: BotView, soon: boolean): number | null {
  *  - a Bait for a river creature about to take one of our stones: its timer
  *    runs out before our next turn, so it is now or never to lure it away;
  *  - Stepping Stones and Mist whenever a stone is coming: two stones for one
- *    turn is always worth it, and a hidden front costs nothing;
+ *    turn is always worth it, and a hidden colour costs nothing;
  *  - Firefly Jar when a capture is in reach, so the doubling pays at once;
  *  - Twin Wick when the best twin point beats the best plain one by more than
- *    half a capture: a twin is lost on either front, so it has to earn that;
+ *    half a capture: a twin is lost in either colour, so it has to earn that;
  *  - Kite at once, on any rival stone. A bot reads nothing from it -- the
  *    reveal is for people -- but the hand slot is worth more than a kite.
  */

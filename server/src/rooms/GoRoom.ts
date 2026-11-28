@@ -130,12 +130,12 @@ interface BuyMessage {
 
 interface UpgradeCardMessage {
   cell: number; // 0..8, row by row
-  axis?: StoneView; // which of the player's fronts the new stone fights on
+  axis?: StoneView; // which of the player's two colours the new stone shows
 }
 
 interface CardCellMessage {
   cell: number; // 0..8, row by row: a point of the card that holds a stone
-  axis?: StoneView; // flip: the front to switch to; remove: the front the stone must be on
+  axis?: StoneView; // flip: the colour to switch to; remove: the colour the stone must show
 }
 
 interface AddBotsMessage {
@@ -1846,7 +1846,7 @@ export class GoRoom extends Room<GoState> {
     }
     const seed = this.effectAt("seed", idx);
 
-    // Twin Wick: this stone fights on both fronts, whichever button was pressed.
+    // Twin Wick: this stone shows both colours, whichever button was pressed.
     const code = player.twin ? twinCode(player.color) : stoneCode(player.color, axis);
     const rawBoard = board.toArray();
 
@@ -2314,8 +2314,8 @@ export class GoRoom extends Room<GoState> {
   }
 
   /**
-   * A stone on the card switched to the player's other front, for free. With an
-   * axis it is switched to that front (nothing to do if it is on it already),
+   * A stone on the card switched to the player's other colour, for free. With an
+   * axis it is switched to that colour (nothing to do if it shows it already),
    * so a click sent twice doesn't switch it back.
    */
   private applyFlipCardStone(playerIndex: number, message: CardCellMessage): string | null {
@@ -2330,7 +2330,7 @@ export class GoRoom extends Room<GoState> {
 
   /**
    * A stone taken off the card again. Nothing is refunded; the next stone just
-   * costs what this one did. With an axis, only a stone on that front comes off.
+   * costs what this one did. With an axis, only a stone of that colour comes off.
    */
   private applyRemoveCardStone(playerIndex: number, message: CardCellMessage): string | null {
     const player = this.state.players[playerIndex];

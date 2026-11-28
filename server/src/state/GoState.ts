@@ -20,16 +20,16 @@ export class PlayerState extends Schema {
   // What the player has lit and not yet used: their own business (a Kite peeks).
   @view() @type("number") jar: number = 0; // turns of double capture fireflies left (Firefly Jar)
   @view() @type("boolean") mist: boolean = false; // the next stone is played in a mist (Mist)
-  @view() @type("boolean") twin: boolean = false; // the next stone fights on both fronts (Twin Wick)
+  @view() @type("boolean") twin: boolean = false; // the next stone shows both colours (Twin Wick)
   @view() @type("number") extra: number = 0; // 1 while the next stone is a free extra one (Stepping Stones)
   @type("number") score: number = 0; // stones captured
-  // Prisoners: stones this player captured, split by the front the dead group
-  // was judged on. Counted all match (not just at the end) and added to that
-  // front total when the board is scored (rules/endgame.ts).
+  // Prisoners: stones this player captured, split by which of its two colours
+  // took them. Counted all match (not just at the end) and added to that
+  // colour's total when the board is scored (rules/endgame.ts).
   @type("number") basePrisoners: number = 0;
   @type("number") patternPrisoners: number = 0;
-  // Stones this player killed with a stone of the other front (black smothering
-  // gray): gone from the board, but no prisoners, so no points (ideas.md §11.6).
+  // Stones this player took that show a colour it holds, its own or its
+  // colour-partner's: gone from the board, but no prisoners, so no points (ideas.md §11.6).
   @type("number") smothered: number = 0;
   // Every stone this player captured, split by colour as everyone saw it taken
   // (rules/goRules.ts captureSlot): codes 1..8, then grey in the storm and
@@ -44,11 +44,11 @@ export class PlayerState extends Schema {
   // Filled in once when the game ends (rules/endgame.ts); all 0 until then.
   @type("number") baseTerritory: number = 0; // territory of this player's base side (black or white)
   @type("number") patternTerritory: number = 0; // territory of this player's pattern side (gray or transparent)
-  // The prisoners that count: no more than the territory on their front. Sent so
+  // The prisoners that count: no more than the territory of their colour. Sent so
   // Results shows the server's own count, whichever rule it runs.
   @type("number") baseCounted: number = 0;
   @type("number") patternCounted: number = 0;
-  @type("number") finalScore: number = 0; // the lower of (territory + prisoners, no more than territory) on each front
+  @type("number") finalScore: number = 0; // the lower of (territory + prisoners, no more than territory) in each of its two colours
   @type("number") tiebreak: number = 0; // the higher of the two
   @type("number") place: number = 0; // 1 = winner; players level on both numbers share a place
   @view() @type(["string"]) powerups = new ArraySchema<string>(); // owned, unused items (bought at the market)

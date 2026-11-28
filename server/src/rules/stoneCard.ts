@@ -5,7 +5,7 @@ import { isOnBoard, Point, stoneCode, StoneView } from "./goRules";
 // the start, an empty 3x3 go
 // board. It sits in the hand like an item, but it is never sold. Its owner puts
 // stones on it at any time -- the first for free, each one after that for
-// fireflies -- may switch a stone to their other front or take it off again
+// fireflies -- may switch a stone to their other colour or take it off again
 // (no refund), and playing it takes a turn: all its stones land on the board at
 // once, around a centre point the player picks, in the card's own orientation
 // (no rotation). "At once" is what landCard below makes true: a stone that
@@ -14,7 +14,7 @@ import { isOnBoard, Point, stoneCode, StoneView } from "./goRules";
 //
 // PlayerState.card holds the 3x3 grid row by row (index = (dy + 1) * 3 + dx + 1),
 // each cell one of CARD_EMPTY / CARD_BASE / CARD_PATTERN: which of the owner's
-// two fronts that stone fights on. An empty array means no card: played already,
+// two colours that stone shows. An empty array means no card: played already,
 // or a game saved before the card existed.
 
 export const STONE_CARD = "stone_card";

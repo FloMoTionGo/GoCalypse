@@ -66,8 +66,8 @@ export interface Ko {
 
 /**
  * The ko a move has just opened, or null. That is a move that took exactly one
- * stone and is left a lone stone with a single liberty, on every front it
- * fights on: the point it just emptied, so a stone played there lifts it back.
+ * stone and is left a lone stone with a single liberty, in every colour it
+ * shows: the point it just emptied, so a stone played there lifts it back.
  * `board` is the board after the move, captures applied.
  */
 export function koOpenedBy(board: ArrayLike<number>, size: number, idx: number, captured: Captured[]): Ko | null {
