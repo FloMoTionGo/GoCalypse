@@ -20,6 +20,10 @@ test("scoring modes: the lobby board offers GoCalypse, Japanese and Chinese, GoC
   assert.equal(await b.ev("scoringPick()"), "gocalypse");
 });
 
+test("scoring modes: the lobby board labels the three modes GC, JP and CN", async () => {
+  assert.deepEqual(await b.ev("window.GoLobbyIsland.modes.map((m) => m.label)"), ["GC", "JP", "CN"]);
+});
+
 test("scoring modes: the lobby board names the row", async () => {
   const row = await b.ev("window.GoLobbyIsland.modes[0].row");
   assert.equal(await b.ev(`document.querySelector('.board-label[data-row="${row}"]').textContent`), "Scoring");

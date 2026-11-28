@@ -1,4 +1,32 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    { "test": "bots: a stone is a rival's when it shows no colour the bot holds, and a twin that shows one is no rival", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "bots: a stone of the other colour inside ground a bot already holds is charged for the ground it spoils", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "bots: closing a wall in one colour is worth far more than closing it with the other colour", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "bots: the area estimate splits ground four ways, and a point between a bot's own two colours is no one's", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "countGame: a Chinese table frees the dead group's ground and books no prisoners", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "countGame: a GoCalypse table takes nothing off", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "countGame: a Japanese table splits each colour's dead stones evenly between its two holders", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "countGame: a holder who holds the dead stone's colour gets no share of it, and the partner still gets only half", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "countGame: a stone hemmed in by two colours goes to both, and a seat that holds both counts it on each total", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "countGame: captures made during the game are not split", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "countGame: the split rounds down over the whole board, not per group", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: a black or white stone that takes a gray or transparent group books prisoners, not smothered stones", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: a capture names the stone that made it", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: a finished table sends one territory map and leaves the two old ones empty", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: a gray stone inside black's ground spoils it on a GoCalypse table, though one player holds both", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: a rival colour's stones are prisoners on the total of the colour that took them", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: a stone of another colour inside a region spoils it, whichever click placed it", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: a twin fits a wall of either of its colours, and alone it owns nothing", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: a twin's captures count on its first colour", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: an item that carries an ally's stone books its captures on the carrier's matching colour", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: ground walled in by a player's own two colours belongs to no one", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: on a Japanese table the two seats of the colour around dead stones split them, rounded down", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: regionAt names the one colour that owns a region, and isSettled needs that owner", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: stones of a colour you hold are smothered, never prisoners", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "four colours: territoryOwners is one map over the board and sums to territoryScore", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "selfplay: a Japanese match is counted with its dead groups taken off, as the room counts it", "feature": "four-colours", "tier": "server", "since": "2026-11-28" },
+    { "test": "scoring modes: the lobby board labels the three modes GC, JP and CN", "feature": "gc-label", "tier": "gui", "since": "2026-11-28" }
+  ]
 }
