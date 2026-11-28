@@ -625,7 +625,7 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
    runs edge to edge under each (ISLAND_GRID): a line down every 18 art px, one across the
    name's row and one across the stones' row. The name sits on the first line; the turn-order
    digit (the place, once the game is over), the two stones and the captures on the second;
-   the Kata half way down the island at its right end, the name's plate ending before it, the plates of the row's colour hiding the lines under them. The seat whose turn it
+   the Kata on the middle of the grid's last box at its right end, the name's plate ending before it, the plates of the row's colour hiding the lines under them. The seat whose turn it
    is (the winners, at the end) is lit cream, grid and all. The Lantern Festival's night
    darkens all of them with the scene (main.js shadePlayers). Positions are in the row's art px. */
 #board-stage { position: relative; }
@@ -664,7 +664,7 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 .player-row .stamp { padding: var(--px) calc(2 * var(--px)); border: var(--px) dashed var(--ink); line-height: 0; }
 .player-row .capt { left: calc(57 * var(--px)); top: calc(21 * var(--px)); padding: calc(2 * var(--px)); } /* on line 4 */
 .player-row .count { top: calc(19 * var(--px)); gap: calc(2 * var(--px)); padding: calc(2 * var(--px)); } /* left: centred on line 5, by renderPlayers */
-.player-row .kata { left: calc(96 * var(--px)); top: calc(7.5 * var(--px)); } /* between lines 6 and 7, its 23 px half way down the island's 38 */
+.player-row .kata { left: calc(96 * var(--px)); top: calc(5.5 * var(--px)); } /* its 23 px on the middle of the box it covers: lines 6 and 7 down (98, 116), the two across (7, 26) */
 .player-row.has-kata .plate { max-width: calc(92 * var(--px)); } /* NAME_PLATE_KATA in main.js: the name ends a pixel before the Kata */
 .player-row.has-kata.wide-name .plate { max-width: calc(117 * var(--px)); z-index: 1; } /* unless it cannot shrink that far (fitPlayerNames): then over the Kata's corner */
 .player-row .card-mini { box-sizing: content-box; border: var(--px) solid var(--ink); } /* the frame round its 21 px, not in them */

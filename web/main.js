@@ -2743,7 +2743,7 @@ function playerGridLine(dir, pos) {
  * second the turn-order digit (its place, once the game is over), both of its
  * stones at board size, so black, white, gray and see-through read at a glance,
  * the stones it has captured (its final score at the end); and at the row's right end,
- * half way down the island, its Kata, small: rivals may look. The ember marks my seat and (B) a bot's; the seat whose turn it
+ * on the middle of the grid's last box, its Kata, small: rivals may look. The ember marks my seat and (B) a bot's; the seat whose turn it
  * is (the winners, at the end) is lit. No fireflies: the board
  * shows mine, and the others' are their own business until the game ends.
  */
