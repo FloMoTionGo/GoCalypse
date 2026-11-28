@@ -1,4 +1,35 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "seats per key: one key holds seats at two tables, and each is found again by its room id",
+      "feature": "seats-per-key",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "seats per key: a table whose game ends lets go of the key, and the other table keeps it",
+      "feature": "seats-per-key",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "seats per key: tablesForKey lists every game under way a key sits at, with the board, whose turn it is and whether it is yours",
+      "feature": "seats-per-key",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "seats per key: yourTurn follows the turn",
+      "feature": "seats-per-key",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "seats per key over the wire: one key at two games, /rejoin with a room id hands back that game's seat, and POST /my-tables lists both",
+      "feature": "seats-per-key",
+      "tier": "integration",
+      "since": "2026-11-28"
+    }
+  ]
 }
