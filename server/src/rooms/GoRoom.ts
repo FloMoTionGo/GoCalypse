@@ -663,7 +663,7 @@ export class GoRoom extends Room<GoState> {
 
   private startGame() {
     // A public lobby's islet sinks with lanterns on the home screen: say it started rather than closed.
-    if (this.roomName === "go_custom" && !this.listing?.private) {
+    if ((this.roomName === "go_custom" || this.roomName === CORRESPONDENCE_ROOM) && !this.listing?.private) {
       startedTables.record({ roomId: this.roomId, size: this.state.size, seats: this.seats() });
     }
     this.turnOrder().forEach((playerIndex, seat) => {

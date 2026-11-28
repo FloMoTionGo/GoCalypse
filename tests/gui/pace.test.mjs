@@ -136,6 +136,7 @@ test("pace: a correspondence lobby's islet carries the turtle and says its pace,
   await b.waitFor(`GoLobbyIslets.list().filter((t) => t.roomId === ${JSON.stringify(slow.roomId)} || t.roomId === ${JSON.stringify(live.roomId)}).length === 2`, 15000, "both islets");
   assert.deepEqual(await islet(slow.roomId), { pace: "correspondence", mark: "open" });
   assert.deepEqual(await islet(live.roomId), { pace: "live", mark: "open" });
+  await b.waitFor(`/Click to join/.test(GoLobbyIslets.captionOf(${JSON.stringify(slow.roomId)})) && /Click to join/.test(GoLobbyIslets.captionOf(${JSON.stringify(live.roomId)}))`, 8000, "both islets risen");
   assert.match(await b.ev(`GoLobbyIslets.captionOf(${JSON.stringify(slow.roomId)})`), /correspondence/i);
   assert.doesNotMatch(await b.ev(`GoLobbyIslets.captionOf(${JSON.stringify(live.roomId)})`), /correspondence/i);
   await b.ev("setBoardSize(19), setPacePick('correspondence'), true");

@@ -106,8 +106,17 @@
     { key: "open", priv: false, icon: DOOR, name: "Open table", text: "it shows as an island on the river, and anyone may sit down" },
     { key: "private", priv: true, icon: KEY, name: "Private table", text: "off the river: you get a link to pass on, and only those who open it can sit down" },
   ].map((t, i) => ({ ...t, col: START_COL + 1 + i, row: TABLE_ROW }));
-  const tableAt = (col) => TABLE.find((t) => t.col === col);
-  const tablePicked = (t) => t.priv === privatePicked();
+  // Left of the centre, mirrored to them: a hare for a live table, a turtle for a correspondence
+  // one. main.js keeps that pick too (pacePicked / setPacePick).
+  const HARE = ["........#.#.", "........#.#.", "........###.", "...####.##.#", "..##########", ".##########.", "#.########..", "..##...##...", "..#.....#..."];
+  const TURTLE = ["...#####....", "..#######...", ".##.##.##.##", ".###########", "#.#######...", "..##...##..."];
+  const PACE = [
+    { key: "live", pace: "live", icon: HARE, name: "Live table", text: "everyone sits down now and plays it through; leave, and a lantern keeper takes your seat" },
+    { key: "correspondence", pace: "correspondence", icon: TURTLE, name: "Correspondence table", text: "no clock, and your seat is kept while you are away. No e-mail is sent yet: look under Your tables to see when it is your move" },
+  ].map((t, i) => ({ ...t, col: START_COL - 2 + i, row: TABLE_ROW }));
+  const TABLE_LINE = [...PACE, ...TABLE]; // every point of the Table line, left to right
+  const tableAt = (col) => TABLE_LINE.find((t) => t.col === col);
+  const tablePicked = (t) => (t.pace ? t.pace === pacePicked() : t.priv === privatePicked());
   /** Draws a mark from rows of "#", centred on (cx, cy). */
   function drawMark(s, rows, cx, cy, color) {
     const x0 = cx - (rows[0].length >> 1), y0 = cy - (rows.length >> 1);
@@ -309,7 +318,7 @@
       base.rect(px(m.col) - (w >> 1) - 1, py(m.row) - 4, w + 2, 8, A);
       G.drawText(base, G.FONT_BIG, m.label, px(m.col) - (w >> 1), py(m.row) - 3, K);
     }
-    for (const tb of TABLE) { // the door and the key, in the board's ink on bare kaya
+    for (const tb of TABLE_LINE) { // the hare, the turtle, the door and the key, in the board's ink on bare kaya
       const w = tb.icon[0].length, h = tb.icon.length;
       base.rect(px(tb.col) - (w >> 1) - 1, py(tb.row) - (h >> 1) - 1, w + 2, h + 2, A);
       drawMark(base, tb.icon, px(tb.col), py(tb.row), K);
@@ -440,9 +449,10 @@
     if (point.row === TABLE_ROW) {
       const tb = tableAt(point.col);
       if (!tb) return;
-      if (color === "white") return say("Play a black stone on the door or the key to pick who may sit down at the next table.");
+      if (color === "white") return say(tb.pace ? "Play a black stone on the hare or the turtle to pick the next table's pace." : "Play a black stone on the door or the key to pick who may sit down at the next table.");
       if (tablePicked(tb)) return say(`${tb.name} is picked already.`);
-      setPrivatePick(tb.priv);
+      if (tb.pace) setPacePick(tb.pace);
+      else setPrivatePick(tb.priv);
       effects.push(PS.placeEffect(tb.col, tb.row, stoneAt(tb.col, tb.row), time));
       announce(`${tb.name} picked.`);
       return updateCaption();
@@ -485,10 +495,12 @@
   function startText() {
     const n = pickedTotal(), size = boardSizePick();
     const board = size === 13 ? "" : size === RANDOM.size ? " on a board of a random size" : ` on a ${size}×${size} board`;
-    if (privatePicked()) return `Start: play a black stone here to open a private table${board}${n ? ` with ${n} bot${n === 1 ? "" : "s"}` : ""}. You get a link to pass on.`;
+    const slow = pacePicked() === "correspondence";
+    if (privatePicked()) return `Start: play a black stone here to open a private ${slow ? "correspondence " : ""}table${board}${n ? ` with ${n} bot${n === 1 ? "" : "s"}` : ""}. You get a link to pass on.`;
+    if (n === 0 && slow) return `Start: play a black stone here to join a correspondence table with other players${board}. Your seat is kept while you are away.`;
     if (n === 0) return `Start: play a black stone here to join a table with other players${board}.`;
     const open = 3 - n; // four seats, one of them yours
-    return `Start with ${n} bot${n === 1 ? "" : "s"}${board}: play a black stone here.` +
+    return `Start ${slow ? "a correspondence table " : ""}with ${n} bot${n === 1 ? "" : "s"}${board}: play a black stone here.` +
       (open > 0 ? ` ${open === 1 ? "One seat stays" : `${open} seats stay`} open for other players.` : "");
   }
   const SIZE_TEXT = {
@@ -526,7 +538,7 @@
   wrap.addEventListener("pointerleave", () => { pointerOn = false; refreshSign(); });
   new MutationObserver(refreshSign).observe(captionEl, { childList: true, characterData: true, subtree: true }); // an islet writes the caption itself
 
-  const NOTHING = "Nothing to play on this point. Stones go on a bot's seat, Start, a scoring mode, a board size, or the door or key.";
+  const NOTHING = "Nothing to play on this point. Stones go on a bot's seat, Start, a scoring mode, a board size, or a mark of the Table line.";
   function updateCaption() {
     let text;
     const p = keyboard ? cursor : hover;
@@ -583,8 +595,8 @@
     if (picked) stones.push({ col: picked.col, row: picked.row });
     const pickedMode = MODES.find((m) => m.mode === scoringPick());
     if (pickedMode) stones.push({ col: pickedMode.col, row: pickedMode.row });
-    const pickedTable = TABLE.find(tablePicked);
-    if (pickedTable) stones.push({ col: pickedTable.col, row: pickedTable.row });
+    const pickedMarks = TABLE_LINE.filter(tablePicked); // one of the hare and the turtle, one of the door and the key
+    for (const m of pickedMarks) stones.push({ col: m.col, row: m.row });
     for (const s of stones) {
       if (!busy.has(`${s.col},${s.row}`)) surf.blitCentered(G.stoneSprite(stoneAt(s.col, s.row)), px(s.col) + 1, py(s.row) + 1, { color: K, coverage: 0.5 });
     }
@@ -603,9 +615,10 @@
       const w = G.textWidth(G.FONT_BIG, pickedMode.label);
       inkText(G.FONT_BIG, pickedMode.label, px(pickedMode.col) - (w >> 1), py(pickedMode.row) - 3);
     }
-    // The picked door or key keeps its size on its stone (no ink edge, which would make it a pixel
-    // bigger all round): cream on the stone's dark parts, ink on its light ones.
-    if (pickedTable && !busy.has(`${pickedTable.col},${pickedTable.row}`)) {
+    // A picked mark of the Table line keeps its size on its stone (no ink edge, which would make it a
+    // pixel bigger all round): cream on the stone's dark parts, ink on its light ones.
+    for (const pickedTable of pickedMarks) {
+      if (busy.has(`${pickedTable.col},${pickedTable.row}`)) continue;
       const rows = pickedTable.icon, x0 = px(pickedTable.col) - (rows[0].length >> 1), y0 = py(pickedTable.row) - (rows.length >> 1);
       rows.forEach((r, j) => {
         for (let i = 0; i < r.length; i++) {
@@ -623,7 +636,7 @@
       const col = p.col;
       const taken = isFree(col, p.row) ? true // nothing to play: no hover stone, only the keyboard's reticle
         : p.row < SEATS ? seated[botOf(col)].includes(p.row)
-        : p.row === TABLE_ROW ? !!pickedTable && pickedTable.col === col
+        : p.row === TABLE_ROW ? pickedMarks.some((m) => m.col === col)
         : p.row === MODE_ROW ? !!pickedMode && pickedMode.col === col
         : p.row === SIZE_ROW ? !!picked && picked.col === col
         : startStone;
@@ -746,7 +759,7 @@
       const row = Math.max(0, Math.min(TABLE_ROW, cursor.row + move[1])); // the last row offers nothing: out of reach
       message = null; // a new point: its own caption, as under the pointer
       let col = move[0] ? Math.max(1, Math.min(COLS - 2, cursor.col + move[0])) : homeCol;
-      const line = row === TABLE_ROW ? TABLE : row === SIZE_ROW ? SIZE_POINTS : row === MODE_ROW ? MODES : null;
+      const line = row === TABLE_ROW ? TABLE_LINE : row === SIZE_ROW ? SIZE_POINTS : row === MODE_ROW ? MODES : null;
       if (line) {
         // Only its own points are on this line: step along them, or come to the nearest.
         const at = line.findIndex((s) => s.col === cursor.col && cursor.row === row);
@@ -775,7 +788,7 @@
   // lobbyIslets.js hands the caption back with refreshCaption once the pointer leaves an islet.
   const solid = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) solid[i] = region[i] !== R_NONE ? 1 : 0;
-  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, startCol: START_COL, freeRow: FREE_ROW, freeCol: FREE_COL, colOf, tengen: grown.tengen, stoneAt, sizes: SIZES, random: RANDOM, table: TABLE, tableRow: TABLE_ROW, refreshCaption: updateCaption, holdSign: (on) => { held = !!on; refreshSign(); } };
+  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, startCol: START_COL, freeRow: FREE_ROW, freeCol: FREE_COL, colOf, tengen: grown.tengen, stoneAt, sizes: SIZES, random: RANDOM, table: TABLE, pace: PACE, tableRow: TABLE_ROW, refreshCaption: updateCaption, holdSign: (on) => { held = !!on; refreshSign(); } };
   updateCaption();
 
   function tick() {

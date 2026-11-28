@@ -71,7 +71,9 @@ app.get("/tables", async (req, res) => {
     // must not draw them as tables to sit down at now.
     const slowRooms = await matchMaker.query({ name: CORRESPONDENCE_ROOM, locked: false });
     // ?invite=<roomId>: the invitation link's own private table joins the islets, for that link only.
-    const invite = typeof req.query.invite === "string" ? inviteListing(rooms, req.query.invite.slice(0, 64)) : [];
+    // A private correspondence table's link finds it too, marked slow.
+    const asked = typeof req.query.invite === "string" ? req.query.invite.slice(0, 64) : null;
+    const invite = asked === null ? [] : [...inviteListing(rooms, asked), ...inviteListing(slowRooms, asked).map((r) => ({ ...r, slow: true }))];
     res.json({
       tables: summarizeTables(rooms),
       rooms: [...listTables(rooms), ...invite],
