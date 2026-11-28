@@ -58,7 +58,9 @@ test("invitation: a private table opened from the home screen shows its link to 
   await rig.clickEl("#invite-button");
   await b.waitFor("document.getElementById('invite-dialog').open", 3000, "the invitation dialog");
   const link = await b.ev("document.getElementById('invite-link').value");
-  assert.ok(link.endsWith(`#table=${await b.ev("room.roomId")}`), link);
+  const hash = new URLSearchParams(new URL(link).hash.slice(1));
+  assert.equal(hash.get("table"), await b.ev("room.roomId"), link);
+  assert.equal(hash.get("server"), rig.server.ws, "this server, since it isn't the usual one");
   assert.ok(link.startsWith(await b.ev("location.origin")), "a link to this page");
   await rig.clickEl("#invite-close");
   await b.waitFor("!document.getElementById('invite-dialog').open", 3000, "the dialog to close");

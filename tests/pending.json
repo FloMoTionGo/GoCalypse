@@ -1,41 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "seats per key over the wire: the same key sitting down again on a second socket takes the seat, and the first socket is closed with 4100",
-      "feature": "invitations-your-tables",
-      "tier": "integration",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "server: the seat secret is kept in localStorage per server host, so it outlives the tab and another host gets another key",
-      "feature": "invitations-your-tables",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "invitation: a #table= link puts the private table on the river, and Play sits you down at it",
-      "feature": "invitations-your-tables",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "invitation: a link to a table that is gone says so, and Play opens a table as usual",
-      "feature": "invitations-your-tables",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "invitation: a private table opened from the home screen shows its link to pass on, with the table's id",
-      "feature": "invitations-your-tables",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "your tables: a game this browser sits at in another tab is listed on the home screen, and its button sits you back down",
-      "feature": "invitations-your-tables",
-      "tier": "gui",
-      "since": "2026-11-28"
-    }
-  ]
+  "pending": []
 }

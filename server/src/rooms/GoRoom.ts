@@ -193,6 +193,9 @@ const SAVE_EVERY_MS = 1000;
 // After a restart nobody is connected. Seats not claimed back within this long
 // are handed to lantern keepers, as for a player who drops mid-game.
 const RESTORE_GRACE_MS = 120_000;
+// The close code for a socket whose seat was taken up on another socket with the same key
+// (web/main.js: "open in another tab").
+export const TAKEN_ELSEWHERE = 4100;
 
 // Every human seat's secret -> the rooms it sits at, kept by the rooms (keepKey, dropKey,
 // onDispose), so /rejoin finds a returning player's table in one step. One browser's secret may
@@ -486,8 +489,12 @@ export class GoRoom extends Room<GoState> {
     const key = cleanKey(options?.playerKey);
     const seat = this.seatFor(key);
     if (seat) {
-      // Back after a dropped connection or a server restart: same seat, new socket.
+      // Back after a dropped connection or a server restart: same seat, new socket. A socket still
+      // open on the seat (the same browser's other tab: the key is per browser) is closed with 4100,
+      // which its page reads as "open in another tab"; its onLeave finds no seat and changes nothing.
+      const earlier = seat.sessionId !== client.sessionId ? this.clients.find((c) => c.sessionId === seat.sessionId) : undefined;
       seat.sessionId = client.sessionId;
+      if (earlier) earlier.leave(TAKEN_ELSEWHERE);
       seat.connected = true;
       this.giveView(client, seat);
       this.state.lastEvent = `${seat.name} is back`;

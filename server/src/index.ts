@@ -106,10 +106,20 @@ app.post("/rejoin", async (req, res) => {
 });
 
 // "Your tables" on the home screen: every game under way this browser's key sits at, with whose
-// turn it is. The same budget as /rejoin, which it shares, since both answer for a key.
+// turn it is. The home screen asks every 12 s; a budget of its own, so it never eats /rejoin's.
+const MY_TABLES_PER_MINUTE = 20;
+const myTablesBuckets = new Map<string, TokenBucket>();
+function myTablesAllowed(ip: string): boolean {
+  let bucket = myTablesBuckets.get(ip);
+  if (!bucket) {
+    if (myTablesBuckets.size >= 10_000) myTablesBuckets.clear();
+    myTablesBuckets.set(ip, (bucket = new TokenBucket(MY_TABLES_PER_MINUTE / 60, MY_TABLES_PER_MINUTE)));
+  }
+  return bucket.take();
+}
 app.post("/my-tables", (req, res) => {
   res.set("Cache-Control", "no-store");
-  if (!rejoinAllowed(addressOf(req))) return res.status(429).set("Retry-After", "6").json({ error: "Too many tries: wait a few seconds." });
+  if (!myTablesAllowed(addressOf(req))) return res.status(429).set("Retry-After", "6").json({ error: "Too many tries: wait a few seconds." });
   const key = typeof req.body?.playerKey === "string" ? req.body.playerKey.slice(0, 64) : "";
   res.json({ tables: tablesForKey(key) });
 });
