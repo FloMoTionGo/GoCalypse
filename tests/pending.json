@@ -1,4 +1,59 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "reading: the same seed gives the same move, however the work is cut into steps",
+      "feature": "bot-reading",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "reading: it only ever names a move from its pool, also when it is stopped early",
+      "feature": "bot-reading",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "reading: before a first playout the Style's own first choice stands",
+      "feature": "bot-reading",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "reading: a bigger board gets fewer playouts a move, and a smaller one no more than the Style asks",
+      "feature": "bot-reading",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "reading: a capture that leaves its own stone on one liberty is charged the trade, and a calm capture is not",
+      "feature": "bot-reading",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "reading: chooseAction is startAction with the reading run to its end, and draws the same from the caller's stream",
+      "feature": "bot-reading",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "reading: a reader passes when the rest of the table has passed, and when no move is worth making",
+      "feature": "bot-reading",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "reading: Yomi is Honte's weights with reading, and takes no item",
+      "feature": "bot-reading",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "reading: a full match with one reader among three recruits finishes on 9x9 in every scoring mode, and replays from its seed",
+      "feature": "bot-reading",
+      "tier": "server",
+      "since": "2026-11-29"
+    }
+  ]
 }

@@ -1,0 +1,220 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { SCORING_MODES } from "../rules/endgame";
+import { boardIndex, stoneCode } from "../rules/goRules";
+import { chooseAction, isPointless, rankMoves, reed, Rng } from "./index";
+import { playMatch } from "./selfplay";
+import { BotView, Candidate } from "./scoring";
+
+// A bot that reads ahead (tasks/2026-11-28_better_bots): its Style proposes its
+// best few moves and random playouts choose among them.
+
+// Read loosely: these were written before what they call (bots/reading.ts,
+// startAction and yomi in bots/index.ts, Style.reading).
+const bots = () => require("./index") as any;
+const startReading = (v: BotView, pool: Candidate[], reading: any, seed: number) => bots().startReading(v, pool, reading, seed);
+const startAction = (v: BotView, style: any, rng: Rng) => bots().startAction(v, style, rng);
+const playoutsFor = (reading: any, size: number): number => bots().playoutsFor(reading, size);
+const yomi = (): any => bots().yomi();
+/** Honte's weights with a small reading: enough playouts to mean something, few enough for a unit test. */
+const reader = (reading: object = {}): any => ({ ...reed(), name: "reader", reading: { width: 4, playouts: 24, ...reading } });
+
+function view(size: number, color: number, over: Partial<BotView> = {}): BotView {
+  return {
+    board: new Array(size * size).fill(0),
+    size,
+    color,
+    lastMove: null,
+    fireflies: 0,
+    rounds: 0,
+    seats: 4,
+    passes: 0,
+    prisoners: { base: 0, pattern: 0 },
+    powerups: [],
+    bought: [],
+    shopAfter: 5,
+    market: [],
+    handLimit: 5,
+    isWarded: () => false,
+    lilyOwnerAt: () => 0,
+    isBurning: () => false,
+    ...over,
+  };
+}
+
+/** A 9x9 middle game: forty turns of a real match between four Hontes. */
+function middleGame(seed = 11): number[] {
+  return playMatch(seed, [reed(), reed(), reed(), reed()], { size: 9, turnCap: 40 }).board;
+}
+
+const same = (a: Candidate, b: Candidate) => a.x === b.x && a.y === b.y && a.axis === b.axis;
+
+test("reading: the same seed gives the same move, however the work is cut into steps", () => {
+  const v = view(9, 2, { board: middleGame() });
+  const pool = rankMoves(v, reed()).slice(0, 4);
+  assert.equal(pool.length, 4);
+  const reading = { width: 4, playouts: 40 };
+
+  const whole = startReading(v, pool, reading, 12345);
+  assert.equal(whole.step(1_000_000), true);
+  const answer = whole.best();
+
+  for (const chunk of [1, 3, 7, 50]) {
+    const job = startReading(v, pool, reading, 12345);
+    let steps = 0;
+    while (!job.step(chunk)) steps += 1;
+    assert.ok(same(job.best(), answer), `in steps of ${chunk}`);
+    if (chunk === 1) assert.equal(steps + 1, 4 * playoutsFor(reading, 9), "one playout a step, for every candidate");
+    assert.equal(job.left(), 0);
+  }
+  // Another run of the same thing, after other readings have used the buffers.
+  startReading(view(9, 1), rankMoves(view(9, 1), reed()).slice(0, 4), reading, 5).step(1_000_000);
+  const again = startReading(v, pool, reading, 12345);
+  again.step(1_000_000);
+  assert.ok(same(again.best(), answer));
+});
+
+test("reading: it only ever names a move from its pool, also when it is stopped early", () => {
+  const board = middleGame(12);
+  for (const color of [1, 2, 3, 4]) {
+    const v = view(9, color, { board });
+    const pool = rankMoves(v, reed()).slice(0, 4);
+    const job = startReading(v, pool, { width: 4, playouts: 30 }, 99 + color);
+    assert.ok(pool.some((m) => same(m, job.best())), "before a single playout");
+    assert.equal(job.left(), 4 * playoutsFor({ width: 4, playouts: 30 }, 9));
+    for (let k = 0; k < 9; k++) {
+      job.step(13);
+      assert.ok(pool.some((m) => same(m, job.best())), `after ${(k + 1) * 13} playouts`);
+    }
+    // And the board it read from is untouched.
+    assert.deepEqual(v.board, board);
+  }
+});
+
+test("reading: before a first playout the Style's own first choice stands", () => {
+  const v = view(9, 3, { board: middleGame(13) });
+  const pool = rankMoves(v, reed()).slice(0, 4);
+  assert.ok(same(startReading(v, pool, { width: 4, playouts: 30 }, 1).best(), pool[0]));
+});
+
+test("reading: a bigger board gets fewer playouts a move, and a smaller one no more than the Style asks", () => {
+  const reading = { width: 4, playouts: 320 };
+  assert.equal(playoutsFor(reading, 13), 320);
+  assert.equal(playoutsFor(reading, 9), 320, "never more than asked");
+  assert.equal(playoutsFor(reading, 19), Math.round((320 * 169) / 361));
+  assert.equal(playoutsFor(reading, 25), Math.round((320 * 169) / 625));
+  assert.ok(playoutsFor(reading, 25) < playoutsFor(reading, 19));
+  // About the same work a turn on every size: playouts times points stays level.
+  assert.ok(Math.abs(playoutsFor(reading, 19) * 361 - 320 * 169) < 361);
+  // A floor, so a huge board still reads something; and a Style asking for less than the floor gets what it asks.
+  assert.equal(playoutsFor({ width: 4, playouts: 320 }, 60), 24);
+  assert.equal(playoutsFor({ width: 4, playouts: 10 }, 60), 10);
+});
+
+test("reading: a capture that leaves its own stone on one liberty is charged the trade, and a calm capture is not", () => {
+  // White (player 2) can take the black stone at b2 two ways... on a board built
+  // so that one taking stone ends on one liberty and the other breathes freely.
+  //   . 2 . . .        the black stone at (1,1) has one liberty left, (1,2);
+  //   2 1 2 . .        white at (1,2) takes it and stands there with
+  //   3 . 3 . .        black on both sides: one liberty, the point it emptied.
+  //   . 3 . . .
+  //   . . . . .
+  const size = 5;
+  const board = new Array(size * size).fill(0);
+  const put = (x: number, y: number, code: number) => (board[boardIndex(size, x, y)] = code);
+  put(1, 0, 2); put(0, 1, 2); put(2, 1, 2); put(1, 1, 1);
+  put(0, 2, 3); put(2, 2, 3); put(1, 3, 3);
+  const v = view(size, 2, { board });
+  const trade: Candidate = { x: 1, y: 2, axis: "base", score: 900 };
+  const calm: Candidate = { x: 4, y: 4, axis: "base", score: 100 };
+  // No playouts at all: every move's mean is 0, so only the charge tells them apart.
+  const charged = startReading(v, [trade, calm], { width: 2, playouts: 0, trade: 1 }, 7);
+  assert.equal(charged.step(10), true, "nothing to play out");
+  assert.ok(same(charged.best(), calm), "the trade is charged, the calm move stands first");
+  const free = startReading(v, [trade, calm], { width: 2, playouts: 0 }, 7);
+  assert.ok(same(free.best(), trade), "with no charge set, the Style's order decides");
+  // A capture whose stone breathes is no trade: the same shape without the black wall below.
+  const open = board.slice();
+  open[boardIndex(size, 0, 2)] = 0;
+  const breathing = startReading(view(size, 2, { board: open }), [trade, calm], { width: 2, playouts: 0, trade: 1 }, 7);
+  assert.ok(same(breathing.best(), trade));
+});
+
+test("reading: chooseAction is startAction with the reading run to its end, and draws the same from the caller's stream", () => {
+  const board = middleGame(14);
+  for (const color of [1, 4]) {
+    const v = view(9, color, { board });
+    const a = new Rng(77), b = new Rng(77);
+    const direct = chooseAction(v, reader(), a);
+    const pending = startAction(v, reader(), b);
+    assert.notEqual(pending.reading, null, "four moves to choose from: it reads");
+    while (!pending.reading.step(5));
+    assert.deepEqual(pending.finish(), direct);
+    assert.equal(a.next(), b.next(), "both took the same from the stream");
+    assert.equal(direct.kind, "move");
+  }
+  // A bot without reading has nothing pending, and is the bot it was.
+  const v = view(9, 1, { board });
+  const plain = startAction(v, reed(), new Rng(5));
+  assert.equal(plain.reading, null);
+  assert.deepEqual(plain.finish(), chooseAction(v, reed(), new Rng(5)));
+});
+
+test("reading: a reader's stone is one of its Style's best moves worth making", () => {
+  const board = middleGame(15);
+  for (let seed = 1; seed <= 6; seed++) {
+    const v = view(9, 1 + (seed % 4), { board });
+    const action = chooseAction(v, reader(), new Rng(seed));
+    assert.equal(action.kind, "move");
+    // The pool bots/index.ts builds: the first four ranked moves that are not pointless.
+    const pool = rankMoves(v, reed()).filter((m) => !isPointless(v, m)).slice(0, 4);
+    assert.equal(pool.length, 4);
+    assert.ok(pool.some((m) => action.kind === "move" && m.x === action.x && m.y === action.y && m.axis === action.axis), `seed ${seed}`);
+  }
+});
+
+test("reading: a reader passes when the rest of the table has passed, and when no move is worth making", () => {
+  const v = view(9, 1, { board: middleGame(16), passes: 3 });
+  const done = startAction(v, reader(), new Rng(1));
+  assert.equal(done.reading, null);
+  assert.deepEqual(done.finish(), { kind: "pass" });
+
+  // A board that is all black but two eyes: nothing left for anyone.
+  const size = 5;
+  const full = new Array(size * size).fill(stoneCode(1, "base"));
+  full[6] = 0;
+  full[8] = 0;
+  for (const color of [1, 2, 3, 4]) {
+    const settled = startAction(view(size, color, { board: full }), reader(), new Rng(2));
+    assert.equal(settled.reading, null, `player ${color}: nothing to read`);
+    assert.deepEqual(settled.finish(), { kind: "pass" });
+  }
+});
+
+test("reading: Yomi is Honte's weights with reading, and takes no item", () => {
+  const y = yomi();
+  const h: any = reed();
+  assert.equal(y.name, "Yomi");
+  assert.ok(y.reading && y.reading.width >= 2 && y.reading.playouts >= 100);
+  assert.deepEqual(y.shopping, []);
+  assert.equal(y.itemBias, h.itemBias);
+  for (const key of Object.keys(h)) {
+    if (key === "name" || key === "reading") continue;
+    assert.deepEqual(y[key], h[key], `weight ${key}`);
+  }
+  assert.equal(h.reading, undefined, "Honte itself does not read");
+});
+
+test("reading: a full match with one reader among three recruits finishes on 9x9 in every scoring mode, and replays from its seed", () => {
+  for (const scoring of SCORING_MODES) {
+    const lineup = () => [reed(), reader({ playouts: 12 }), reed(), reed()];
+    const first = playMatch(21, lineup(), { size: 9, scoring });
+    assert.equal(first.finished, true, `${scoring}: ended on four passes`);
+    assert.ok(first.stones > 30, `${scoring}: a real game was played`);
+    const second = playMatch(21, lineup(), { size: 9, scoring });
+    assert.deepEqual(second.board, first.board, `${scoring}: the same seed, the same game`);
+    assert.deepEqual(second.results.map((r) => r.score), first.results.map((r) => r.score));
+    // And it is not the game four plain Hontes play on that seed: the reader did read.
+    assert.notDeepEqual(first.board, playMatch(21, [reed(), reed(), reed(), reed()], { size: 9, scoring }).board, `${scoring}: reading changed the game`);
+  }
+});
