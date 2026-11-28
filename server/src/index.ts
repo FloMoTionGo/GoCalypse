@@ -3,8 +3,8 @@ import path from "path";
 import express from "express";
 import { matchMaker, Server } from "colyseus";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { findRoomForKey, GoDebugRoom, GoRoom, tablesForKey } from "./rooms/GoRoom";
-import { inviteListing, listTables, startedTables, summarizeTables } from "./rooms/tables";
+import { CORRESPONDENCE_ROOM, findRoomForKey, GoDebugRoom, GoRoom, tablesForKey } from "./rooms/GoRoom";
+import { inviteListing, listSlowTables, listTables, startedTables, summarizeSlowTables, summarizeTables } from "./rooms/tables";
 import { deleteSnapshot, loadSnapshots, queueRestore } from "./state/persist";
 import { historyRoutes } from "./history/routes";
 import { historyStore } from "./history/store";
@@ -67,9 +67,19 @@ app.get("/tables", async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
     const rooms = await matchMaker.query({ name: "go_custom", locked: false });
+    // Correspondence tables are told apart, under `slow`: a page that knows nothing of the pace
+    // must not draw them as tables to sit down at now.
+    const slowRooms = await matchMaker.query({ name: CORRESPONDENCE_ROOM, locked: false });
     // ?invite=<roomId>: the invitation link's own private table joins the islets, for that link only.
-    const invite = typeof req.query.invite === "string" ? inviteListing(rooms, req.query.invite.slice(0, 64)) : [];
-    res.json({ tables: summarizeTables(rooms), rooms: [...listTables(rooms), ...invite], started: startedTables.list() });
+    // A private correspondence table's link finds it too, marked slow.
+    const asked = typeof req.query.invite === "string" ? req.query.invite.slice(0, 64) : null;
+    const invite = asked === null ? [] : [...inviteListing(rooms, asked), ...inviteListing(slowRooms, asked).map((r) => ({ ...r, slow: true }))];
+    res.json({
+      tables: summarizeTables(rooms),
+      rooms: [...listTables(rooms), ...invite],
+      started: startedTables.list(),
+      slow: { tables: summarizeSlowTables(slowRooms), rooms: listSlowTables(slowRooms) },
+    });
   } catch (err) {
     console.error("/tables: could not list the rooms:", err);
     res.status(503).json({ error: "The server can't say who is waiting right now." });
@@ -131,6 +141,8 @@ const gameServer = new Server({
 
 // Quick join finds only a waiting table of the board size (9, 13, 19, 25, or 0 for the "?" table) and scoring mode asked for.
 gameServer.define("go_custom", GoRoom).filterBy(["size", "scoring"]);
+// Correspondence tables, the same game at the turtle's pace: a pool of their own (GoRoom CORRESPONDENCE_ROOM).
+gameServer.define(CORRESPONDENCE_ROOM, GoRoom).filterBy(["size", "scoring"]);
 // Separate matchmaking pool for web/debug.html: same rules, but everyone
 // starts with enough fireflies to try every market item. Local servers and
 // staging have it (DEBUG_ROOMS=on in fly.staging.toml); production does not,
@@ -143,8 +155,14 @@ console.log(`Debug tables (go_debug): ${debugRooms ? "on" : "off"}`);
 async function restoreGames() {
   for (const { roomId, snapshot } of loadSnapshots()) {
     try {
-      await matchMaker.createRoom(snapshot.room, { restoreToken: queueRestore(snapshot) });
-      deleteSnapshot(roomId); // the new room has already written its own
+      // The pool the table was opened in goes back on its listing, so a correspondence table that
+      // was still waiting is listed, and found by quick join, as before the restart.
+      const pool = snapshot.pool;
+      const filters = pool && typeof pool.size === "number" && typeof pool.scoring === "string" ? { size: pool.size, scoring: pool.scoring } : {};
+      const made = await matchMaker.createRoom(snapshot.room, { ...filters, restoreToken: queueRestore({ ...snapshot, id: roomId }) });
+      // The room took its old id and has written its snapshot over the old file; only if it
+      // could not (an id it would not take) is the old file a leftover.
+      if (made.roomId !== roomId) deleteSnapshot(roomId);
       console.log(`Restored game ${roomId} (${snapshot.room})`);
     } catch (err) {
       console.error(`Could not restore game ${roomId}:`, err);

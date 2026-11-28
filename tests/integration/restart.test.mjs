@@ -11,7 +11,7 @@ const { Client } = colyseus();
 const NAMES = { pure: "Honte", items: "Tenuki", shark: "Ko" }; // recruit id -> seated name (bots/styles.ts)
 const dataDir = tempDir("restart");
 const key = `restart-${Date.now()}`;
-let server, beforeSnap, back;
+let server, beforeSnap, back, roomIdBefore;
 
 const snapshotFor = (k) => {
   const dir = path.join(dataDir, "rooms");
@@ -33,6 +33,7 @@ before(async () => {
   r.send("move", { x: i % r.state.size, y: (i / r.state.size) | 0, axis: "base" });
   await until(() => snapshotFor(key)?.state.turnCount >= 1, 10000, "a snapshot after my move");
   beforeSnap = snapshotFor(key);
+  roomIdBefore = r.roomId;
   await server.stop(); // killed, as a crash or a machine stop would
   server = await startServer({ dataDir });
 });
@@ -47,6 +48,13 @@ test("restart: the snapshot holds the seated bots, the positions and the kos", (
   for (const p of bots) assert.equal(NAMES[beforeSnap.bots[p.color]], p.name, `seat ${p.color}`);
   assert.ok(beforeSnap.positions.length >= 2);
   assert.ok(Array.isArray(beforeSnap.kos));
+});
+
+test("restart: the restored game keeps its room id, so a tab that asks for its own table by id gets the seat back, and the snapshot stays on disk", async () => {
+  const res = await fetch(`${server.http}/rejoin`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ playerKey: key, roomId: roomIdBefore }) });
+  assert.equal(res.status, 200, "the page asks with the room id it sat at before the restart");
+  assert.equal((await res.json()).room.roomId, roomIdBefore);
+  assert.ok(fs.existsSync(path.join(dataDir, "rooms", `${roomIdBefore}.json`)), "a second restart would find the game too");
 });
 
 test("restart: /rejoin hands the seat back in the restored game, still human", async () => {

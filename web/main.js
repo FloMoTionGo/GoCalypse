@@ -369,13 +369,23 @@ document.getElementById("leave-button").addEventListener("click", () => {
   // Always asked first, so a stray click never leaves the table: the page's own
   // dialog like the other three (review U7), Stay first. Escape closes it too.
   const status = lastState ? lastState.status : "";
-  const why =
-    status === "playing"
+  // A correspondence table keeps the seat: leaving is "back to the river", and giving the seat up is its own button.
+  const slow = !!lastState && lastState.pace === "correspondence";
+  const kept = "your seat is kept while you are away, and Your tables on the home screen brings you back.";
+  const why = slow
+    ? status === "finished"
+      ? "The result stays at this table for three days, and the game stays in the Replays."
+      : status === "playing"
+      ? `This is a correspondence game: ${kept} Give up the seat, and a lantern keeper plays it out.`
+      : `This is a correspondence table: ${kept} Give up the seat, and it opens for someone else.`
+    : status === "playing"
       ? "A bot takes your seat straight away and plays it out."
       : status === "finished"
       ? "The game stays in the Replays."
       : "Your seat opens for someone else.";
   document.getElementById("leave-why").textContent = why;
+  document.getElementById("leave-confirm").textContent = slow ? "Back to the river" : "Leave";
+  document.getElementById("leave-giveup").hidden = !slow || status === "finished";
   if (!leaveDialogEl.open) leaveDialogEl.showModal();
 });
 document.getElementById("leave-stay").addEventListener("click", () => leaveDialogEl.close());
@@ -387,6 +397,14 @@ document.getElementById("leave-confirm").addEventListener("click", () => {
   leaving = true;
   forgetTabTable(); // the key stays: it may sit at other tables (Your tables)
   if (room) room.leave(true);
+});
+document.getElementById("leave-giveup").addEventListener("click", () => {
+  leaveDialogEl.close();
+  leaving = true;
+  forgetTabTable();
+  if (!room) return;
+  room.send("giveUpSeat"); // before the socket closes: a keeper takes the seat, or it opens again
+  room.leave(true);
 });
 resultButton.addEventListener("click", () => lastState && openResult(lastState));
 resultCloseButton.addEventListener("click", () => resultEl.close());
@@ -506,6 +524,17 @@ function setPrivatePick(on) {
 function privatePicked() {
   return privatePick;
 }
+// The hare and the turtle on the lobby board: the next table's pace. A correspondence table is a
+// room name of its own on the server (GoRoom CORRESPONDENCE_ROOM), so Play asks for that room.
+const CORRESPONDENCE_ROOM = "go_corr";
+let pacePick = "live";
+function setPacePick(pace) {
+  pacePick = pace === "correspondence" ? "correspondence" : "live";
+  renderLobbyBots();
+}
+function pacePicked() {
+  return pacePick;
+}
 
 /** The host of an endpoint, as the key's name and the footer use it: "gocalypse.fly.dev", "127.0.0.1:2567". */
 function serverHost(endpoint) {
@@ -535,6 +564,7 @@ function renderServerNote() {
 const presenceEl = document.getElementById("lobby-presence");
 const TABLES_EVERY = 4000;
 let tablesWaiting = null; // the server's list, or null while unknown (not asked yet, or unreachable)
+let slowWaiting = []; // the same for correspondence tables (the answer's `slow`); none from an older server
 let tablesTimer = 0;
 
 async function pollTables() {
@@ -547,10 +577,14 @@ async function pollTables() {
     if (!res.ok) throw new Error(`the server answered ${res.status}`);
     const body = await res.json();
     tablesWaiting = body.tables || [];
+    slowWaiting = (body.slow && Array.isArray(body.slow.tables) && body.slow.tables) || [];
     ({ rooms: lobbies, started } = body); // an older server sends neither: no islets
+    // Correspondence tables come apart, under `slow`: they join the islets, marked as such.
+    if (Array.isArray(lobbies) && body.slow && Array.isArray(body.slow.rooms)) lobbies = lobbies.concat(body.slow.rooms.map((r) => ({ ...r, slow: true })));
     if (inviteId) noteInvite(Array.isArray(lobbies) && lobbies.some((r) => r && r.roomId === inviteId));
   } catch {
     tablesWaiting = null; // an old server, or none: the line stays away rather than guessing
+    slowWaiting = [];
   }
   renderPresence();
   if (window.GoLobbyIslets) window.GoLobbyIslets.sync(lobbies, started);
@@ -590,7 +624,11 @@ async function pollMyTables() {
   }
   renderYourTables(Array.isArray(tables) ? tables : []);
 }
+const PAGE_TITLE = document.title;
 function renderYourTables(tables) {
+  // The tab's title counts the games that wait for this player's move while the home screen shows.
+  const mine = lobbyEl.hidden ? 0 : tables.filter((t) => t.yourTurn).length;
+  document.title = (mine ? `(${mine}) ` : "") + PAGE_TITLE;
   if (!yourTablesEl) return;
   yourTablesEl.replaceChildren();
   yourTablesEl.hidden = !tables.length;
@@ -602,8 +640,9 @@ function renderYourTables(tables) {
     b.type = "button";
     b.className = "link-button";
     const size = Number.isInteger(t.size) ? `${t.size}×${t.size}` : "a table";
-    b.textContent = `${size}${t.private ? " · private" : ""} · ${t.yourTurn ? "your move" : `${t.turn} to move`}`;
-    b.title = "Sit back down at this game";
+    const what = t.finished ? "finished, see the result" : t.waiting ? `waiting for players (${t.seated} of 4)` : t.yourTurn ? "your move" : `${t.turn} to move`;
+    b.textContent = `${size}${t.private ? " · private" : ""}${t.pace === "correspondence" ? " · correspondence" : ""} · ${what}`;
+    b.title = t.finished ? "See how this game ended" : t.waiting ? "Sit back down at this table" : "Sit back down at this game";
     b.addEventListener("click", () => backToTable(t.roomId));
     yourTablesEl.append(b);
   });
@@ -627,27 +666,32 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) pollTables();
 });
 
-/** The people waiting at the board size picked now, for the Play label. */
+/** The people waiting at the board size and pace picked now, for the Play label. */
 function waitingAtPick() {
-  return tablesWaiting?.find((t) => t.size === boardSize)?.waiting || 0;
+  return (pacePick === "correspondence" ? slowWaiting : tablesWaiting)?.find((t) => t.size === boardSize)?.waiting || 0;
 }
 
 function renderPresence() {
   presenceEl.replaceChildren();
-  presenceEl.hidden = tablesWaiting === null || !tablesWaiting.length; // nobody waiting: no line (its words stay for the tests and for a reader that asks)
+  const waiting = tablesWaiting === null ? [] : [...tablesWaiting.map((t) => ({ ...t, pace: "live" })), ...slowWaiting.map((t) => ({ ...t, pace: "correspondence" }))];
+  presenceEl.hidden = !waiting.length; // nobody waiting: no line (its words stay for the tests and for a reader that asks)
   if (tablesWaiting === null) return renderLobbyBots();
-  if (!tablesWaiting.length) {
+  if (!waiting.length) {
     presenceEl.textContent = "Nobody is waiting right now. Bring bots, or open a table and wait.";
   } else {
     presenceEl.append("Waiting now: ");
-    tablesWaiting.forEach((t, i) => {
+    waiting.forEach((t, i) => {
       if (i) presenceEl.append(" · ");
       const b = document.createElement("button");
       b.type = "button";
       b.className = "link-button";
-      b.textContent = `${t.waiting} waiting at ${sizeWords(t.size)}`;
-      b.title = t.size === boardSize ? "Play online joins them" : `Pick ${sizeWords(t.size)} for the next table`;
-      b.addEventListener("click", () => setBoardSize(t.size));
+      const how = t.pace === "correspondence" ? " by correspondence" : "";
+      b.textContent = `${t.waiting} waiting at ${sizeWords(t.size)}${how}`;
+      b.title = t.size === boardSize && t.pace === pacePick ? `${how ? "Play by correspondence" : "Play online"} joins them` : `Pick ${sizeWords(t.size)}${how} for the next table`;
+      b.addEventListener("click", () => {
+        setPacePick(t.pace);
+        setBoardSize(t.size);
+      });
       presenceEl.append(b);
     });
   }
@@ -668,6 +712,7 @@ async function rejoin(roomId) {
   if (res.status === 404) return false;
   if (!res.ok) throw Object.assign(new Error(`your seat could not be handed back (${res.status}); try again in a moment`), { status: res.status });
   attachRoom(await new Colyseus.Client(endpoint).consumeSeatReservation(await res.json()));
+  cameBack = true; // a seat sat down at again: a correspondence game opens on what was missed (catchUp)
   return true;
 }
 
@@ -703,6 +748,9 @@ let passFlashAt;
  * replay a storm, step back into the old game's boards and never open Results.
  */
 function resetRoomState() {
+  caughtUp = false;
+  cameBack = false;
+  sinceLog = null;
   lastState = null;
   myPlayer = null;
   isMyTurn = false;
@@ -805,7 +853,9 @@ function showGame(on) {
   gameEl.hidden = !on;
   lobbyEl.hidden = on;
   document.documentElement.classList.toggle("in-game", on);
+  if (on) document.title = PAGE_TITLE; // at a table the count of waiting games is gone
   if (on) return;
+  document.getElementById("welcome-slow").hidden = true; // How to play on the home screen is about no table in particular
   hidePointNotice();
   for (const v of ["--stage-w", "--stage-h", "--scene-w"]) document.documentElement.style.removeProperty(v);
   if (window.GoLogo) window.GoLogo.fit();
@@ -848,8 +898,10 @@ async function connect(lobbyId) {
     if (opensPrivate) options.private = true; // the key on the lobby board: a table of your own, off the river
     // Bringing bots means a table of your own; without them you are matched with
     // whoever is already waiting, or sit down at the lobby island you picked.
+    // The turtle on the lobby board asks for a correspondence table (the debug room has none).
+    const roomName = ROOM_NAME === "go_custom" && pacePick === "correspondence" ? CORRESPONDENCE_ROOM : ROOM_NAME;
     attachRoom(lobbyId ? await client.joinById(lobbyId, options)
-      : bots.length || opensPrivate ? await client.create(ROOM_NAME, options) : await client.joinOrCreate(ROOM_NAME, options));
+      : bots.length || opensPrivate ? await client.create(roomName, options) : await client.joinOrCreate(roomName, options));
     if (lobbyId && lobbyId === inviteId) {
       dropInvite();
       inviteNote = "";
@@ -1516,9 +1568,41 @@ function logEvent(state) {
   if (eventLogEl.open) renderEventLog();
 }
 
+// A correspondence table's catch-up (GoState.log, the last two rounds the server kept): on a
+// room's first state the event log is filled from it, and for a player who sat back down at a
+// game under way it opens by itself on the lines since their own last move.
+let caughtUp = false; // this room's first state has been read
+let cameBack = false; // this room was sat down at again (rejoin), not joined afresh
+let sinceLog = null; // the lines the open dialog shows instead of the last ten, or null
+function catchUp(state) {
+  if (state.pace !== "correspondence" || !state.log || !state.log.length) return;
+  const me = Array.from(state.players).find((p) => p.sessionId === room.sessionId);
+  const n = state.players.length || 1;
+  const lines = Array.from(state.log);
+  const asEntry = (e) => ({ text: e.text, turnCount: e.turn, round: Math.floor(e.turn / n) + 1 });
+  let last = -1;
+  if (me) lines.forEach((e, i) => { if (e.color === me.color) last = i; });
+  const back = me ? `${me.name} is back` : "";
+  const since = lines.slice(last + 1).filter((e) => e.text !== back).map(asEntry);
+  eventLog = lines.map(asEntry).slice(-EVENT_LOG_STEPS);
+  eventLogTurn = state.turnCount;
+  if (!cameBack || state.status !== "playing" || !since.length) return;
+  // After this state is drawn: the dialog opens over the table, not over the home screen.
+  setTimeout(() => {
+    if (!room || !lastState) return; // left again meanwhile
+    sinceLog = since;
+    openEventLog();
+  }, 0);
+}
+eventLogEl.addEventListener("close", () => { sinceLog = null; });
+
 /** The log's list, newest first: the round as a tag, then the line as it stood under the board. */
 function renderEventLog() {
-  const items = eventLog
+  document.getElementById("event-log-title").textContent = sinceLog ? "Since your last move" : "Last events";
+  document.getElementById("event-log-tagline").textContent = sinceLog
+    ? "What happened at the table while you were away, newest first. R is the round."
+    : "The last ten things that happened, newest first. R is the round.";
+  const items = (sinceLog || eventLog)
     .slice()
     .reverse()
     .map((e) => {
@@ -1771,6 +1855,11 @@ function onState(state) {
   renderWeather(state);
   setTargetingHint();
   lastEventEl.textContent = P.namePoints(state.lastEvent || "");
+  document.getElementById("welcome-slow").hidden = state.pace !== "correspondence";
+  if (!caughtUp) {
+    caughtUp = true;
+    catchUp(state);
+  }
   logEvent(state);
   showPass(state);
 
@@ -2278,10 +2367,13 @@ function renderLobbyBots() {
   const n = pickedTotal();
   const size = boardSize === 13 ? "" : boardSize === RANDOM_SIZE ? " · random size" : ` · ${boardSize}×${boardSize}`; // 13x13 is the table everyone knows
   const waiting = n === 0 && waitingAtPick() ? ` · ${waitingAtPick()} waiting` : ""; // bots mean a table of your own
-  joinButton.textContent = (n === 0 ? "Play online" : `Play with ${n} bot${n === 1 ? "" : "s"}`) + size + waiting;
+  const slow = pacePick === "correspondence"; // the turtle on the lobby board
+  const play = slow ? "Play by correspondence" : "Play online";
+  joinButton.textContent = (n === 0 ? play : `${slow ? play : "Play"} with ${n} bot${n === 1 ? "" : "s"}`) + size + waiting;
   // An invitation, or the key on the lobby board (tasks/2026-11-28_lobby_modes), say what Play does instead.
+  const priv = slow ? "Open a private correspondence table" : "Open a private table";
   if (inviteOpen()) joinButton.textContent = "Join your invitation";
-  else if (privatePick) joinButton.textContent = (n === 0 ? "Open a private table" : `Open a private table with ${n} bot${n === 1 ? "" : "s"}`) + size;
+  else if (privatePick) joinButton.textContent = (n === 0 ? priv : `${priv} with ${n} bot${n === 1 ? "" : "s"}`) + size;
 }
 
 function renderWelcomeBots(state) {

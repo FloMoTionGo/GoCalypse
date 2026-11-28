@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import fs from "fs";
 import path from "path";
 import { ArraySchema, Schema } from "@colyseus/schema";
-import { BoardEffect, GoState, HaikuPoint, MarketItem, PlayerState } from "./GoState";
+import { BoardEffect, GoState, HaikuPoint, LogEntry, MarketItem, PlayerState } from "./GoState";
 import type { HeldKo } from "../rules/ko";
 import type { RecorderSave } from "../history/recorder";
 
@@ -17,7 +17,10 @@ import type { RecorderSave } from "../history/recorder";
  * which every client can read.
  */
 export interface Snapshot {
-  room: string; // registered room name: "go_custom" | "go_debug"
+  room: string; // registered room name: "go_custom" | "go_corr" | "go_debug"
+  // The room id the snapshot was saved under: its file's name, put here when it is read back
+  // (index.ts restoreGames), so the restored room takes the same id. Never written to the file.
+  id?: string;
   keys: Record<string, string>;
   state: Record<string, any>; // GoState.toJSON()
   // Room memory outside GoState. Absent in snapshots written before they were
@@ -26,6 +29,10 @@ export interface Snapshot {
   positions?: string[]; // rules/ko.ts PositionHistory.save()
   kos?: HeldKo[]; // rules/ko.ts KoWatch.save()
   stormCaptures?: { color: number; slot: number }[]; // what the storm's grey hides until it lifts (GoRoom.stormCaptures)
+  finishedAt?: number; // when the game ended (GoRoom.finishedAt): a finished correspondence table's three days run from here
+  pool?: { size: number; scoring: string }; // the quick-join pool the table was opened in (GoRoom.pool)
+  openedAt?: number; // when the table was opened (GoRoom.openedAt): a waiting correspondence table's three days run from here
+  movedAt?: number; // when the last turn was taken (GoRoom.movedAt): a correspondence table's 30 days run from here
   history?: RecorderSave; // the game's record so far (history/recorder.ts); absent when history is off
 }
 
@@ -102,10 +109,11 @@ function refill<T extends Schema>(list: ArraySchema<T>, items: Record<string, an
 
 /** Rebuilds a freshly made GoState from a snapshot of an earlier one. */
 export function restoreState(state: GoState, json: Record<string, any>) {
-  const { players, market, effects, haiku, ...rest } = json;
+  const { players, market, effects, haiku, log, ...rest } = json;
   fill(state, rest);
   refill(state.players, players, () => new PlayerState());
   refill(state.market, market, () => new MarketItem());
   refill(state.effects, effects, () => new BoardEffect());
   refill(state.haiku, haiku || [], () => new HaikuPoint()); // none in a game saved before the haiku
+  refill(state.log, log || [], () => new LogEntry()); // none at a live table, or in a game saved before the log
 }

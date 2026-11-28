@@ -73,11 +73,16 @@
 
   // The table's mark (tasks/2026-11-28_lobby_modes), right of the board size in the bottom frame:
   // a door for an open lobby, a key for the private table an invitation link shows.
+  // And left of it the table's pace: a hare for a live table, a turtle for a correspondence one.
+  const PACE_MARKS = {
+    live: [".....#.#", ".....#.#", ".###.###", "#####.##", "#######.", ".#####..", ".#...#.."],
+    correspondence: ["..####...", ".######.#", "#########", ".#######.", ".#.....#."],
+  };
   const MARKS = {
     open: [".###.", "#...#", "#...#", "#..##", "#...#", "#...#", "#####"],
     private: [".##......", "#..#.....", "#..######", "#..#..#.#", ".##......"],
   };
-  function buildIslet(seed, size, mark) {
+  function buildIslet(seed, size, mark, pace) {
     const R = rng(seed);
     const s1 = R() * 6.28, s2 = R() * 6.28, s3 = R() * 6.28, head = R() * 6.28, cove = head + 2 + R() * 2;
     const bump = (a, at, width) => { const d = Math.atan2(Math.sin(a - at), Math.cos(a - at)) / width; return Math.exp(-d * d); };
@@ -228,6 +233,11 @@
     }
     const label = String(size), lw = G.textWidth(G.FONT_BIG, label);
     G.drawText(paint, G.FONT_BIG, label, ox + ((DW - lw) >> 1), ky + KS + 2, A);
+    const paceRows = PACE_MARKS[pace];
+    if (paceRows) {
+      const x0 = ox + 3, y0 = ky + KS + 1 + ((FB - 1 - paceRows.length) >> 1);
+      paceRows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "#") paint.set(x0 + i, y0 + j, A); });
+    }
     const rows = MARKS[mark];
     if (rows) {
       const x0 = ox + DW - 3 - rows[0].length, y0 = ky + KS + 1 + ((FB - 1 - rows.length) >> 1);
@@ -328,7 +338,7 @@
           let tb = tables.get(r.roomId);
           if (tb && tb.sinkAt !== null) continue; // already going under: let it
           if (!tb) {
-            tb = { roomId: r.roomId, size: r.size, seats: [null, null, null, null], phase: seen ? "rise" : "idle", t0: now, sinkAt: null, lanterns: false, slot: -1, mark: r.private === true ? "private" : "open", isle: buildIslet(seedOf(r.roomId), r.size, r.private === true ? "private" : "open") };
+            tb = { roomId: r.roomId, size: r.size, seats: [null, null, null, null], phase: seen ? "rise" : "idle", t0: now, sinkAt: null, lanterns: false, slot: -1, mark: r.private === true ? "private" : "open", pace: r.slow === true ? "correspondence" : "live", isle: buildIslet(seedOf(r.roomId), r.size, r.private === true ? "private" : "open", r.slow === true ? "correspondence" : "live") };
             tables.set(r.roomId, tb);
             setSeats(tb, r.seats, now, seen ? now + RISE : now - LAND); // the opening list: already seated
           } else {
@@ -582,7 +592,8 @@
     if (tb.phase === "rise") return `A lobby just opened at ${size}.`;
     if (tb.sinkAt !== null) return tb.lanterns ? `The ${size} lobby is full: its game is starting.` : `The ${size} lobby closed.`;
     const bots = typeof pickedTotal === "function" && pickedTotal() > 0 ? " Your picked bots don't come along." : "";
-    return `${describe(tb).slice("the ".length)}. Click to join them.${bots}`;
+    const slow = tb.pace === "correspondence" ? " A correspondence table: no clock, and your seat is kept while you are away." : "";
+    return `${describe(tb).slice("the ".length)}. Click to join them.${slow}${bots}`;
   }
 
   // ---- layout: slots on this river, a slot per table, nearest the main island first ----
@@ -792,7 +803,13 @@
         stones: tb.seats.map((s, seat) => (s && s.leftAt === null ? { seat, letter: initialOf(s.code) } : null)).filter(Boolean),
         label: labelOf.get(tb.roomId)?.textContent ?? null,
         mark: tb.mark,
+        pace: tb.pace,
       }));
+    },
+    /** The caption an islet shows under the pointer (the tests read it without a pointer). */
+    captionOf(roomId) {
+      const tb = lobbies.get(roomId);
+      return tb ? captionFor(tb) : null;
     },
   };
 })();

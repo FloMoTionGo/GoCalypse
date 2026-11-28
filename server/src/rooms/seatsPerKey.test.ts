@@ -55,7 +55,7 @@ test("seats per key: tablesForKey lists every game under way a key sits at, with
   assert.equal(list.length, 2);
   const one = list.find((t: any) => t.roomId === first.roomId);
   const turnName = first.state.players[first.state.turnIndex].name;
-  assert.deepEqual(one, { roomId: first.roomId, size: 13, scoring: first.state.scoring, private: false, turn: turnName, yourTurn: turnName === "a", you: "a" });
+  assert.deepEqual(one, { roomId: first.roomId, size: 13, scoring: first.state.scoring, private: false, pace: "live", waiting: false, finished: false, seated: 4, turn: turnName, yourTurn: turnName === "a", you: "a" });
   const two = list.find((t: any) => t.roomId === big.roomId);
   assert.equal(two.size, 19);
   assert.equal(two.private, true);
