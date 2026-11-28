@@ -1,35 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "lobby board: a click on the middle column seats nobody and leaves no stone, and the column right of it is the fourth bot's",
-      "feature": "lobby-options-only",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "lobby board: a click on the bottom row leaves no stone and changes no pick",
-      "feature": "lobby-options-only",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "lobby board: the points beside Start offer nothing: no caption of their own, no stone, no join",
-      "feature": "lobby-options-only",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "lobby board: the keyboard passes the points that offer nothing, and Enter there plays no stone",
-      "feature": "lobby-options-only",
-      "tier": "gui",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "lobby board: the keyboard stops on the size line, the bottom row is out of reach",
-      "feature": "lobby-options-only",
-      "tier": "gui",
-      "since": "2026-11-28"
-    }
-  ]
+  "pending": []
 }

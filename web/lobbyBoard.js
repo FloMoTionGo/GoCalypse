@@ -10,11 +10,12 @@
 // 25, both mirrored round the centre column: a black stone on either picks one.
 // Between 13 and 19, on the centre column, is "?": a table whose size the server
 // draws, 14 to 18 lines.
-// The points left over are free (the middle column's seat points, the Start row
-// beside Start, the last row): stones played there change nothing.
+// The points left over offer nothing (the middle column's seat points, the Start
+// row beside Start, the last row): no stone can be played there, and the pointer
+// finds nothing on them.
 // Every point wears its own two-look stone, drawn from the tengen outwards by
-// lobbyStones.js; an empty point shows it as the game's hover stone, a placed one
-// shows nothing on hover. The
+// lobbyStones.js; an option's empty point shows it as the game's hover stone, a
+// placed one shows nothing on hover. The
 // name is written on a nameplate set into the frame above the kaya, over the bots.
 //
 // The island is drawn on its own transparent canvas at twice the logo's pixel
@@ -73,7 +74,7 @@
   /** A bot's column (its place in BOT_OPTIONS, stepping over the free column), and a column's bot (-1 for the free one). */
   const colOf = (bot) => (bot < FREE_COL ? bot : bot + 1);
   const botOf = (col) => (col === FREE_COL ? -1 : col < FREE_COL ? col : col - 1);
-  /** A point that does nothing: the free row, the free column's seat points, the Start row beside Start. */
+  /** A point that offers nothing and takes no stone: the last row, the middle column's seat points, the Start row beside Start. */
   const isFree = (col, row) => row === FREE_ROW || (row === START_ROW && col !== START_COL) || (row < SEATS && col === FREE_COL);
   // One stone for every point, drawn once from the tengen outwards.
   const grown = LS.growStones({ cols: COLS, rows: ROWS });
@@ -343,7 +344,6 @@
   const seated = BOT_OPTIONS.map(() => []); // per bot (its place in BOT_OPTIONS): the seats (rows) holding its black stone, oldest first
   const ownerOf = (seat) => seated.findIndex((have) => have.includes(seat));
   let startStone = false, startAt = 0;
-  const free = new Set(); // "col,row" of the stones played on the free points
   let effects = [];
   let hover = null; // {col, row} under the pointer
   let cursor = { col: 0, row: 0 }; // keyboard point, shown while the board has focus
@@ -387,19 +387,7 @@
   function act(point, color) {
     if (!point) return;
     const time = now();
-    if (isFree(point.col, point.row)) {
-      const key = `${point.col},${point.row}`;
-      if (color === "white" || free.has(key)) { // a white stone, or a second black one (a tap), takes it off
-        if (!free.delete(key)) return say("No stone here to take off.");
-        effects.push(PS.captureEffect(point.col, point.row, stoneAt(point.col, point.row), time));
-        announce("Stone taken off the free point.");
-        return updateCaption();
-      }
-      free.add(key);
-      effects.push(PS.placeEffect(point.col, point.row, stoneAt(point.col, point.row), time));
-      announce("Stone played on a free point. It changes nothing.");
-      return updateCaption();
-    }
+    if (isFree(point.col, point.row)) return announce(NOTHING); // only the keyboard comes by here: no stone
     if (point.row === MODE_ROW) {
       const m = modeAt(point.col);
       if (!m) return;
@@ -494,14 +482,13 @@
   wrap.addEventListener("pointerleave", () => { pointerOn = false; refreshSign(); });
   new MutationObserver(refreshSign).observe(captionEl, { childList: true, characterData: true, subtree: true }); // an islet writes the caption itself
 
+  const NOTHING = "Nothing to play on this point. Stones go on a bot's seat, Start, a scoring mode or a board size.";
   function updateCaption() {
     let text;
     const p = keyboard ? cursor : hover;
     if (message && now() < messageUntil) text = message;
     else if (p && p.row === START_ROW && p.col === START_COL) text = startText();
-    else if (p && isFree(p.col, p.row)) text = free.has(`${p.col},${p.row}`)
-      ? "A free point with a stone on it: play on it again to take it off. It changes nothing."
-      : "A free point: play a stone here for fun. It changes nothing; play on it again to take it off.";
+    else if (p && isFree(p.col, p.row)) text = NOTHING;
     else if (p && p.row === SIZE_ROW) text = sizeText(sizeAt(p.col));
     else if (p && p.row === MODE_ROW) text = modeText(modeAt(p.col));
     else if (p) {
@@ -551,10 +538,6 @@
     if (picked) stones.push({ col: picked.col, row: picked.row });
     const pickedMode = MODES.find((m) => m.mode === scoringPick());
     if (pickedMode) stones.push({ col: pickedMode.col, row: pickedMode.row });
-    for (const key of free) {
-      const [col, row] = key.split(",").map(Number);
-      stones.push({ col, row });
-    }
     for (const s of stones) {
       if (!busy.has(`${s.col},${s.row}`)) surf.blitCentered(G.stoneSprite(stoneAt(s.col, s.row)), px(s.col) + 1, py(s.row) + 1, { color: K, coverage: 0.5 });
     }
@@ -579,7 +562,7 @@
     const p = keyboard ? cursor : hover;
     if (p) {
       const col = p.col;
-      const taken = isFree(col, p.row) ? free.has(`${col},${p.row}`)
+      const taken = isFree(col, p.row) ? true // nothing to play: no hover stone, only the keyboard's reticle
         : p.row < SEATS ? seated[botOf(col)].includes(p.row)
         : p.row === MODE_ROW ? !!pickedMode && pickedMode.col === col
         : p.row === SIZE_ROW ? !!picked && picked.col === col
@@ -671,7 +654,7 @@
     const rect = canvas.getBoundingClientRect();
     const nx = ((evt.clientX - rect.left) * W) / rect.width, ny = ((evt.clientY - rect.top) * H) / rect.height;
     const col = Math.round((nx - gridX) / SP), row = Math.round((ny - gridY) / SP);
-    if (col < 0 || col >= COLS || row < 0 || row >= ROWS || (row === SIZE_ROW && !sizeAt(col)) || (row === MODE_ROW && !modeAt(col))) return null;
+    if (col < 0 || col >= COLS || row < 0 || row >= ROWS || isFree(col, row) || (row === SIZE_ROW && !sizeAt(col)) || (row === MODE_ROW && !modeAt(col))) return null;
     if (Math.abs(nx - px(col)) > SP / 2 || Math.abs(ny - py(row)) > SP / 2) return null;
     return { col, row };
   }
@@ -699,7 +682,7 @@
     if (move) {
       evt.preventDefault();
       keyboard = true;
-      const row = Math.max(0, Math.min(FREE_ROW, cursor.row + move[1]));
+      const row = Math.max(0, Math.min(SIZE_ROW, cursor.row + move[1])); // the last row offers nothing: out of reach
       let col = move[0] ? Math.max(0, Math.min(COLS - 1, cursor.col + move[0])) : homeCol;
       const line = row === SIZE_ROW ? SIZE_POINTS : row === MODE_ROW ? MODES : null;
       if (line) {
