@@ -3,8 +3,8 @@ import path from "path";
 import express from "express";
 import { matchMaker, Server } from "colyseus";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { findRoomForKey, GoDebugRoom, GoRoom } from "./rooms/GoRoom";
-import { listTables, startedTables, summarizeTables } from "./rooms/tables";
+import { findRoomForKey, GoDebugRoom, GoRoom, tablesForKey } from "./rooms/GoRoom";
+import { inviteListing, listTables, startedTables, summarizeTables } from "./rooms/tables";
 import { deleteSnapshot, loadSnapshots, queueRestore } from "./state/persist";
 import { historyRoutes } from "./history/routes";
 import { historyStore } from "./history/store";
@@ -62,11 +62,14 @@ app.get("/healthz", (_req, res) => res.status(200).set("X-Pid", String(process.p
 // Who is waiting right now (rooms/tables.ts): public go_custom tables with a person
 // at them and a seat free, counted per board size for the presence line, and one
 // by one with their seats for the lobby islands; plus the tables that just started.
-app.get("/tables", async (_req, res) => {
+// Private tables are left out, except the one an invitation link asks for.
+app.get("/tables", async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
     const rooms = await matchMaker.query({ name: "go_custom", locked: false });
-    res.json({ tables: summarizeTables(rooms), rooms: listTables(rooms), started: startedTables.list() });
+    // ?invite=<roomId>: the invitation link's own private table joins the islets, for that link only.
+    const invite = typeof req.query.invite === "string" ? inviteListing(rooms, req.query.invite.slice(0, 64)) : [];
+    res.json({ tables: summarizeTables(rooms), rooms: [...listTables(rooms), ...invite], started: startedTables.list() });
   } catch (err) {
     console.error("/tables: could not list the rooms:", err);
     res.status(503).json({ error: "The server can't say who is waiting right now." });
@@ -85,7 +88,9 @@ app.post("/rejoin", async (req, res) => {
   const ip = addressOf(req);
   if (!rejoinAllowed(ip)) return res.status(429).set("Retry-After", "6").json({ error: "Too many tries: wait a few seconds." });
   const key = typeof req.body?.playerKey === "string" ? req.body.playerKey.slice(0, 64) : "";
-  const room = key ? findRoomForKey(key) : undefined;
+  // A key may sit at several games: roomId asks for one of them; without it, the one it sat down at last.
+  const roomId = typeof req.body?.roomId === "string" ? req.body.roomId.slice(0, 64) : undefined;
+  const room = key ? findRoomForKey(key, roomId) : undefined;
   if (!room) return res.status(404).json({ error: "no game to rejoin" });
   // The same address caps as a matchmake call (GoRoom.onAuth); the address rides
   // along as the seat's auth data, so the room counts the socket.
@@ -98,6 +103,25 @@ app.post("/rejoin", async (req, res) => {
     console.error(`/rejoin: could not reserve a seat in ${room.roomId}:`, err); // the detail stays in the log
     res.status(409).json({ error: "That seat can't be handed back right now. Try again in a moment." });
   }
+});
+
+// "Your tables" on the home screen: every game under way this browser's key sits at, with whose
+// turn it is. The home screen asks every 12 s; a budget of its own, so it never eats /rejoin's.
+const MY_TABLES_PER_MINUTE = 20;
+const myTablesBuckets = new Map<string, TokenBucket>();
+function myTablesAllowed(ip: string): boolean {
+  let bucket = myTablesBuckets.get(ip);
+  if (!bucket) {
+    if (myTablesBuckets.size >= 10_000) myTablesBuckets.clear();
+    myTablesBuckets.set(ip, (bucket = new TokenBucket(MY_TABLES_PER_MINUTE / 60, MY_TABLES_PER_MINUTE)));
+  }
+  return bucket.take();
+}
+app.post("/my-tables", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!myTablesAllowed(addressOf(req))) return res.status(429).set("Retry-After", "6").json({ error: "Too many tries: wait a few seconds." });
+  const key = typeof req.body?.playerKey === "string" ? req.body.playerKey.slice(0, 64) : "";
+  res.json({ tables: tablesForKey(key) });
 });
 
 const httpServer = http.createServer(app);

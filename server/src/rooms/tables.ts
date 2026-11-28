@@ -96,6 +96,20 @@ export function listTables(listings: TableListing[]): Lobby[] {
 }
 
 /**
+ * A private table for its invitation link (GET /tables?invite=<roomId>): the one waiting private
+ * table with that id and a seat free, marked private, or none. Its id is the secret, so asking
+ * for another id shows nothing; it is never counted or listed for anyone else.
+ */
+export function inviteListing(listings: TableListing[], roomId: unknown): (Lobby & { private: true })[] {
+  if (typeof roomId !== "string" || !roomId) return [];
+  const room = listings.find((r) => r.roomId === roomId && r.private === true);
+  if (!room || room.locked || room.clients >= room.maxClients) return [];
+  const size = linesOf(room); // the lines on its board, a "?" table's drawn size included
+  if (size === null) return [];
+  return [{ roomId, size, seats: seatsOf(room), private: true }];
+}
+
+/**
  * Tables whose game just started, for a few seconds: a lobby leaves the
  * listing when it locks, and also when its last person leaves. The home
  * screen polls, so this is how it tells the two apart (its islet sinks with

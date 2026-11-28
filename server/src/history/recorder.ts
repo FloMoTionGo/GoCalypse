@@ -46,6 +46,7 @@ export interface GameSummary {
   outcome: Outcome;
   turns: number;
   players: PlayerRecord[];
+  private?: true; // a private table's game: kept, and opened by its id, but never on the public list
 }
 
 export interface GameRecord extends GameSummary {
@@ -60,6 +61,7 @@ export interface RecorderSave {
   size: number;
   startedAt: number;
   frames: Frame[];
+  private?: boolean;
   seq?: number; // GoState.action.seq at the last frame, so a restored room doesn't record that action twice
 }
 
@@ -86,16 +88,18 @@ export class GameRecorder {
   readonly room: string;
   readonly size: number;
   readonly startedAt: number;
+  readonly private: boolean;
   private frames: Frame[] = [];
   private board: number[]; // the board as of the last frame
   private lastEvent: string | null = null;
   private lastSeq: number | null = null;
 
-  constructor(opts: { id?: string; room: string; size: number; startedAt?: number }) {
+  constructor(opts: { id?: string; room: string; size: number; startedAt?: number; private?: boolean }) {
     this.id = opts.id ?? newId();
     this.room = opts.room;
     this.size = opts.size;
     this.startedAt = opts.startedAt ?? Date.now();
+    this.private = opts.private === true;
     this.board = new Array<number>(this.size * this.size).fill(0);
   }
 
@@ -113,6 +117,7 @@ export class GameRecorder {
   save(): RecorderSave {
     const saved: RecorderSave = { id: this.id, room: this.room, size: this.size, startedAt: this.startedAt, frames: this.frames };
     if (this.lastSeq !== null) saved.seq = this.lastSeq;
+    if (this.private) saved.private = true;
     return saved;
   }
 
@@ -172,6 +177,7 @@ export class GameRecorder {
       })),
       frames: this.frames,
     };
+    if (this.private) record.private = true;
     if (scored) {
       record.territory = { base: Array.from(state.baseTerritoryOwner), pattern: Array.from(state.patternTerritoryOwner) };
     }

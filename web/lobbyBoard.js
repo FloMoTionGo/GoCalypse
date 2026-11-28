@@ -1,17 +1,19 @@
 // GoCalypse lobby board: the home screen's bot menu and Join button, played as
 // a Go board on a grassy island in the logo's lantern river. Each bot kind is a
-// column, three on each side of a free middle one, marked by its initial in the
+// column, three on each side of a free middle one (and a free column at each edge), marked by its initial in the
 // top frame like a board's coordinates (hover them for the bot's name and what it
 // does), with its Night Market appetite as lanterns under them. Each row is a
 // seat, P2 to P4, in the left frame (you are P1, on the nameplate): a black stone
 // seats that column's bot there, a white stone captures it again. The board is
-// 7 x 7, and Start is its tengen: a black stone there joins. The line under Start
+// 9 x 9, and Start is its tengen: a black stone there joins. The line under Start
 // holds the scoring modes and the one under that the board sizes, 9, 13, 19 and
 // 25, both mirrored round the centre column: a black stone on either picks one.
 // Between 13 and 19, on the centre column, is "?": a table whose size the server
-// draws, 14 to 18 lines.
-// The points left over offer nothing (the middle column's seat points, the Start
-// row beside Start, the last row): no stone can be played there, and the pointer
+// draws, 14 to 18 lines. Under the sizes is the Table line: a door for a table
+// anyone may join, a key for a private one reached by its invitation link.
+// The points left over offer nothing (the free columns' seat points, the line over
+// Start, the Start row beside Start, the Table line off its door and key, the last
+// row): no stone can be played there, and the pointer
 // finds nothing on them.
 // Every point wears its own two-look stone, drawn from the tengen outwards by
 // lobbyStones.js; an option's empty point shows it as the game's hover stone, a
@@ -64,18 +66,21 @@
   // placement / capture effects fit as they are.
   // ---------------------------------------------------------------------------
   const SP = PS.SPACING;
+  // 9 x 9 (tasks/2026-11-28_lobby_modes): square, with Start on the tengen, and room for the Table line.
   const SEATS = MAX_BOTS; // one row per seat a bot can take: Player 2 to 4
-  const COLS = BOT_OPTIONS.length + 1; // one column per bot kind, and a free one in the middle: an odd count, so the board has a centre
-  const ROWS = SEATS + 4; // the seats, Start, the scoring modes, the board sizes, then a free row
+  const HALF = BOT_OPTIONS.length >> 1; // bots on each side of the middle column
+  const COLS = BOT_OPTIONS.length + 3; // one column per bot kind, a free one in the middle and one at each edge: as many as the rows
+  const ROWS = SEATS + 6; // the seats, a free line, Start, the scoring modes, the board sizes, the table, then a free row
   const FREE_COL = COLS >> 1; // the middle column: three bots on each side of it
-  const START_ROW = SEATS, START_COL = FREE_COL; // Start is the tengen
-  const FREE_ROW = ROWS - 1; // plain points at the bottom: it makes the row count odd too
-  const MODE_ROW = SEATS + 1, SIZE_ROW = SEATS + 2;
-  /** A bot's column (its place in BOT_OPTIONS, stepping over the free column), and a column's bot (-1 for the free one). */
-  const colOf = (bot) => (bot < FREE_COL ? bot : bot + 1);
-  const botOf = (col) => (col === FREE_COL ? -1 : col < FREE_COL ? col : col - 1);
-  /** A point that offers nothing and takes no stone: the last row, the middle column's seat points, the Start row beside Start. */
-  const isFree = (col, row) => row === FREE_ROW || (row === START_ROW && col !== START_COL) || (row < SEATS && col === FREE_COL);
+  const GAP_ROW = SEATS; // a free line between the seats and Start
+  const START_ROW = SEATS + 1, START_COL = FREE_COL; // Start is the tengen
+  const FREE_ROW = ROWS - 1; // plain points at the bottom
+  const MODE_ROW = START_ROW + 1, SIZE_ROW = START_ROW + 2, TABLE_ROW = START_ROW + 3;
+  /** A bot's column (its place in BOT_OPTIONS, past the edge column and stepping over the middle one), and a column's bot (-1 for a free one). */
+  const colOf = (bot) => (bot < HALF ? bot + 1 : bot + 2);
+  const botOf = (col) => (col >= 1 && col <= HALF ? col - 1 : col > FREE_COL && col < COLS - 1 ? col - 2 : -1);
+  /** A point that offers nothing and takes no stone: the last row, the line over Start, the free columns' seat points, the Start row beside Start, the Table line off its door and key. */
+  const isFree = (col, row) => row === FREE_ROW || row === GAP_ROW || (row === START_ROW && col !== START_COL) || (row < SEATS && botOf(col) < 0) || (row === TABLE_ROW && !tableAt(col));
   // One stone for every point, drawn once from the tengen outwards.
   const grown = LS.growStones({ cols: COLS, rows: ROWS });
   const stoneAt = (col, row) => grown.grid[row][col];
@@ -93,8 +98,23 @@
   const sizeFont = (s) => (s.label ? G.FONT_BIG : G.FONT_SMALL); // the small font has digits only
   const sizeName = (s) => (s === RANDOM ? "Random board" : `${s.size}×${s.size} board`);
   const modeAt = (col) => MODES.find((m) => m.col === col);
+  // The Table line (tasks/2026-11-28_lobby_modes): a door for a table anyone may join, a key for a
+  // private one, right of the centre. main.js keeps the pick (privatePicked / setPrivatePick).
+  const DOOR = [".#####.", "#.....#", "#.....#", "#.....#", "#...#.#", "#.....#", "#.....#", "#.....#", "#######"];
+  const KEY = [".##........", "#..#.......", "#..########", "#..#...#.#.", ".##........"];
+  const TABLE = [
+    { key: "open", priv: false, icon: DOOR, name: "Open table", text: "it shows as an island on the river, and anyone may sit down" },
+    { key: "private", priv: true, icon: KEY, name: "Private table", text: "off the river: you get a link to pass on, and only those who open it can sit down" },
+  ].map((t, i) => ({ ...t, col: START_COL + 1 + i, row: TABLE_ROW }));
+  const tableAt = (col) => TABLE.find((t) => t.col === col);
+  const tablePicked = (t) => t.priv === privatePicked();
+  /** Draws a mark from rows of "#", centred on (cx, cy). */
+  function drawMark(s, rows, cx, cy, color) {
+    const x0 = cx - (rows[0].length >> 1), y0 = cy - (rows.length >> 1);
+    rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "#") s.set(x0 + i, y0 + j, color); });
+  }
   const KAYA_MARGIN = 6;
-  const FRAME_TOP = 38, FRAME_LEFT = 38, FRAME_RIGHT = 16, FRAME_BOTTOM = 2; // the top holds your nameplate, then the bot initials and lamps; the bottom is thin, so the seven-column island is no taller than the six-column one was
+  const FRAME_TOP = 38, FRAME_LEFT = 34, FRAME_RIGHT = 12, FRAME_BOTTOM = 2; // the top holds your nameplate, then the bot initials and lamps; the bottom is thin, to keep the island low
   const FRONT = 5; // the deck's front face
   const CLIFF = 3; // earth face under the island's near shore
 
@@ -106,6 +126,10 @@
   // Low sines make the outline wonky, a headland (bottom left, with the stone
   // lantern) and a cove (top right) break the box; teeth of random height make
   // the shore jagged.
+  // The nine-line board is bigger than the seven-line one was: the grass round the deck is this
+  // much narrower, so the home screen keeps its scale on a big window and the narrowest river
+  // still has water beside the island for the sign and a lobby islet.
+  const SHORE_SQUASH = 2.2;
   const bump = (a, at, width) => { const d = Math.atan2(Math.sin(a - at), Math.cos(a - at)) / width; return Math.exp(-d * d); };
   function shoreMargin(x, y) {
     const a = Math.atan2(y - deckH / 2, x - boardW / 2);
@@ -118,7 +142,7 @@
   function landRel(x, y) {
     const dx = x < 0 ? -x : x >= boardW ? x - boardW + 1 : 0;
     const dy = y < 0 ? -y : y >= deckH ? y - deckH + 1 : 0;
-    return Math.hypot(dx, dy) < shoreMargin(x, y);
+    return Math.hypot(dx * SHORE_SQUASH, dy * SHORE_SQUASH) < shoreMargin(x, y);
   }
   // Canvas = the island's bounding box, cliff included.
   let minX = 0, minY = 0, maxX = boardW - 1, maxY = deckH - 1;
@@ -285,6 +309,11 @@
       base.rect(px(m.col) - (w >> 1) - 1, py(m.row) - 4, w + 2, 8, A);
       G.drawText(base, G.FONT_BIG, m.label, px(m.col) - (w >> 1), py(m.row) - 3, K);
     }
+    for (const tb of TABLE) { // the door and the key, in the board's ink on bare kaya
+      const w = tb.icon[0].length, h = tb.icon.length;
+      base.rect(px(tb.col) - (w >> 1) - 1, py(tb.row) - (h >> 1) - 1, w + 2, h + 2, A);
+      drawMark(base, tb.icon, px(tb.col), py(tb.row), K);
+    }
     // Lamps in the top frame, three under each bot's initials: how much of the Night Market it uses.
     BOT_OPTIONS.forEach((o, c) => {
       for (let i = 0; i < 3; i++) {
@@ -346,8 +375,8 @@
   let startStone = false, startAt = 0;
   let effects = [];
   let hover = null; // {col, row} under the pointer
-  let cursor = { col: 0, row: 0 }; // keyboard point, shown while the board has focus
-  let homeCol = 0; // the column the keyboard last chose: up and down keep to it, past the lines that have no point there
+  let cursor = { col: colOf(0), row: 0 }; // keyboard point, shown while the board has focus; the edge columns offer nothing, and it never goes there
+  let homeCol = colOf(0); // the column the keyboard last chose: up and down keep to it, past the lines that have no point there
   let keyboard = false;
   let message = null, messageUntil = 0;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -408,6 +437,16 @@
       announce(`${sizeName(s)} picked.`);
       return updateCaption();
     }
+    if (point.row === TABLE_ROW) {
+      const tb = tableAt(point.col);
+      if (!tb) return;
+      if (color === "white") return say("Play a black stone on the door or the key to pick who may sit down at the next table.");
+      if (tablePicked(tb)) return say(`${tb.name} is picked already.`);
+      setPrivatePick(tb.priv);
+      effects.push(PS.placeEffect(tb.col, tb.row, stoneAt(tb.col, tb.row), time));
+      announce(`${tb.name} picked.`);
+      return updateCaption();
+    }
     if (point.row === START_ROW) {
       if (color === "white") return say("A white stone takes a bot off. Play black on Start to begin.");
       if (joinButton.disabled || startStone) return say(lobbyStatus.textContent || "Hold on a moment...");
@@ -446,6 +485,7 @@
   function startText() {
     const n = pickedTotal(), size = boardSizePick();
     const board = size === 13 ? "" : size === RANDOM.size ? " on a board of a random size" : ` on a ${size}×${size} board`;
+    if (privatePicked()) return `Start: play a black stone here to open a private table${board}${n ? ` with ${n} bot${n === 1 ? "" : "s"}` : ""}. You get a link to pass on.`;
     if (n === 0) return `Start: play a black stone here to join a table with other players${board}.`;
     const open = 3 - n; // four seats, one of them yours
     return `Start with ${n} bot${n === 1 ? "" : "s"}${board}: play a black stone here.` +
@@ -461,6 +501,10 @@
   function sizeText(s) {
     const picked = s.size === boardSizePick() ? " (picked)" : ": play a black stone here to pick it";
     return `${sizeName(s)}${picked}. ${SIZE_TEXT[s.size][0].toUpperCase()}${SIZE_TEXT[s.size].slice(1)}.`;
+  }
+  function tableText(tb) {
+    const picked = tablePicked(tb) ? " (picked)" : ": play a black stone here to pick it";
+    return `${tb.name}${picked}. ${tb.text[0].toUpperCase()}${tb.text.slice(1)}.`;
   }
   function modeText(m) {
     const picked = m.mode === scoringPick() ? " (picked)" : ": play a black stone here to pick it";
@@ -482,13 +526,14 @@
   wrap.addEventListener("pointerleave", () => { pointerOn = false; refreshSign(); });
   new MutationObserver(refreshSign).observe(captionEl, { childList: true, characterData: true, subtree: true }); // an islet writes the caption itself
 
-  const NOTHING = "Nothing to play on this point. Stones go on a bot's seat, Start, a scoring mode or a board size.";
+  const NOTHING = "Nothing to play on this point. Stones go on a bot's seat, Start, a scoring mode, a board size, or the door or key.";
   function updateCaption() {
     let text;
     const p = keyboard ? cursor : hover;
     if (message && now() < messageUntil) text = message;
     else if (p && p.row === START_ROW && p.col === START_COL) text = startText();
     else if (p && isFree(p.col, p.row)) text = NOTHING;
+    else if (p && p.row === TABLE_ROW) text = tableText(tableAt(p.col));
     else if (p && p.row === SIZE_ROW) text = sizeText(sizeAt(p.col));
     else if (p && p.row === MODE_ROW) text = modeText(modeAt(p.col));
     else if (p) {
@@ -538,6 +583,8 @@
     if (picked) stones.push({ col: picked.col, row: picked.row });
     const pickedMode = MODES.find((m) => m.mode === scoringPick());
     if (pickedMode) stones.push({ col: pickedMode.col, row: pickedMode.row });
+    const pickedTable = TABLE.find(tablePicked);
+    if (pickedTable) stones.push({ col: pickedTable.col, row: pickedTable.row });
     for (const s of stones) {
       if (!busy.has(`${s.col},${s.row}`)) surf.blitCentered(G.stoneSprite(stoneAt(s.col, s.row)), px(s.col) + 1, py(s.row) + 1, { color: K, coverage: 0.5 });
     }
@@ -556,6 +603,18 @@
       const w = G.textWidth(G.FONT_BIG, pickedMode.label);
       inkText(G.FONT_BIG, pickedMode.label, px(pickedMode.col) - (w >> 1), py(pickedMode.row) - 3);
     }
+    // The picked door or key keeps its size on its stone (no ink edge, which would make it a pixel
+    // bigger all round): cream on the stone's dark parts, ink on its light ones.
+    if (pickedTable && !busy.has(`${pickedTable.col},${pickedTable.row}`)) {
+      const rows = pickedTable.icon, x0 = px(pickedTable.col) - (rows[0].length >> 1), y0 = py(pickedTable.row) - (rows.length >> 1);
+      rows.forEach((r, j) => {
+        for (let i = 0; i < r.length; i++) {
+          if (r[i] !== "#" || !inside(x0 + i, y0 + j)) continue;
+          const under = surf.px[idx(x0 + i, y0 + j)];
+          surf.set(x0 + i, y0 + j, under === C || under === A ? K : C);
+        }
+      });
+    }
 
     // the point under the pointer (or the keyboard cursor): its own stone as the game's hover stone over an
     // empty point; over a placed stone nothing at all
@@ -564,6 +623,7 @@
       const col = p.col;
       const taken = isFree(col, p.row) ? true // nothing to play: no hover stone, only the keyboard's reticle
         : p.row < SEATS ? seated[botOf(col)].includes(p.row)
+        : p.row === TABLE_ROW ? !!pickedTable && pickedTable.col === col
         : p.row === MODE_ROW ? !!pickedMode && pickedMode.col === col
         : p.row === SIZE_ROW ? !!picked && picked.col === col
         : startStone;
@@ -639,6 +699,7 @@
   addLabel("Start", START_ROW, py(START_ROW) + 0.5, "start");
   addLabel("Scoring", MODE_ROW, py(MODE_ROW) + 0.5, "start");
   addLabel("Size", SIZE_ROW, py(SIZE_ROW) + 0.5, "start");
+  addLabel("Table", TABLE_ROW, py(TABLE_ROW) + 0.5, "start");
   addLabel("P1", null, PLATE.y + PLATE.h / 2, "name");
   Object.assign(plateEl.style, {
     left: `${(PLATE.x / W) * 100}%`,
@@ -682,9 +743,10 @@
     if (move) {
       evt.preventDefault();
       keyboard = true;
-      const row = Math.max(0, Math.min(SIZE_ROW, cursor.row + move[1])); // the last row offers nothing: out of reach
-      let col = move[0] ? Math.max(0, Math.min(COLS - 1, cursor.col + move[0])) : homeCol;
-      const line = row === SIZE_ROW ? SIZE_POINTS : row === MODE_ROW ? MODES : null;
+      const row = Math.max(0, Math.min(TABLE_ROW, cursor.row + move[1])); // the last row offers nothing: out of reach
+      message = null; // a new point: its own caption, as under the pointer
+      let col = move[0] ? Math.max(1, Math.min(COLS - 2, cursor.col + move[0])) : homeCol;
+      const line = row === TABLE_ROW ? TABLE : row === SIZE_ROW ? SIZE_POINTS : row === MODE_ROW ? MODES : null;
       if (line) {
         // Only its own points are on this line: step along them, or come to the nearest.
         const at = line.findIndex((s) => s.col === cursor.col && cursor.row === row);
@@ -713,7 +775,7 @@
   // lobbyIslets.js hands the caption back with refreshCaption once the pointer leaves an islet.
   const solid = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) solid[i] = region[i] !== R_NONE ? 1 : 0;
-  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, startCol: START_COL, freeRow: FREE_ROW, freeCol: FREE_COL, colOf, tengen: grown.tengen, stoneAt, sizes: SIZES, random: RANDOM, refreshCaption: updateCaption, holdSign: (on) => { held = !!on; refreshSign(); } };
+  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, startCol: START_COL, freeRow: FREE_ROW, freeCol: FREE_COL, colOf, tengen: grown.tengen, stoneAt, sizes: SIZES, random: RANDOM, table: TABLE, tableRow: TABLE_ROW, refreshCaption: updateCaption, holdSign: (on) => { held = !!on; refreshSign(); } };
   updateCaption();
 
   function tick() {

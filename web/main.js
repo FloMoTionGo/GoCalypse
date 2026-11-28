@@ -35,6 +35,8 @@ const welcomeCloseButton = document.getElementById("welcome-close");
 const botsButton = document.getElementById("bots-button");
 const passButton = document.getElementById("pass-button");
 const resultButton = document.getElementById("result-button");
+const inviteButton = document.getElementById("invite-button"); // a private table's link to pass on (tasks/2026-11-28_lobby_modes)
+const inviteDialogEl = document.getElementById("invite-dialog");
 const resultEl = document.getElementById("result");
 const resultCloseButton = document.getElementById("result-close");
 const welcomeBotsEl = document.getElementById("welcome-bots");
@@ -383,9 +385,7 @@ leaveDialogEl.addEventListener("click", (evt) => {
 document.getElementById("leave-confirm").addEventListener("click", () => {
   leaveDialogEl.close();
   leaving = true;
-  try {
-    sessionStorage.removeItem(playerKeyStore());
-  } catch {}
+  forgetTabTable(); // the key stays: it may sit at other tables (Your tables)
   if (room) room.leave(true);
 });
 resultButton.addEventListener("click", () => lastState && openResult(lastState));
@@ -406,12 +406,13 @@ welcomeEl.addEventListener("contextmenu", (evt) => {
 welcomeEl.addEventListener("close", markWelcomeSeen); // also fires for Esc
 requestAnimationFrame(frame);
 
-// A secret this tab keeps (it survives a refresh, not closing the tab) and shows
-// the server on every join. The server ties it to the seat, so a dropped
-// connection or a restarted server can hand the same seat back (see /rejoin in
-// server/src/index.ts). One secret per server host: a link naming another server
-// (#server=) gets a key of its own and never sees the usual server's. Debug
-// panels share one origin, hence the name in the key.
+// A secret this browser keeps (localStorage: it outlives the tab) and shows the
+// server on every join. The server ties it to the seat, so a dropped connection,
+// a restarted server or a closed tab can hand the same seat back (see /rejoin in
+// server/src/index.ts); one key may sit at several tables (Your tables). One
+// secret per server host: a link naming another server (#server=) gets a key of
+// its own and never sees the usual server's. Debug panels share one origin, hence
+// the name in the key.
 function playerKeyStore() {
   return `gocalypse.playerKey.${serverHost(serverEndpoint())}.${hashParams.get("name") || ""}`;
 }
@@ -428,8 +429,8 @@ function newKey() {
 function playerKey() {
   const store = playerKeyStore();
   try {
-    let key = sessionStorage.getItem(store);
-    if (!key) sessionStorage.setItem(store, (key = newKey()));
+    let key = localStorage.getItem(store);
+    if (!key) localStorage.setItem(store, (key = newKey()));
     return key;
   } catch {
     if (!memoryKeys.has(store)) memoryKeys.set(store, newKey()); // storage blocked: rejoin works until refresh
@@ -439,6 +440,71 @@ function playerKey() {
 
 function serverEndpoint() {
   return serverInput.value.trim() || "ws://localhost:2567";
+}
+
+// The table this tab sits at (sessionStorage: a refresh keeps it, a new tab has none), so a
+// reload sits back down at it, while a new tab of the same browser lists the browser's games
+// under Your tables instead of taking one over.
+const tabTableStore = () => `${playerKeyStore()}.atTable`;
+function tabTable() {
+  try {
+    return sessionStorage.getItem(tabTableStore()) || null;
+  } catch {
+    return memoryKeys.get(tabTableStore()) || null;
+  }
+}
+function rememberTabTable(roomId) {
+  try {
+    sessionStorage.setItem(tabTableStore(), roomId);
+  } catch {
+    memoryKeys.set(tabTableStore(), roomId);
+  }
+}
+function forgetTabTable() {
+  try {
+    sessionStorage.removeItem(tabTableStore());
+  } catch {
+    memoryKeys.delete(tabTableStore());
+  }
+}
+
+// An invitation link (#table=<roomId>, tasks/2026-11-28_lobby_modes): a private table's id. While
+// the server lists it, its islet is on the river and Play joins it; once it has started or
+// closed, the home screen says so and Play opens a table as usual.
+let inviteId = /^[\w-]{1,64}$/.test(hashParams.get("table") || "") ? hashParams.get("table") : null;
+let inviteFound = false; // the server listed it at the last answer
+let inviteNote = ""; // what the status line says about it, while nothing else is said there
+/** Whether Play joins the invitation. */
+function inviteOpen() {
+  return !!inviteId && inviteFound;
+}
+/** Takes #table= off the address once it is used or gone, so a reload doesn't ask again. */
+function dropInvite() {
+  inviteId = null;
+  inviteFound = false;
+  hashParams.delete("table");
+  try {
+    history.replaceState(null, "", `${location.pathname}${location.search}${hashParams.toString() ? `#${hashParams}` : ""}`);
+  } catch (err) {
+    console.warn("GoCalypse: could not take the invitation off the address", err); // a reload then asks about it once more
+  }
+}
+/** The link to pass on for this private table: this page, the server when it isn't the usual one, and the table. */
+function inviteLink(roomId) {
+  const hash = new URLSearchParams();
+  if (serverEndpoint() !== DEFAULT_SERVER) hash.set("server", serverEndpoint());
+  hash.set("table", roomId);
+  return `${location.origin}${location.pathname}#${hash}`;
+}
+
+// The key on the lobby board (tasks/2026-11-28_lobby_modes): the next table opened is private.
+let privatePick = false;
+function setPrivatePick(on) {
+  privatePick = !!on;
+  renderLobbyBots();
+}
+function privatePicked() {
+  return privatePick;
 }
 
 /** The host of an endpoint, as the key's name and the footer use it: "gocalypse.fly.dev", "127.0.0.1:2567". */
@@ -476,17 +542,86 @@ async function pollTables() {
   if (lobbyEl.hidden || document.hidden) return; // nothing to tell; showGame and visibilitychange ask again
   let lobbies = null, started = null; // each open lobby and the just started, for the lobby islands (lobbyIslets.js)
   try {
-    const res = await fetch(`${serverEndpoint().replace(/^ws/, "http")}/tables`);
+    const invite = inviteId ? `?invite=${encodeURIComponent(inviteId)}` : "";
+    const res = await fetch(`${serverEndpoint().replace(/^ws/, "http")}/tables${invite}`);
     if (!res.ok) throw new Error(`the server answered ${res.status}`);
     const body = await res.json();
     tablesWaiting = body.tables || [];
     ({ rooms: lobbies, started } = body); // an older server sends neither: no islets
+    if (inviteId) noteInvite(Array.isArray(lobbies) && lobbies.some((r) => r && r.roomId === inviteId));
   } catch {
     tablesWaiting = null; // an old server, or none: the line stays away rather than guessing
   }
   renderPresence();
   if (window.GoLobbyIslets) window.GoLobbyIslets.sync(lobbies, started);
+  if (tablesPolls++ % MY_TABLES_EVERY === 0) pollMyTables();
   tablesTimer = setTimeout(pollTables, TABLES_EVERY);
+}
+let tablesPolls = 0;
+
+/** What the server said about the invitation: listed (Play joins it), or gone (say so, and let it go). */
+function noteInvite(listed) {
+  inviteFound = listed;
+  if (listed) inviteNote = "You are invited to a private table: its island is on the river, and Play sits you down at it.";
+  else {
+    inviteNote = "That invitation's table has started or closed. Play opens a table as usual.";
+    dropInvite();
+  }
+  if (!joinButton.disabled && (!lobbyStatus.textContent || /invit/i.test(lobbyStatus.textContent))) setLobbyStatus(inviteNote, false);
+  renderLobbyBots();
+}
+
+// Your tables (tasks/2026-11-28_lobby_modes): every game under way this browser's key sits at,
+// from POST /my-tables, every third poll of /tables (it shares /rejoin's budget on the server).
+const yourTablesEl = document.getElementById("your-tables");
+const MY_TABLES_EVERY = 3;
+async function pollMyTables() {
+  let tables = null;
+  try {
+    const res = await fetch(`${serverEndpoint().replace(/^ws/, "http")}/my-tables`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerKey: playerKey() }),
+    });
+    if (res.ok) tables = (await res.json()).tables;
+  } catch {
+    // No answer: the line keeps what it had.
+    return;
+  }
+  renderYourTables(Array.isArray(tables) ? tables : []);
+}
+function renderYourTables(tables) {
+  if (!yourTablesEl) return;
+  yourTablesEl.replaceChildren();
+  yourTablesEl.hidden = !tables.length;
+  if (!tables.length) return;
+  yourTablesEl.append("Your tables: ");
+  tables.forEach((t, i) => {
+    if (i) yourTablesEl.append(" · ");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "link-button";
+    const size = Number.isInteger(t.size) ? `${t.size}×${t.size}` : "a table";
+    b.textContent = `${size}${t.private ? " · private" : ""} · ${t.yourTurn ? "your move" : `${t.turn} to move`}`;
+    b.title = "Sit back down at this game";
+    b.addEventListener("click", () => backToTable(t.roomId));
+    yourTablesEl.append(b);
+  });
+}
+/** A Your tables button: that game's seat, through /rejoin with its room id. */
+async function backToTable(roomId) {
+  if (joinButton.disabled) return;
+  joinButton.disabled = true;
+  setLobbyStatus("Sitting back down...", false);
+  try {
+    if (await rejoin(roomId)) return;
+    setLobbyStatus("That game is over, or your seat went to a lantern keeper.", true);
+  } catch (err) {
+    console.error(err);
+    setLobbyStatus(GoErrorCopy.joinFailed(err, typedServerHost(), { lobby: true }), true);
+  }
+  joinButton.disabled = false;
+  pollMyTables();
 }
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) pollTables();
@@ -523,12 +658,12 @@ function renderPresence() {
  * Asks the server for this tab's seat in a game under way and sits back down.
  * False when there is no such game; throws when the server can't be reached.
  */
-async function rejoin() {
+async function rejoin(roomId) {
   const endpoint = serverEndpoint();
   const res = await fetch(`${endpoint.replace(/^ws/, "http")}/rejoin`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ playerKey: playerKey() }),
+    body: JSON.stringify(roomId ? { playerKey: playerKey(), roomId } : { playerKey: playerKey() }),
   });
   if (res.status === 404) return false;
   if (!res.ok) throw Object.assign(new Error(`your seat could not be handed back (${res.status}); try again in a moment`), { status: res.status });
@@ -537,12 +672,12 @@ async function rejoin() {
 }
 
 /** After an unexpected disconnect: keeps knocking (a restarting server takes a few seconds to wake). */
-async function rejoinAfterDrop(inGame) {
+async function rejoinAfterDrop(inGame, roomId) {
   for (let attempt = 0; attempt < 10; attempt++) {
     setLobbyStatus(`Disconnected. Reconnecting... (${attempt + 1}/10)`, true);
     await new Promise((resolve) => setTimeout(resolve, 1500));
     try {
-      if (await rejoin()) return;
+      if (await rejoin(roomId)) return;
       if (!inGame) {
         // The server is back but a lobby doesn't survive a restart: start a new one.
         setLobbyStatus(GoErrorCopy.serverRestarted(), true);
@@ -609,6 +744,7 @@ function attachRoom(joined) {
   const previous = room;
   resetRoomState();
   room = joined;
+  rememberTabTable(joined.roomId);
   if (previous && previous !== joined) previous.leave(true);
   // Every handler checks it still belongs to the room on screen.
   const current = () => room === joined;
@@ -628,11 +764,20 @@ function attachRoom(joined) {
       return;
     }
     const inGame = lastState && lastState.status === "playing";
+    if (code === 4100) {
+      // The same seat was taken up in another tab or window of this browser: it plays from there now.
+      forgetTabTable();
+      showGame(false);
+      joinButton.disabled = false;
+      setLobbyStatus("This table is open in another tab or window now. Your tables lists it, to sit back down here.", false);
+      return;
+    }
+    const left = joined.roomId;
     showGame(false);
     joinButton.disabled = true;
     // 1012 = the server is restarting (Fly stops an idle machine); anything else in a lobby stays manual.
     if (inGame || code === 1012) {
-      rejoinAfterDrop(inGame);
+      rejoinAfterDrop(inGame, left);
     } else {
       console.warn(`GoCalypse: the room closed (close code ${code})`);
       setLobbyStatus(GoErrorCopy.lostInLobby(), true);
@@ -678,15 +823,18 @@ function joinLobby(roomId) {
 async function connect(lobbyId) {
   const endpoint = serverEndpoint();
   const name = nameInput.value.trim();
+  if (!lobbyId && inviteOpen()) lobbyId = inviteId; // Play with an invitation joins it
   const bots = lobbyId ? [] : pickedIds();
+  const opensPrivate = !lobbyId && privatePick;
 
   joinButton.disabled = true;
   setLobbyStatus("Connecting...", false);
 
   try {
-    // A refreshed tab goes back to its game rather than starting a new one.
+    // A refreshed tab goes back to its game rather than starting a new one (only this tab's
+    // table: the browser's other games are on Your tables, never taken over by a Play).
     try {
-      if (await rejoin()) return;
+      if (tabTable() && (await rejoin(tabTable()))) return;
     } catch (err) {
       // The server has our game but refused the seat: joining a new lobby would
       // strand the old seat, which a bot then takes. Anything else: join normally.
@@ -697,10 +845,15 @@ async function connect(lobbyId) {
     const client = new Colyseus.Client(endpoint);
     const options = name ? { name, playerKey: playerKey(), size: boardSize, scoring: scoringMode } : { playerKey: playerKey(), size: boardSize, scoring: scoringMode };
     if (ROOM_NAME === "go_debug" && hashParams.has("nostorm")) options.storms = false; // GoDebugRoom: no storms (tests)
+    if (opensPrivate) options.private = true; // the key on the lobby board: a table of your own, off the river
     // Bringing bots means a table of your own; without them you are matched with
     // whoever is already waiting, or sit down at the lobby island you picked.
     attachRoom(lobbyId ? await client.joinById(lobbyId, options)
-      : bots.length ? await client.create(ROOM_NAME, options) : await client.joinOrCreate(ROOM_NAME, options));
+      : bots.length || opensPrivate ? await client.create(ROOM_NAME, options) : await client.joinOrCreate(ROOM_NAME, options));
+    if (lobbyId && lobbyId === inviteId) {
+      dropInvite();
+      inviteNote = "";
+    }
 
     if (bots.length) room.send("addBots", { ids: bots });
     // The picks were for a table of your own: none of them is left to seat at someone else's lobby.
@@ -712,6 +865,7 @@ async function connect(lobbyId) {
     console.error(err);
     setLobbyStatus(GoErrorCopy.joinFailed(err, typedServerHost(), { lobby: !!lobbyId }), true);
     joinButton.disabled = false;
+    if (lobbyId === inviteId) inviteFound = false; // asked again at the next poll
     if (lobbyId) pollTables(); // that islet is out of date: show the river as it is now
   }
 }
@@ -719,15 +873,17 @@ async function connect(lobbyId) {
 // Opening the page (or refreshing it) in the middle of a game puts you back at
 // the table. Panels that autojoin get the same from connect(). Join waits until
 // the answer is in, or a click could open a second room beside the rejoined one.
+// Only this tab's own table: a new tab of the same browser lists the others under Your tables.
 if (!hashParams.has("autojoin")) {
   joinButton.disabled = true;
   setLobbyStatus("Looking for your game...", false);
-  rejoin()
+  (tabTable() ? rejoin(tabTable()) : Promise.resolve(false))
     .catch(() => false)
     .then((found) => {
       if (!found) {
+        forgetTabTable();
         joinButton.disabled = false;
-        setLobbyStatus("", false);
+        setLobbyStatus(inviteNote, false);
       }
     });
 }
@@ -2009,6 +2165,8 @@ function botMenuAvailable(state) {
 
 function renderBotMenu(state) {
   botsButton.hidden = !botMenuAvailable(state);
+  inviteButton.hidden = !(state && state.private && state.status === "waiting" && myPlayer);
+  if (inviteButton.hidden && inviteDialogEl.open) inviteDialogEl.close();
   if (welcomeEl.open) renderWelcomeBots(state);
 }
 
@@ -2119,6 +2277,9 @@ function renderLobbyBots() {
   const size = boardSize === 13 ? "" : boardSize === RANDOM_SIZE ? " · random size" : ` · ${boardSize}×${boardSize}`; // 13x13 is the table everyone knows
   const waiting = n === 0 && waitingAtPick() ? ` · ${waitingAtPick()} waiting` : ""; // bots mean a table of your own
   joinButton.textContent = (n === 0 ? "Play online" : `Play with ${n} bot${n === 1 ? "" : "s"}`) + size + waiting;
+  // An invitation, or the key on the lobby board (tasks/2026-11-28_lobby_modes), say what Play does instead.
+  if (inviteOpen()) joinButton.textContent = "Join your invitation";
+  else if (privatePick) joinButton.textContent = (n === 0 ? "Open a private table" : `Open a private table with ${n} bot${n === 1 ? "" : "s"}`) + size;
 }
 
 function renderWelcomeBots(state) {
@@ -3775,3 +3936,27 @@ plank(helpButton, "?");
 plank(document.getElementById("leave-button"), G.SPRITES.leaveBoat);
 plank(botsButton, "ADD BOTS");
 plank(resultButton, "RESULTS");
+plank(inviteButton, "INVITE");
+// The invitation link: shown to copy by hand, and put on the clipboard where the browser allows it.
+inviteButton.addEventListener("click", () => {
+  if (!room) return;
+  const linkEl = document.getElementById("invite-link");
+  linkEl.value = inviteLink(room.roomId);
+  document.getElementById("invite-copied").textContent = "";
+  if (!inviteDialogEl.open) inviteDialogEl.showModal();
+  linkEl.select();
+});
+document.getElementById("invite-copy").addEventListener("click", async () => {
+  const linkEl = document.getElementById("invite-link"), note = document.getElementById("invite-copied");
+  linkEl.select();
+  try {
+    await navigator.clipboard.writeText(linkEl.value);
+    note.textContent = "Copied.";
+  } catch {
+    note.textContent = "Select the link and copy it by hand.";
+  }
+});
+document.getElementById("invite-close").addEventListener("click", () => inviteDialogEl.close());
+inviteDialogEl.addEventListener("click", (evt) => {
+  if (evt.target === inviteDialogEl && isOutside(inviteDialogEl, evt)) inviteDialogEl.close();
+});

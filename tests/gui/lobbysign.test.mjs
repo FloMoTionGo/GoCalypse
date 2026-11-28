@@ -66,7 +66,7 @@ test("lobby sign: a board size under the pointer is written on the sign too", as
 });
 
 test("lobby sign: a bot's seat and Start are written on the sign as well", async () => {
-  await over(0, 0);
+  await over(await rig.botCol(0), 0);
   assert.match((await sign()).text, new RegExp(`^${await b.ev("BOT_OPTIONS[0].name")} as Player 2`));
   const I = await b.ev("(({ startRow, startCol }) => ({ startRow, startCol }))(window.GoLobbyIsland)");
   await over(I.startCol, I.startRow);

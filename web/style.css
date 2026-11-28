@@ -360,7 +360,7 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 
 /* Welcome screen */
 /* Only .welcome-body scrolls; the x is pinned to the dialog's corner. */
-#welcome, #result, #event-log, #leave-dialog {
+#welcome, #result, #event-log, #leave-dialog, #invite-dialog {
   padding: 0;
   width: min(calc(252 * var(--px)), 92vw);
   max-height: 88vh;
@@ -370,7 +370,10 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
   border: var(--px) solid var(--amber);
   border-radius: calc(3 * var(--px));
 }
-#welcome::backdrop, #result::backdrop, #event-log::backdrop, #leave-dialog::backdrop { background: rgba(31, 26, 36, 0.75); }
+#welcome::backdrop, #result::backdrop, #event-log::backdrop, #leave-dialog::backdrop, #invite-dialog::backdrop { background: rgba(31, 26, 36, 0.75); }
+#invite-dialog { width: min(calc(200 * var(--px)), 92vw); }
+#invite-link { display: block; width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--cream); border: var(--px) solid var(--amber); padding: calc(1.5 * var(--px)) calc(3 * var(--px)); }
+#invite-copied { margin-right: auto; align-self: center; }
 #leave-dialog { width: min(calc(170 * var(--px)), 92vw); }
 #welcome { width: min(calc(332 * var(--px)), 94vw); }
 .leave-actions { display: flex; justify-content: flex-end; gap: calc(5 * var(--px)); margin-top: calc(6 * var(--px)); }

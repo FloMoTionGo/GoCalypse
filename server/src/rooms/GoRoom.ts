@@ -193,19 +193,58 @@ const SAVE_EVERY_MS = 1000;
 // After a restart nobody is connected. Seats not claimed back within this long
 // are handed to lantern keepers, as for a player who drops mid-game.
 const RESTORE_GRACE_MS = 120_000;
+// The close code for a socket whose seat was taken up on another socket with the same key
+// (web/main.js: "open in another tab").
+export const TAKEN_ELSEWHERE = 4100;
 
-// Every human seat's secret -> its room, kept by the rooms (keepKey, dropKey,
-// onDispose), so /rejoin finds a returning player's table in one step.
-const roomsByKey = new Map<string, GoRoom>();
+// Every human seat's secret -> the rooms it sits at, kept by the rooms (keepKey, dropKey,
+// onDispose), so /rejoin finds a returning player's table in one step. One browser's secret may
+// sit at several tables at once (tasks/2026-11-28_lobby_modes, seats per key).
+const roomsByKey = new Map<string, Set<GoRoom>>();
 
-export function findRoomForKey(key: string): GoRoom | undefined {
-  const room = roomsByKey.get(key);
-  return room && room.seatFor(key) ? room : undefined;
+/**
+ * The room whose game under way this secret holds a seat at: the one with `roomId` when it is
+ * given, otherwise the one it sat down at last.
+ */
+export function findRoomForKey(key: string, roomId?: string): GoRoom | undefined {
+  const rooms = Array.from(roomsByKey.get(key) ?? []).filter((room) => room.seatFor(key));
+  if (roomId !== undefined) return rooms.find((room) => room.roomId === roomId);
+  return rooms[rooms.length - 1];
+}
+
+/** One game a secret sits at, as the home screen's "Your tables" lists it (POST /my-tables). */
+export interface KeyTable {
+  roomId: string;
+  size: number;
+  scoring: string;
+  private: boolean;
+  turn: string; // the name of the seat on turn
+  yourTurn: boolean;
+  you: string; // the name of this secret's seat
+}
+
+/** Every game under way this secret holds a seat at, in the order it sat down. */
+export function tablesForKey(key: string): KeyTable[] {
+  if (!key) return [];
+  const out: KeyTable[] = [];
+  for (const room of roomsByKey.get(key) ?? []) {
+    const seat = room.seatFor(key);
+    if (seat) out.push(room.tableFor(seat));
+  }
+  return out;
 }
 
 /** How many seats' secrets the index holds (the tests). */
 export function keysIndexed(): number {
   return roomsByKey.size;
+}
+
+/** Takes one room off a secret's list, and the secret out of the index once it sits nowhere. */
+function unindexKey(key: string, room: GoRoom) {
+  const rooms = roomsByKey.get(key);
+  if (!rooms) return;
+  rooms.delete(room);
+  if (rooms.size === 0) roomsByKey.delete(key);
 }
 
 function cleanKey(value: unknown): string {
@@ -288,13 +327,16 @@ export class GoRoom extends Room<GoState> {
     return { ip };
   }
 
-  onCreate(options?: { restoreToken?: string; size?: unknown; storms?: unknown; scoring?: unknown }) {
+  onCreate(options?: { restoreToken?: string; size?: unknown; storms?: unknown; scoring?: unknown; private?: unknown }) {
     const restored = takeRestore(options?.restoreToken);
     const state = new GoState();
     const size = boardSizeOf(options?.size);
     state.size = size;
     this.kos = new KoWatch(size);
     state.scoring = scoringOf(options?.scoring);
+    // A private table (the key on the lobby board): only a real true, never a value that merely looks like one.
+    state.private = options?.private === true;
+    if (state.private) void this.setPrivate(true);
     state.shopAfter = this.shopAfterMoves;
     const pure = isPureGo(size);
     if (pure) this.stormEvery = this.riverEvery = 0;
@@ -310,6 +352,7 @@ export class GoRoom extends Room<GoState> {
     if (!pure) for (const def of tonightsStalls()) state.market.push(this.stall(def));
     if (restored) {
       restoreState(state, restored.state);
+      if (state.private) void this.setPrivate(true); // the snapshot says the table was private: it stays off the lists
       // A game saved before the Bait was sold: its stall opens now.
       // The size comes back with the snapshot, so whether it is pure Go is only known now.
       if (isPureGo(state.size)) this.stormEvery = this.riverEvery = 0;
@@ -373,6 +416,20 @@ export class GoRoom extends Room<GoState> {
     return this.state.players.find((p) => !p.bot && this.seatKeys.get(p.color) === key);
   }
 
+  /** This seat's game as "Your tables" shows it (tablesForKey). */
+  tableFor(seat: PlayerState): KeyTable {
+    const turn = this.state.players[this.state.turnIndex];
+    return {
+      roomId: this.roomId,
+      size: this.state.size,
+      scoring: this.state.scoring,
+      private: this.state.private,
+      turn: turn?.name ?? "",
+      yourTurn: turn === seat,
+      you: seat.name,
+    };
+  }
+
   /**
    * A room rebuilt from disk has no sockets yet: every human seat waits for its
    * player to come back through /rejoin. The room must not be disposed as empty
@@ -432,8 +489,12 @@ export class GoRoom extends Room<GoState> {
     const key = cleanKey(options?.playerKey);
     const seat = this.seatFor(key);
     if (seat) {
-      // Back after a dropped connection or a server restart: same seat, new socket.
+      // Back after a dropped connection or a server restart: same seat, new socket. A socket still
+      // open on the seat (the same browser's other tab: the key is per browser) is closed with 4100,
+      // which its page reads as "open in another tab"; its onLeave finds no seat and changes nothing.
+      const earlier = seat.sessionId !== client.sessionId ? this.clients.find((c) => c.sessionId === seat.sessionId) : undefined;
       seat.sessionId = client.sessionId;
+      if (earlier) earlier.leave(TAKEN_ELSEWHERE);
       seat.connected = true;
       this.giveView(client, seat);
       this.state.lastEvent = `${seat.name} is back`;
@@ -506,7 +567,7 @@ export class GoRoom extends Room<GoState> {
     this.lock();
     this.makeRoomForReturns();
     if (process.env.HISTORY !== "off") {
-      this.recorder = new GameRecorder({ room: this.roomName, size: this.state.size });
+      this.recorder = new GameRecorder({ room: this.roomName, size: this.state.size, private: this.state.private });
       this.recorder.capture(this.state);
     }
     this.scheduleBotTurn();
@@ -849,7 +910,7 @@ export class GoRoom extends Room<GoState> {
 
   onDispose() {
     this.botTimer?.clear();
-    for (const key of this.seatKeys.values()) if (roomsByKey.get(key) === this) roomsByKey.delete(key);
+    for (const key of this.seatKeys.values()) unindexKey(key, this);
     addressLimits().closed(this.roomId); // whatever sockets were still counted here
     const dropped = this.budget.totalDropped();
     if (dropped) console.log(`GoRoom ${this.roomId}: ${dropped} message(s) dropped over budget`);
@@ -862,13 +923,16 @@ export class GoRoom extends Room<GoState> {
   /** Remembers a seat's secret, here and in the index /rejoin reads. */
   private keepKey(color: number, key: string) {
     this.seatKeys.set(color, key);
-    roomsByKey.set(key, this);
+    const rooms = roomsByKey.get(key) ?? new Set<GoRoom>();
+    rooms.delete(this); // to the end: the table it sat down at last
+    rooms.add(this);
+    roomsByKey.set(key, rooms);
   }
 
   private dropKey(color: number) {
     const key = this.seatKeys.get(color);
     this.seatKeys.delete(color);
-    if (key && roomsByKey.get(key) === this) roomsByKey.delete(key);
+    if (key) unindexKey(key, this);
   }
 
   /** Counts the socket against its address (from static onAuth, or /rejoin's reservation); onLeave releases it. */
@@ -2153,7 +2217,7 @@ export class GoDebugRoom extends GoRoom {
    * GUI tests that need to tell my stones from the others', which a storm's grey
    * hides at random.
    */
-  onCreate(options?: { restoreToken?: string; size?: unknown; storms?: unknown; scoring?: unknown }) {
+  onCreate(options?: { restoreToken?: string; size?: unknown; storms?: unknown; scoring?: unknown; private?: unknown }) {
     if (options?.storms === false) this.stormEvery = 0;
     super.onCreate(options);
   }
