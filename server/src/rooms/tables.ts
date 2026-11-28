@@ -104,7 +104,7 @@ export function inviteListing(listings: TableListing[], roomId: unknown): (Lobby
   if (typeof roomId !== "string" || !roomId) return [];
   const room = listings.find((r) => r.roomId === roomId && r.private === true);
   if (!room || room.locked || room.clients >= room.maxClients) return [];
-  const size = sizeOf(room);
+  const size = linesOf(room); // the lines on its board, a "?" table's drawn size included
   if (size === null) return [];
   return [{ roomId, size, seats: seatsOf(room), private: true }];
 }

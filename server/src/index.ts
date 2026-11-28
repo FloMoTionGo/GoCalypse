@@ -3,7 +3,7 @@ import path from "path";
 import express from "express";
 import { matchMaker, Server } from "colyseus";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { findRoomForKey, GoDebugRoom, GoRoom } from "./rooms/GoRoom";
+import { findRoomForKey, GoDebugRoom, GoRoom, tablesForKey } from "./rooms/GoRoom";
 import { inviteListing, listTables, startedTables, summarizeTables } from "./rooms/tables";
 import { deleteSnapshot, loadSnapshots, queueRestore } from "./state/persist";
 import { historyRoutes } from "./history/routes";
@@ -88,7 +88,9 @@ app.post("/rejoin", async (req, res) => {
   const ip = addressOf(req);
   if (!rejoinAllowed(ip)) return res.status(429).set("Retry-After", "6").json({ error: "Too many tries: wait a few seconds." });
   const key = typeof req.body?.playerKey === "string" ? req.body.playerKey.slice(0, 64) : "";
-  const room = key ? findRoomForKey(key) : undefined;
+  // A key may sit at several games: roomId asks for one of them; without it, the one it sat down at last.
+  const roomId = typeof req.body?.roomId === "string" ? req.body.roomId.slice(0, 64) : undefined;
+  const room = key ? findRoomForKey(key, roomId) : undefined;
   if (!room) return res.status(404).json({ error: "no game to rejoin" });
   // The same address caps as a matchmake call (GoRoom.onAuth); the address rides
   // along as the seat's auth data, so the room counts the socket.
@@ -101,6 +103,15 @@ app.post("/rejoin", async (req, res) => {
     console.error(`/rejoin: could not reserve a seat in ${room.roomId}:`, err); // the detail stays in the log
     res.status(409).json({ error: "That seat can't be handed back right now. Try again in a moment." });
   }
+});
+
+// "Your tables" on the home screen: every game under way this browser's key sits at, with whose
+// turn it is. The same budget as /rejoin, which it shares, since both answer for a key.
+app.post("/my-tables", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!rejoinAllowed(addressOf(req))) return res.status(429).set("Retry-After", "6").json({ error: "Too many tries: wait a few seconds." });
+  const key = typeof req.body?.playerKey === "string" ? req.body.playerKey.slice(0, 64) : "";
+  res.json({ tables: tablesForKey(key) });
 });
 
 const httpServer = http.createServer(app);

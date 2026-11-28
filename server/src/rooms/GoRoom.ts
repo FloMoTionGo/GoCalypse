@@ -194,18 +194,54 @@ const SAVE_EVERY_MS = 1000;
 // are handed to lantern keepers, as for a player who drops mid-game.
 const RESTORE_GRACE_MS = 120_000;
 
-// Every human seat's secret -> its room, kept by the rooms (keepKey, dropKey,
-// onDispose), so /rejoin finds a returning player's table in one step.
-const roomsByKey = new Map<string, GoRoom>();
+// Every human seat's secret -> the rooms it sits at, kept by the rooms (keepKey, dropKey,
+// onDispose), so /rejoin finds a returning player's table in one step. One browser's secret may
+// sit at several tables at once (tasks/2026-11-28_lobby_modes, seats per key).
+const roomsByKey = new Map<string, Set<GoRoom>>();
 
-export function findRoomForKey(key: string): GoRoom | undefined {
-  const room = roomsByKey.get(key);
-  return room && room.seatFor(key) ? room : undefined;
+/**
+ * The room whose game under way this secret holds a seat at: the one with `roomId` when it is
+ * given, otherwise the one it sat down at last.
+ */
+export function findRoomForKey(key: string, roomId?: string): GoRoom | undefined {
+  const rooms = Array.from(roomsByKey.get(key) ?? []).filter((room) => room.seatFor(key));
+  if (roomId !== undefined) return rooms.find((room) => room.roomId === roomId);
+  return rooms[rooms.length - 1];
+}
+
+/** One game a secret sits at, as the home screen's "Your tables" lists it (POST /my-tables). */
+export interface KeyTable {
+  roomId: string;
+  size: number;
+  scoring: string;
+  private: boolean;
+  turn: string; // the name of the seat on turn
+  yourTurn: boolean;
+  you: string; // the name of this secret's seat
+}
+
+/** Every game under way this secret holds a seat at, in the order it sat down. */
+export function tablesForKey(key: string): KeyTable[] {
+  if (!key) return [];
+  const out: KeyTable[] = [];
+  for (const room of roomsByKey.get(key) ?? []) {
+    const seat = room.seatFor(key);
+    if (seat) out.push(room.tableFor(seat));
+  }
+  return out;
 }
 
 /** How many seats' secrets the index holds (the tests). */
 export function keysIndexed(): number {
   return roomsByKey.size;
+}
+
+/** Takes one room off a secret's list, and the secret out of the index once it sits nowhere. */
+function unindexKey(key: string, room: GoRoom) {
+  const rooms = roomsByKey.get(key);
+  if (!rooms) return;
+  rooms.delete(room);
+  if (rooms.size === 0) roomsByKey.delete(key);
 }
 
 function cleanKey(value: unknown): string {
@@ -375,6 +411,20 @@ export class GoRoom extends Room<GoState> {
   seatFor(key: string): PlayerState | undefined {
     if (!key || this.state.status !== "playing") return undefined;
     return this.state.players.find((p) => !p.bot && this.seatKeys.get(p.color) === key);
+  }
+
+  /** This seat's game as "Your tables" shows it (tablesForKey). */
+  tableFor(seat: PlayerState): KeyTable {
+    const turn = this.state.players[this.state.turnIndex];
+    return {
+      roomId: this.roomId,
+      size: this.state.size,
+      scoring: this.state.scoring,
+      private: this.state.private,
+      turn: turn?.name ?? "",
+      yourTurn: turn === seat,
+      you: seat.name,
+    };
   }
 
   /**
@@ -853,7 +903,7 @@ export class GoRoom extends Room<GoState> {
 
   onDispose() {
     this.botTimer?.clear();
-    for (const key of this.seatKeys.values()) if (roomsByKey.get(key) === this) roomsByKey.delete(key);
+    for (const key of this.seatKeys.values()) unindexKey(key, this);
     addressLimits().closed(this.roomId); // whatever sockets were still counted here
     const dropped = this.budget.totalDropped();
     if (dropped) console.log(`GoRoom ${this.roomId}: ${dropped} message(s) dropped over budget`);
@@ -866,13 +916,16 @@ export class GoRoom extends Room<GoState> {
   /** Remembers a seat's secret, here and in the index /rejoin reads. */
   private keepKey(color: number, key: string) {
     this.seatKeys.set(color, key);
-    roomsByKey.set(key, this);
+    const rooms = roomsByKey.get(key) ?? new Set<GoRoom>();
+    rooms.delete(this); // to the end: the table it sat down at last
+    rooms.add(this);
+    roomsByKey.set(key, rooms);
   }
 
   private dropKey(color: number) {
     const key = this.seatKeys.get(color);
     this.seatKeys.delete(color);
-    if (key && roomsByKey.get(key) === this) roomsByKey.delete(key);
+    if (key) unindexKey(key, this);
   }
 
   /** Counts the socket against its address (from static onAuth, or /rejoin's reservation); onLeave releases it. */
