@@ -70,10 +70,12 @@ import {
   chooseCardUpgrade,
   chooseFree,
   DRIFTER_ID,
+  PendingAction,
   randomStyle,
   rankMoves,
   recruitStyle,
   Rng,
+  startAction,
   Style,
   styleFor,
   temperamentFor,
@@ -187,6 +189,17 @@ const DEBUG_RIVER_EVERY_TURNS = 2; // and the river's D6 too, so the crab, the s
 // take over a seat whose player is gone for good (ideas.md D-G8).
 const BOT_THINK_MIN_MS = 700;
 const BOT_THINK_SPREAD_MS = 700;
+// A bot that reads ahead (bots/reading.ts) plays some hundred random games per
+// turn: tens of milliseconds, which in one go would hold up every table on the
+// server. So a room takes the reading in slices and lets everything else run
+// in between. A playout costs about as much as the board has points, so a slice
+// is this many points' worth of playouts, about four milliseconds on any board.
+const READING_SLICE_POINTS = 6000;
+
+/** How many playouts one slice of a bot's reading runs on a board of this size. */
+export function readingSlice(size: number): number {
+  return Math.max(1, Math.floor(READING_SLICE_POINTS / (size * size)));
+}
 // How often a changed game is written to disk (state/persist.ts). Nothing is
 // serialised while `dirty` is false, so an idle table costs the timer alone.
 const SAVE_EVERY_MS = 1000;
@@ -314,6 +327,8 @@ export class GoRoom extends Room<GoState> {
   // The river's dice (its D6, the creature, the spot and the crab's pick). Tests script it.
   protected riverRandom: () => number = Math.random;
   private botTimer?: Delayed;
+  /** The bot turn whose reading is under way, if one is: whose it is, and a flag that drops it. */
+  private botReading?: { turn: number; playerIndex: number; dropped: boolean };
   private botStyles = new Map<string, Style>();
   // player color -> the styleFor id of the bot on that seat, saved with the game so a restore seats the same bot.
   private botIds = new Map<number, string>();
@@ -1118,7 +1133,7 @@ export class GoRoom extends Room<GoState> {
   }
 
   onDispose() {
-    this.botTimer?.clear();
+    this.stopBotThinking();
     if (this.countedSlow) {
       this.countedSlow = false;
       slowTables -= 1;
@@ -1657,6 +1672,7 @@ export class GoRoom extends Room<GoState> {
       rounds: Math.floor(this.state.turnCount / this.state.players.length),
       scoring: this.state.scoring as ScoringMode,
       seats: this.state.players.length,
+      order: this.orderAfter(playerIndex),
       passes: this.state.passes,
       prisoners: { base: player.basePrisoners, pattern: player.patternPrisoners },
       powerups: Array.from(player.powerups),
@@ -1704,8 +1720,20 @@ export class GoRoom extends Room<GoState> {
    * one tick and the client's animations (diffTurn) get stampeded.
    */
   private scheduleBotTurn() {
-    this.botTimer?.clear();
-    this.botTimer = undefined;
+    // Asked for again while this very turn is being read -- a seat elsewhere at
+    // the table was just handed to a bot, say: the turn is under way, and
+    // starting it over would shop and light its free items a second time.
+    const reading = this.botReading;
+    if (
+      reading &&
+      this.state.status === "playing" &&
+      reading.turn === this.state.turnCount &&
+      reading.playerIndex === this.state.turnIndex &&
+      this.state.players[reading.playerIndex]?.bot
+    ) {
+      return;
+    }
+    this.stopBotThinking();
     if (this.state.status !== "playing") return;
 
     const player = this.state.players[this.state.turnIndex];
@@ -1769,7 +1797,67 @@ export class GoRoom extends Room<GoState> {
     // style would read every grey stone as a wall (and a judging one might just
     // pass). It plays any point it can, as the drifter does, until it clears.
     const blind = this.state.turnCount < this.state.storm.until;
-    const wanted = chooseAction(this.botView(playerIndex), blind ? randomStyle() : style, this.rng);
+    const pending = startAction(this.botView(playerIndex), blind ? randomStyle() : style, this.rng);
+    if (pending.reading) this.readBotTurn(playerIndex, player.sessionId, pending);
+    else this.actBot(playerIndex, pending.finish());
+  }
+
+  /**
+   * A bot's reading, a slice at a time. Between two slices the event loop
+   * turns, so messages, patches and every other table's timers get their go;
+   * the stone lands when the reading is done, a fraction of a second after the
+   * bot's pause. Everything the reading needs was copied when it started
+   * (bots/index.ts startAction), so nothing here reads the table until the end
+   * -- and at the end the turn must still be this bot's: a person may have
+   * taken the seat back, the game may be over, the table closed.
+   */
+  private readBotTurn(playerIndex: number, sessionId: string, pending: PendingAction) {
+    const mine = { turn: this.state.turnCount, playerIndex, dropped: false };
+    this.botReading = mine;
+    const slice = readingSlice(this.state.size);
+    const work = () => {
+      if (mine.dropped) return;
+      if (!pending.reading!.step(slice)) {
+        setImmediate(work);
+        return;
+      }
+      if (this.botReading === mine) this.botReading = undefined;
+      const seat = this.state.players[playerIndex];
+      if (
+        this.state.status !== "playing" ||
+        this.state.turnCount !== mine.turn ||
+        this.state.turnIndex !== playerIndex ||
+        !seat ||
+        !seat.bot ||
+        seat.sessionId !== sessionId
+      ) {
+        return;
+      }
+      this.dirty = true;
+      this.actBot(playerIndex, pending.finish());
+      this.refreshSeen(); // the stone goes out with the turn it ends, as in scheduleBotTurn
+    };
+    // The first slice waits its turn too: the call that started the reading returns at once.
+    setImmediate(work);
+  }
+
+  /** Stops a bot that is waiting out its pause or reading its move: whatever it was about to do is not done. */
+  private stopBotThinking() {
+    this.botTimer?.clear();
+    this.botTimer = undefined;
+    if (this.botReading) this.botReading.dropped = true;
+    this.botReading = undefined;
+  }
+
+  /** The combos in turn order after this seat, the seat's own last: what a bot that reads ahead plays out. */
+  private orderAfter(playerIndex: number): number[] {
+    const order = this.turnOrder();
+    const at = order.indexOf(playerIndex);
+    return order.map((_, step) => this.state.players[order[(at + 1 + step) % order.length]].color);
+  }
+
+  /** Plays what a bot chose, or passes for it. */
+  private actBot(playerIndex: number, wanted: BotAction) {
     // A pass is a decision, not a failure: a bot with judgement hands the turn
     // on rather than spend it on a stone that gains it nothing, and every bot,
     // the drifter included, passes once the rest of the table has passed in a
@@ -2044,8 +2132,7 @@ export class GoRoom extends Room<GoState> {
   /** Scores the board the table's way (rules/endgame.ts; Japanese and Chinese tables without their dead stones) and closes the game. */
   private finishGame() {
     const state = this.state;
-    this.botTimer?.clear();
-    this.botTimer = undefined;
+    this.stopBotThinking();
 
     // Chinese and Japanese tables take dead groups off before counting; the stones stay on
     // the real board for everyone to see, and only the count goes without them. On a Japanese
