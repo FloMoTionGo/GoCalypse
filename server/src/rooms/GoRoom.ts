@@ -206,6 +206,18 @@ export const CORRESPONDENCE_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
 const IDLE_CHECK_EVERY_MS = 60 * 60 * 1000;
 // Correspondence seats one browser's key may hold at once: each keeps a table in memory for weeks.
 export const CORRESPONDENCE_SEATS_PER_KEY = 8;
+// A correspondence table gathers its players over days, not minutes; one that has not filled by then closes.
+export const CORRESPONDENCE_FILL_MS = 3 * 24 * 60 * 60 * 1000;
+// A correspondence table with no person's seat at all (its opener never arrived) is closed after this long.
+const UNCLAIMED_TABLE_MS = 60_000;
+// Correspondence tables stay in memory between visits, so the server holds only so many at once.
+export const CORRESPONDENCE_TABLES_MAX = 200;
+let slowTables = 0;
+
+/** How many correspondence tables are open, waiting or under way. */
+export function correspondenceTables(): number {
+  return slowTables;
+}
 
 // Every human seat's secret -> the rooms it sits at, kept by the rooms (keepKey, dropKey,
 // onDispose), so /rejoin finds a returning player's table in one step. One browser's secret may
@@ -229,12 +241,14 @@ export interface KeyTable {
   scoring: string;
   private: boolean;
   pace: string; // "live" | "correspondence"
-  turn: string; // the name of the seat on turn
+  waiting: boolean; // a correspondence table still gathering its players
+  seated: number; // seats taken, bots included
+  turn: string; // the name of the seat on turn; none while waiting
   yourTurn: boolean;
   you: string; // the name of this secret's seat
 }
 
-/** Every game under way this secret holds a seat at, in the order it sat down. */
+/** Every game under way this secret holds a seat at, and every waiting correspondence table, in the order it sat down. */
 export function tablesForKey(key: string): KeyTable[] {
   if (!key) return [];
   const out: KeyTable[] = [];
@@ -319,6 +333,9 @@ export class GoRoom extends Room<GoState> {
   private budget = new MessageBudget();
   // When the last turn was taken (a correspondence table's 30 days run from here); saved with the game.
   private movedAt = Date.now();
+  // When the table was opened (a waiting correspondence table's three days run from here); saved with it.
+  private openedAt = Date.now();
+  private countedSlow = false; // whether this room is in slowTables
 
   /** A correspondence table: seats outlive their sockets (CORRESPONDENCE_ROOM). */
   private get slow(): boolean {
@@ -353,6 +370,18 @@ export class GoRoom extends Room<GoState> {
     this.kos = new KoWatch(size);
     state.scoring = scoringOf(options?.scoring);
     state.pace = this.roomName === CORRESPONDENCE_ROOM ? "correspondence" : "live";
+    if (state.pace === "correspondence") {
+      // A table coming back from a restart is never turned away: it was counted before.
+      if (!restored && slowTables >= CORRESPONDENCE_TABLES_MAX) {
+        throw new Error("The river holds as many correspondence tables as it can right now. Try again later.");
+      }
+      slowTables += 1;
+      this.countedSlow = true;
+      // Nobody at the table is its usual state, waiting or playing; seats without sockets hold it
+      // (onJoin guards the fifth), so maxClients only has to leave room for those coming back.
+      this.autoDispose = false;
+      this.makeRoomForReturns();
+    }
     // A private table (the key on the lobby board): only a real true, never a value that merely looks like one.
     state.private = options?.private === true;
     if (state.private) void this.setPrivate(true);
@@ -401,6 +430,7 @@ export class GoRoom extends Room<GoState> {
       if (restored.history) this.recorder = GameRecorder.load(restored.history);
       this.stormCaptures = restored.stormCaptures ?? [];
       if (typeof restored.movedAt === "number") this.movedAt = restored.movedAt;
+      if (typeof restored.openedAt === "number") this.openedAt = restored.openedAt;
     }
     this.setState(state);
     this.publishSeats();
@@ -432,21 +462,29 @@ export class GoRoom extends Room<GoState> {
     if (restored) this.resumeRestored();
   }
 
-  /** The seat a returning player's secret opens, if any: a human seat in a game under way. */
+  /**
+   * The seat a returning player's secret opens, if any: a human seat in a game under way, or at a
+   * correspondence table still waiting for its players.
+   */
   seatFor(key: string): PlayerState | undefined {
-    if (!key || this.state.status !== "playing") return undefined;
+    if (!key) return undefined;
+    const kept = this.state.status === "playing" || (this.slow && this.state.status === "waiting");
+    if (!kept) return undefined;
     return this.state.players.find((p) => !p.bot && this.seatKeys.get(p.color) === key);
   }
 
   /** This seat's game as "Your tables" shows it (tablesForKey). */
   tableFor(seat: PlayerState): KeyTable {
-    const turn = this.state.players[this.state.turnIndex];
+    const waiting = this.state.status === "waiting";
+    const turn = waiting ? undefined : this.state.players[this.state.turnIndex];
     return {
       roomId: this.roomId,
       size: this.state.size,
       scoring: this.state.scoring,
       private: this.state.private,
       pace: this.state.pace,
+      waiting,
+      seated: this.state.players.length,
       turn: turn?.name ?? "",
       yourTurn: turn === seat,
       you: seat.name,
@@ -460,6 +498,12 @@ export class GoRoom extends Room<GoState> {
    */
   private resumeRestored() {
     for (const player of this.state.players) if (!player.bot) player.connected = false;
+    if (this.state.status === "waiting") {
+      // A correspondence table that was still gathering its players: open again, seats kept.
+      this.publishSeats();
+      this.saveSnapshot();
+      return;
+    }
     this.lock();
     this.makeRoomForReturns();
     this.autoDispose = false;
@@ -480,7 +524,9 @@ export class GoRoom extends Room<GoState> {
    * room dirty; a finished game is taken off the disk by forgetSnapshot.
    */
   private saveSnapshot() {
-    if (this.shuttingDown || this.state.status !== "playing" || !this.dirty) return;
+    // A game under way, or a correspondence table still waiting with a person's seat at it.
+    const kept = this.state.status === "playing" || (this.slow && this.state.status === "waiting" && this.state.players.some((p) => !p.bot));
+    if (this.shuttingDown || !kept || !this.dirty) return;
     this.dirty = false;
     const json = JSON.stringify({
       room: this.roomName,
@@ -492,6 +538,7 @@ export class GoRoom extends Room<GoState> {
       history: this.recorder?.save(),
       stormCaptures: this.stormCaptures,
       movedAt: this.movedAt,
+      openedAt: this.openedAt,
     } satisfies Snapshot);
     if (json === this.lastSaved) return;
     try {
@@ -598,7 +645,6 @@ export class GoRoom extends Room<GoState> {
     // player who actually dropped can still get their own seat back.
     this.lock();
     this.makeRoomForReturns();
-    if (this.slow) this.autoDispose = false; // nobody at the table is the usual state of a correspondence game
     if (process.env.HISTORY !== "off") {
       this.recorder = new GameRecorder({ room: this.roomName, size: this.state.size, private: this.state.private });
       this.recorder.capture(this.state);
@@ -808,6 +854,7 @@ export class GoRoom extends Room<GoState> {
    * stops handing out reservations the table can't seat.
    */
   private countBotSeats() {
+    if (this.slow) return; // seats there are held without sockets anyway (onCreate)
     this.maxClients = MAX_PLAYERS - this.state.players.filter((p) => p.bot).length;
   }
 
@@ -874,6 +921,12 @@ export class GoRoom extends Room<GoState> {
     const playerIndex = this.findPlayerIndex(client.sessionId);
     if (playerIndex === -1) return;
 
+    if (this.state.status === "waiting" && this.slow) {
+      // A correspondence table gathers its players over days: the seat is kept while its player
+      // is away, and "give up the seat" frees it.
+      this.state.players[playerIndex].connected = false;
+      return;
+    }
     if (this.state.status === "waiting") {
       // Pre-game: don't hold a reconnection grace period. A disconnect here
       // (e.g. a reloaded debug tab) should free the seat immediately so a
@@ -916,16 +969,34 @@ export class GoRoom extends Room<GoState> {
   /** "Give up the seat" at a correspondence table: a keeper plays it from here on, as for a player who leaves a live one. */
   private handleGiveUpSeat(client: Client) {
     this.dirty = true;
-    if (!this.slow || this.state.status !== "playing") return;
+    if (!this.slow || this.state.status === "finished") return;
     const playerIndex = this.findPlayerIndex(client.sessionId);
     const player = this.state.players[playerIndex];
     if (!player || player.bot) return;
-    this.seatToBot(player, playerIndex, true);
+    if (this.state.status === "playing") {
+      this.seatToBot(player, playerIndex, true);
+      return;
+    }
+    // Still waiting: the seat is free again, and a table no person sits at closes.
+    this.dropKey(player.color);
+    this.state.players.splice(playerIndex, 1);
+    this.state.lastEvent = `${player.name} gave up the seat`;
+    this.publishSeats();
+    if (!this.state.players.some((p) => !p.bot)) void this.disconnect();
   }
 
   /** A correspondence game nobody has moved at for CORRESPONDENCE_IDLE_MS closes; what was played is kept as abandoned (onDispose). */
   private closeIfIdle(now = Date.now()) {
-    if (!this.slow || this.state.status !== "playing") return;
+    if (!this.slow) return;
+    if (this.state.status === "waiting") {
+      // Not filled within three days; or opened and never sat down at.
+      const unclaimed = !this.state.players.some((p) => !p.bot) && now - this.openedAt >= UNCLAIMED_TABLE_MS;
+      if (!unclaimed && now - this.openedAt < CORRESPONDENCE_FILL_MS) return;
+      console.log(`GoRoom ${this.roomId}: ${unclaimed ? "nobody sat down" : "not filled in three days"}, closing`);
+      void this.disconnect();
+      return;
+    }
+    if (this.state.status !== "playing") return;
     if (now - this.movedAt < CORRESPONDENCE_IDLE_MS) return;
     console.log(`GoRoom ${this.roomId}: no move for 30 days, closing`);
     void this.disconnect();
@@ -965,6 +1036,10 @@ export class GoRoom extends Room<GoState> {
 
   onDispose() {
     this.botTimer?.clear();
+    if (this.countedSlow) {
+      this.countedSlow = false;
+      slowTables -= 1;
+    }
     for (const key of this.seatKeys.values()) unindexKey(key, this);
     addressLimits().closed(this.roomId); // whatever sockets were still counted here
     const dropped = this.budget.totalDropped();

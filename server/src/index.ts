@@ -4,7 +4,7 @@ import express from "express";
 import { matchMaker, Server } from "colyseus";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { CORRESPONDENCE_ROOM, findRoomForKey, GoDebugRoom, GoRoom, tablesForKey } from "./rooms/GoRoom";
-import { inviteListing, listTables, startedTables, summarizeTables } from "./rooms/tables";
+import { inviteListing, listSlowTables, listTables, startedTables, summarizeSlowTables, summarizeTables } from "./rooms/tables";
 import { deleteSnapshot, loadSnapshots, queueRestore } from "./state/persist";
 import { historyRoutes } from "./history/routes";
 import { historyStore } from "./history/store";
@@ -76,7 +76,7 @@ app.get("/tables", async (req, res) => {
       tables: summarizeTables(rooms),
       rooms: [...listTables(rooms), ...invite],
       started: startedTables.list(),
-      slow: { tables: summarizeTables(slowRooms), rooms: listTables(slowRooms) },
+      slow: { tables: summarizeSlowTables(slowRooms), rooms: listSlowTables(slowRooms) },
     });
   } catch (err) {
     console.error("/tables: could not list the rooms:", err);

@@ -26,6 +26,7 @@ export interface Snapshot {
   positions?: string[]; // rules/ko.ts PositionHistory.save()
   kos?: HeldKo[]; // rules/ko.ts KoWatch.save()
   stormCaptures?: { color: number; slot: number }[]; // what the storm's grey hides until it lifts (GoRoom.stormCaptures)
+  openedAt?: number; // when the table was opened (GoRoom.openedAt): a waiting correspondence table's three days run from here
   movedAt?: number; // when the last turn was taken (GoRoom.movedAt): a correspondence table's 30 days run from here
   history?: RecorderSave; // the game's record so far (history/recorder.ts); absent when history is off
 }

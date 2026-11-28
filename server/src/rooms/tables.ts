@@ -95,6 +95,36 @@ export function listTables(listings: TableListing[]): Lobby[] {
     .map((room) => ({ roomId: room.roomId!, size: linesOf(room)!, seats: seatsOf(room) }));
 }
 
+/** A public correspondence table with a person's seat taken and a seat free: judged by its seats, since nobody need be connected to it. */
+function openSlow(room: TableListing): boolean {
+  const seats = seatsOf(room);
+  return !room.locked && !room.private && seats.includes("p") && seats.includes(null);
+}
+
+/** Correspondence tables gathering players, counted per board size: `waiting` is the people seated, connected or not. */
+export function summarizeSlowTables(listings: TableListing[]): TableSummary[] {
+  const bySize = new Map<number, TableSummary>();
+  for (const room of listings) {
+    if (!openSlow(room)) continue;
+    const size = sizeOf(room);
+    if (size === null) continue;
+    const entry = bySize.get(size) ?? { size, waiting: 0, tables: 0 };
+    entry.waiting += seatsOf(room).filter((s) => s === "p").length;
+    entry.tables += 1;
+    bySize.set(size, entry);
+  }
+  return Array.from(bySize.values()).sort((a, b) => a.size - b.size);
+}
+
+/** Every correspondence table gathering players, with its seats: oldest first, at most MAX_LOBBIES. */
+export function listSlowTables(listings: TableListing[]): Lobby[] {
+  return listings
+    .filter((room) => openSlow(room) && linesOf(room) !== null && typeof room.roomId === "string")
+    .sort((a, b) => createdAt(a) - createdAt(b) || String(a.roomId).localeCompare(String(b.roomId)))
+    .slice(0, MAX_LOBBIES)
+    .map((room) => ({ roomId: room.roomId!, size: linesOf(room)!, seats: seatsOf(room) }));
+}
+
 /**
  * A private table for its invitation link (GET /tables?invite=<roomId>): the one waiting private
  * table with that id and a seat free, marked private, or none. Its id is the secret, so asking
