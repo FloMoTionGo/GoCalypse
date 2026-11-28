@@ -1,4 +1,59 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "random size: the draw gives 14, 15, 16, 17 or 18, each for a fifth of the dice",
+      "feature": "random-size",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "random size: a room asked for size 0 has a board of 14 to 18 lines, not always the same",
+      "feature": "random-size",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "random size: the tables of the random size are counted together under 0",
+      "feature": "random-size",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "random size: each lobby of the random size is listed with the size it drew, and one without a drawn size is left out",
+      "feature": "random-size",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "sizes over the wire: two joins for the random size sit down at one table of 14 to 18 lines, which GET /tables counts under 0 and lists with the size drawn",
+      "feature": "random-size",
+      "tier": "integration",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "random size: the lobby board has a ? point between 13 and 19, under Start",
+      "feature": "random-size",
+      "tier": "gui",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "random size: the sign says the ? point draws a board of 14 to 18 lines",
+      "feature": "random-size",
+      "tier": "gui",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "random size: a black stone on ? picks it, Play says a random size, and the page remembers it",
+      "feature": "random-size",
+      "tier": "gui",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "random size: picking ? gives a board of 14 to 18 lines at the table",
+      "feature": "random-size",
+      "tier": "gui",
+      "since": "2026-11-28"
+    }
+  ]
 }

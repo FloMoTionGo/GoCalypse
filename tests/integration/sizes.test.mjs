@@ -36,3 +36,22 @@ test("sizes over the wire: a 25x25 table is made for a 25x25 join", async () => 
   assert.equal(room.state.size, 25);
   assert.equal(room.state.seen.length, 625);
 });
+
+// The "?" table (tasks/2026-11-28_lobby_sign): size 0 asks the server to draw the board, 14 to 18 lines.
+test("sizes over the wire: two joins for the random size sit down at one table of 14 to 18 lines, which GET /tables counts under 0 and lists with the size drawn", async () => {
+  const first = await join({ name: "Dice", size: 0 });
+  const n = first.state.size;
+  assert.ok(Number.isInteger(n) && n > 13 && n < 19, `a size between 13 and 19: ${n}`);
+  assert.equal(first.state.seen.length, n * n);
+  const second = await join({ name: "MoreDice", size: 0 });
+  assert.equal(second.roomId, first.roomId, "the waiting random table, whatever size it drew");
+  const fixed = await join({ name: "Fifteen", size: 15 });
+  assert.notEqual(fixed.roomId, first.roomId, "nobody names a size in between themselves");
+  assert.equal(fixed.state.size, 13, "such an ask is the 13x13 everyone knows");
+  let body;
+  await until(async () => {
+    body = await (await fetch(`${server.http}/tables`)).json();
+    return body.rooms.some((t) => t.roomId === first.roomId && t.size === n);
+  }, 5000, "the random table to be listed with its size");
+  assert.deepEqual(body.tables.find((t) => t.size === 0), { size: 0, waiting: 2, tables: 1 });
+});
