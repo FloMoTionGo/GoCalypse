@@ -71,7 +71,13 @@
   const SEAT_LOOK = ["black", "white", "black", "white"]; // each seat's base stone (sprites.js CODE_LOOK 1..4)
   const SEAT_NODE = [[0, 0], [1, 0], [1, 1], [0, 1]]; // P1 top left, then clockwise
 
-  function buildIslet(seed, size) {
+  // The table's mark (tasks/2026-11-28_lobby_modes), right of the board size in the bottom frame:
+  // a door for an open lobby, a key for the private table an invitation link shows.
+  const MARKS = {
+    open: [".###.", "#...#", "#...#", "#..##", "#...#", "#...#", "#####"],
+    private: [".##......", "#..#.....", "#..######", "#..#..#.#", ".##......"],
+  };
+  function buildIslet(seed, size, mark) {
     const R = rng(seed);
     const s1 = R() * 6.28, s2 = R() * 6.28, s3 = R() * 6.28, head = R() * 6.28, cove = head + 2 + R() * 2;
     const bump = (a, at, width) => { const d = Math.atan2(Math.sin(a - at), Math.cos(a - at)) / width; return Math.exp(-d * d); };
@@ -222,6 +228,11 @@
     }
     const label = String(size), lw = G.textWidth(G.FONT_BIG, label);
     G.drawText(paint, G.FONT_BIG, label, ox + ((DW - lw) >> 1), ky + KS + 2, A);
+    const rows = MARKS[mark];
+    if (rows) {
+      const x0 = ox + DW - 3 - rows[0].length, y0 = ky + KS + 1 + ((FB - 1 - rows.length) >> 1);
+      rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "#") paint.set(x0 + i, y0 + j, A); });
+    }
     for (let y = oy + DH; y < oy + DT; y++) {
       for (let x = ox; x < ox + DW; x++) {
         const fy = y - oy - DH;
@@ -317,7 +328,7 @@
           let tb = tables.get(r.roomId);
           if (tb && tb.sinkAt !== null) continue; // already going under: let it
           if (!tb) {
-            tb = { roomId: r.roomId, size: r.size, seats: [null, null, null, null], phase: seen ? "rise" : "idle", t0: now, sinkAt: null, lanterns: false, slot: -1, isle: buildIslet(seedOf(r.roomId), r.size) };
+            tb = { roomId: r.roomId, size: r.size, seats: [null, null, null, null], phase: seen ? "rise" : "idle", t0: now, sinkAt: null, lanterns: false, slot: -1, mark: r.private === true ? "private" : "open", isle: buildIslet(seedOf(r.roomId), r.size, r.private === true ? "private" : "open") };
             tables.set(r.roomId, tb);
             setSeats(tb, r.seats, now, seen ? now + RISE : now - LAND); // the opening list: already seated
           } else {
@@ -780,6 +791,7 @@
         seats: tb.seats.map((s) => (s && s.leftAt === null ? s.code : null)),
         stones: tb.seats.map((s, seat) => (s && s.leftAt === null ? { seat, letter: initialOf(s.code) } : null)).filter(Boolean),
         label: labelOf.get(tb.roomId)?.textContent ?? null,
+        mark: tb.mark,
       }));
     },
   };
