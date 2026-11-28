@@ -1,10 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    { "test": "bots: a colour's first stones are paid for room, more the further the other colours are", "feature": "nine-and-room", "tier": "server", "since": "2026-11-29" },
-    { "test": "bots: the room pay ends once a colour has more than six stones on the board", "feature": "nine-and-room", "tier": "server", "since": "2026-11-29" },
-    { "test": "nine scoring: picking 9x9 on the lobby board picks Japanese scoring with it, and says so", "feature": "nine-and-room", "tier": "gui", "since": "2026-11-29" },
-    { "test": "nine scoring: leaving 9x9 gives GoCalypse scoring back when Japanese came with the board", "feature": "nine-and-room", "tier": "gui", "since": "2026-11-29" },
-    { "test": "nine scoring: GoCalypse can still be picked for a 9x9 table, and stays picked", "feature": "nine-and-room", "tier": "gui", "since": "2026-11-29" }
-  ]
+  "pending": []
 }

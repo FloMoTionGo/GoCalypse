@@ -145,6 +145,12 @@ part of it, and the other holder still gets only half. A stone that died between
 two colours goes to both. Captures made during the game are never split. On a
 Chinese table dead stones count for nothing and their ground opens up.
 
+A 9x9 table starts on Japanese scoring: picking 9x9 on the lobby board picks
+Japanese with it. On so small a board one of the four colours is usually taken
+off, and GoCalypse scoring's cap then leaves its two players on nothing.
+GoCalypse can still be picked for it, and a scoring picked by hand is kept when
+the board changes.
+
 ## How bots play it out
 
 Bots play the board out and then stop. A move is worth a turn when it takes

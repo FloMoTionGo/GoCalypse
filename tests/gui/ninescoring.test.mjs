@@ -30,7 +30,7 @@ test("nine scoring: picking 9x9 on the lobby board picks Japanese scoring with i
   await pick(await size(9));
   const r = await picks();
   assert.deepEqual([r.size, r.scoring], [9, "japanese"]);
-  assert.match(r.said, /9×9 picked/);
+  assert.match(r.said, /9×9 board picked/);
   assert.match(r.said, /Japanese scoring/);
 });
 

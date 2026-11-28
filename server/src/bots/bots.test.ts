@@ -260,9 +260,14 @@ test("a match by a frozen style still comes out move for move the same", () => {
   // for the one colour around a region; a capture is a prisoner unless the bot
   // holds the stone's colour; the area estimate walks four colours at once. The
   // match is longer: 301 turns, 293 stones.
+  //
+  // 2026-11-29, ed0722e2 -> 8d95afdc: opening room. A colour's first six stones
+  // are paid for the distance to the nearest stone of any other colour, so the
+  // four colours start apart (tasks/2026-11-11_four_colours, the 9x9 bot work).
+  // The match is longer again: 357 turns, 353 stones.
   const match = playMatch(20260922, [PINNED, PINNED, PINNED, PINNED]);
-  assert.equal(digest(match.board), "ed0722e2");
-  assert.deepEqual([match.turns, match.stones, match.finished], [301, 293, true]);
+  assert.equal(digest(match.board), "8d95afdc");
+  assert.deepEqual([match.turns, match.stones, match.finished], [357, 353, true]);
 });
 
 test("the drifter still only offers legal points", () => {
