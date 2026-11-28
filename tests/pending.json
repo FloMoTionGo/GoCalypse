@@ -1,4 +1,71 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "correspondence waiting: a player who leaves a waiting table keeps the seat, and the key sits them down at it again",
+      "feature": "waiting-seats",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence waiting: giving up the seat at a waiting table frees it, and the last person to give up closes the table",
+      "feature": "waiting-seats",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence waiting: the fourth seat starts the game although the others are away",
+      "feature": "waiting-seats",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence waiting: a waiting table with a person at it is saved, and comes back from a restart still waiting, with its seats and their keys",
+      "feature": "waiting-seats",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence waiting: a table that has not filled within three days closes, and a game under way is not held to that",
+      "feature": "waiting-seats",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence waiting: Your tables lists a waiting table as waiting, with its seats taken",
+      "feature": "waiting-seats",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence waiting: a waiting seat counts towards the eight a key may hold",
+      "feature": "waiting-seats",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence waiting: the river holds at most 200 correspondence tables, and a closed one makes room",
+      "feature": "waiting-seats",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence waiting: the river lists a correspondence table by its seats, with nobody connected to it",
+      "feature": "waiting-seats",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence waiting: a correspondence table that is locked, private, full, or holds no person is not on the river",
+      "feature": "waiting-seats",
+      "tier": "server",
+      "since": "2026-11-28"
+    },
+    {
+      "test": "correspondence over the wire: a waiting table whose host went away stays on the river, a quick join sits down at it, and the host comes back to the same seat",
+      "feature": "waiting-seats",
+      "tier": "integration",
+      "since": "2026-11-28"
+    }
+  ]
 }

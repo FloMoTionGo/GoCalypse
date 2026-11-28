@@ -64,3 +64,30 @@ test("correspondence over the wire: a seat outlives its socket, is listed under 
   back.send("giveUpSeat");
   await until(async () => (await (await post("/my-tables", { playerKey: mine })).json()).tables.length === 0, 5000, "the seat to be given up");
 });
+
+test("correspondence over the wire: a waiting table whose host went away stays on the river, a quick join sits down at it, and the host comes back to the same seat", async () => {
+  const mine = key();
+  const host = await new Client(server.ws).create("go_corr", { name: "Sleeper", playerKey: mine, size: 19 });
+  await until(() => host.state.players.length === 1, 5000, "the seat");
+  const roomId = host.roomId;
+  await host.leave(true);
+  let body;
+  await until(async () => {
+    body = await (await fetch(`${server.http}/tables`)).json();
+    return body.slow?.rooms?.some((r) => r.roomId === roomId);
+  }, 5000, "the table to stay on the river");
+  assert.deepEqual(body.slow.rooms.find((r) => r.roomId === roomId).seats.filter(Boolean), ["p"]);
+  const guest = await keep(new Client(server.ws).joinOrCreate("go_corr", { name: "Guest", playerKey: key(), size: 19 }));
+  assert.equal(guest.roomId, roomId, "quick join finds the table nobody is connected to");
+  assert.equal(guest.state.players.length, 2);
+  const { tables } = await (await post("/my-tables", { playerKey: mine })).json();
+  assert.equal(tables.find((t) => t.roomId === roomId)?.waiting, true);
+  const seat = await post("/rejoin", { playerKey: mine, roomId });
+  assert.equal(seat.status, 200);
+  const back = await new Client(server.ws).consumeSeatReservation(await seat.json());
+  open.push(back);
+  await until(() => back.state.players.some((p) => p.sessionId === back.sessionId && p.name === "Sleeper"), 5000, "the host's own seat");
+  assert.equal(back.state.players.length, 2);
+  back.send("giveUpSeat");
+  await until(() => guest.state.players.length === 1, 5000, "the host's seat to be freed");
+});
