@@ -107,7 +107,7 @@ async function leaveTable() {
 
 test("islands: picked bots stay home when you join a lobby island", async () => {
   const other = await openTable("Other", 13);
-  await rig.clickLobby(0, 0); // Honte as P2 on the main island
+  await rig.clickLobby(await rig.botCol(0), 0); // Honte as P2 on the main island
   assert.equal(await b.ev("pickedTotal()"), 1, "a bot picked for a table of your own");
   await rig.clickEl(`.islet-label[data-room="${other.roomId}"]`);
   await b.waitFor(`room && room.roomId === ${JSON.stringify(other.roomId)} && lastState && lastState.players.length === 2`, 10000, "at the other table");

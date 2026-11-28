@@ -111,7 +111,7 @@ test("home: every button, link, input and canvas a user can reach has an accessi
 });
 
 test("home: a black stone on the lobby board seats that column's bot, and the Join label follows", async () => {
-  await rig.clickLobby(0, 0); // Honte as Player 2
+  await rig.clickLobby(await rig.botCol(0), 0); // Honte as Player 2
   assert.deepEqual(await b.ev("pickedIds()"), ["pure"]);
   assert.equal(await b.ev("joinButton.textContent"), "Play with 1 bot");
   await rig.clickLobby(await rig.botCol(5), 1); // Ko as Player 3
@@ -126,13 +126,13 @@ test("home: a white stone (right click) takes a bot off again", async () => {
 });
 
 test("home: a black stone on a seat another bot holds replaces it", async () => {
-  await rig.clickLobby(2, 0); // Moyo onto Honte's seat
+  await rig.clickLobby(await rig.botCol(2), 0); // Moyo onto Honte's seat
   assert.deepEqual(await b.ev("pickedIds()"), ["pattern"]);
 });
 
 test("home: never more than 3 bots", async () => {
-  await rig.clickLobby(0, 1);
-  await rig.clickLobby(1, 2);
+  await rig.clickLobby(await rig.botCol(0), 1);
+  await rig.clickLobby(await rig.botCol(1), 2);
   assert.equal(await b.ev("pickedTotal()"), 3);
   await rig.clickLobby(await rig.botCol(4), 2); // replaces the seat's bot: still 3
   assert.equal(await b.ev("pickedTotal()"), 3);
@@ -143,8 +143,8 @@ test("home: never more than 3 bots", async () => {
 
 test("home: the lobby board works from the keyboard: arrows move, Enter seats, Delete takes off", async () => {
   await b.ev("document.getElementById('lobby-board').focus(); true");
-  await b.key("ArrowRight");
-  await b.key("Enter"); // column 1 (Atsumi), row 0
+  for (let i = 0; i < (await rig.botCol(1)) - (await rig.botCol(0)); i++) await b.key("ArrowRight"); // from the first bot's column
+  await b.key("Enter"); // Atsumi's column, row 0
   assert.deepEqual(await b.ev("pickedIds()"), ["careful"]);
   assert.match(await b.ev("document.getElementById('lobby-caption').textContent"), /Atsumi as Player 2/);
   await b.key("Delete");
