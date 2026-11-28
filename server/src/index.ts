@@ -153,7 +153,11 @@ console.log(`Debug tables (go_debug): ${debugRooms ? "on" : "off"}`);
 async function restoreGames() {
   for (const { roomId, snapshot } of loadSnapshots()) {
     try {
-      await matchMaker.createRoom(snapshot.room, { restoreToken: queueRestore(snapshot) });
+      // The pool the table was opened in goes back on its listing, so a correspondence table that
+      // was still waiting is listed, and found by quick join, as before the restart.
+      const pool = snapshot.pool;
+      const filters = pool && typeof pool.size === "number" && typeof pool.scoring === "string" ? { size: pool.size, scoring: pool.scoring } : {};
+      await matchMaker.createRoom(snapshot.room, { ...filters, restoreToken: queueRestore(snapshot) });
       deleteSnapshot(roomId); // the new room has already written its own
       console.log(`Restored game ${roomId} (${snapshot.room})`);
     } catch (err) {
