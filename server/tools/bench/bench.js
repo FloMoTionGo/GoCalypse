@@ -56,8 +56,12 @@ function seatPlayer(builds, spec) {
 
 function playOne(builds, job) {
   const R = builds.main; // the rules of --build govern the table
-  const { applyCaptures, boardIndex, isSuicide, stoneCode, neighbors, viewValue } = R.goRules;
-  const { finalResults, stoneScore, territoryScore } = R.endgame;
+  const { applyCaptures, boardIndex, isPlayerStone, isSuicide, stoneCode, neighbors, viewValue, prisonerAxis } = R.goRules;
+  const { countGame, finalResults, stoneScore, territoryScore } = R.endgame;
+  // Four colours on one board (a build with prisonerAxis), or the two fronts
+  // before it: who a stone fights, whose prisoner it is and how the board is
+  // counted differ, and --base may point at a build from either side of that.
+  const fourColours = typeof prisonerAxis === "function";
   const { KoWatch, PositionHistory } = R.ko;
   const { size, scoring, seed } = job;
   const players = job.seats.map((spec) => seatPlayer(builds, spec));
@@ -101,10 +105,13 @@ function playOne(builds, job) {
     const idx = boardIndex(size, action.x, action.y);
     if (board[idx] !== 0) throw new Error(`seed ${seed}: a bot played on an occupied point at turn ${turns}`);
     const code = stoneCode(color, action.axis);
-    // Contact: the stone touches one that fights it on the front it was played on.
+    // Contact: the stone touches a rival's. Under four colours that is any stone
+    // of another colour; under two fronts, one that fights it on its own front.
     for (const n of neighbors(size, action.x, action.y)) {
-      const side = viewValue(action.axis, board[boardIndex(size, n.x, n.y)]);
-      if (side !== null && side !== viewValue(action.axis, code)) { contact += 1; break; }
+      const c = board[boardIndex(size, n.x, n.y)];
+      const side = viewValue(action.axis, c);
+      const rival = fourColours ? isPlayerStone(c) && side !== viewValue(action.axis, code) : side !== null && side !== viewValue(action.axis, code);
+      if (rival) { contact += 1; break; }
     }
     board[idx] = code;
     const lifted = applyCaptures(board, size, action.x, action.y, code);
@@ -120,7 +127,10 @@ function playOne(builds, job) {
       if (back !== undefined && turns - back <= 8) retakes += 1;
       for (const c of lifted) capturedAt.set(boardIndex(size, c.point.x, c.point.y), turns);
     }
-    for (const c of lifted) if (!c.cross) took[seat][c.view] += 1; // a smothered stone is no prisoner
+    for (const c of lifted) {
+      const booked = fourColours ? prisonerAxis(color, c) : c.cross ? null : c.view; // null: smothered, no prisoner
+      if (booked) took[seat][booked] += 1;
+    }
 
     positions.record(board);
     kos.open(board, idx, lifted, turns, turns + SEATS);
@@ -130,9 +140,10 @@ function playOne(builds, job) {
     stones += 1;
   }
 
-  const results = finalResults(
-    territoryScore(board, size), players.map((_, seat) => seat + 1), took, scoring, stoneScore(board, size)
-  );
+  const colours = players.map((_, seat) => seat + 1);
+  const results = countGame
+    ? countGame(board, size, scoring, colours, took).results // as the room counts it: Japanese and Chinese without their dead
+    : finalResults(territoryScore(board, size), colours, took, scoring, stoneScore(board, size));
 
   // The copy against the original: a table of unchanged bots from one build must
   // end on the very board that build's playMatch ends on.
@@ -189,7 +200,7 @@ function ids(text, n, what) {
 }
 
 const KNOWN = ["lineup", "candidate", "against", "versus", "base", "build", "matches", "size", "scoring",
-  "seed0", "workers", "out", "set", "brain", "help"];
+  "seed0", "workers", "out", "set", "brain", "low-priority", "help"];
 for (const a of process.argv.slice(2)) {
   if (a.startsWith("--") && !KNOWN.includes(a.slice(2))) die(`unknown option ${a}`);
 }
@@ -227,7 +238,8 @@ if (arg("lineup")) {
       const order = names.map((_, seat) => names[(seat + rot) % SEATS]);
       jobs.push({
         key: { labels: order }, seed: seed0 + k * SEATS + rot, size, scoring,
-        seats: order.map((id) => ({ build: "main", id })),
+        // With --brain every seat chooses by it: a whole table of the new idea.
+        seats: order.map((id) => (arg("brain") ? { build: "main", id, brain: arg("brain") } : { build: "main", id })),
       });
     }
   }
@@ -261,6 +273,10 @@ if (arg("lineup")) {
 }
 // Each worker checks its first match and every 25th against the build's own playMatch.
 jobs.forEach((job, i) => { job.verify = i % (25 * workers) < workers; });
+
+// --low-priority: a long run that leaves the machine usable. The whole process,
+// workers included, drops below normal priority.
+if (flag("low-priority")) os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL);
 
 // ---- run -----------------------------------------------------------------------
 

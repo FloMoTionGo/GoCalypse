@@ -27,7 +27,9 @@ Bot ids are the recruit ids of `src/bots/styles.ts` (`pure`, `careful`,
 ## The two modes
 
 **`--lineup a,b,c,d`** seats the four bots in each of the four rotations, so
-every bot sits in every seat. `--matches` is per rotation: 200 means 800 games.
+every bot sits in every seat. `--matches` is per rotation: 200 means 800 games. With
+`--brain file.js` every seat chooses by that brain: a whole table of the new
+idea, to compare with the same lineup and `--seed0` without it.
 
 **`--candidate id --against a,b,c`** plays the candidate in each of the four
 seats against the three others, and then replays **the same seed, seat and
@@ -61,6 +63,7 @@ of the table (captures, ko, the count) are always this build's.
 | `--scoring mode` | `gocalypse` | or `japanese`, `chinese` |
 | `--seed0 n` | 1000 | the first seed; every game takes the next one. A different `--seed0`, further apart than the number of games, is a disjoint block |
 | `--workers n` | cores − 2, at most 12 | |
+| `--low-priority` | | runs below normal priority, so a long run leaves the machine usable. With fewer `--workers` it also leaves cores free |
 | `--build dir` | `../../build` | |
 | `--out file.json` | | the summary as JSON |
 
