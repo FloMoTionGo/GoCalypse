@@ -2204,7 +2204,7 @@ function openWelcome(state) {
 // who spends turns on items whenever one can do anything.
 const BOT_OPTIONS = [
   { id: "pure", name: "Honte", kind: "Pure Go", items: 0, itemsLabel: "No powerups",
-    desc: "Plays stones and nothing else. Never visits the Night Market." },
+    desc: "Plays stones and nothing else, and reads ahead before each one. Never visits the Night Market." },
   { id: "careful", name: "Atsumi", kind: "Careful builder", items: 1, itemsLabel: "Few powerups",
     desc: "Keeps its stones together and fights only for something real. Spends slowly and keeps a reserve." },
   { id: "pattern", name: "Moyo", kind: "Pattern fighter", items: 1, itemsLabel: "Some powerups",

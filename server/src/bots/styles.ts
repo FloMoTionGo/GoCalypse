@@ -214,10 +214,11 @@ export function reed(): Style {
 }
 
 /**
- * Honte that reads ahead: the same weights, the same refusal of every item,
- * and its stone chosen by playouts among its best four moves. Measured against
- * the other recruits it wins about twice as often as Honte does
- * (tasks/2026-11-28_better_bots).
+ * Honte's weights with reading (yomi, 読み): the same refusal of every item,
+ * and its stone chosen by playouts among its best four moves. Against the
+ * other recruits it wins more than twice as often as the same weights without
+ * reading (tasks/2026-11-28_better_bots). This is what the recruit Honte plays;
+ * `reed` above is the weights alone, which the tests and the tuner measure against.
  */
 export function yomi(): Style {
   return {
@@ -260,8 +261,15 @@ const TEMPERAMENTS = [heron, tanuki, oldToad, moth];
 // The bots a player can seat from the welcome screen, from no items at all to
 // every item there is. The ids are the wire names web/main.js sends in
 // "addBots" -- a Map, so a client-supplied id like "constructor" finds nothing.
+//
+// One of them reads ahead (bots/reading.ts): Honte, who plays the board and
+// nothing else, and so is the one whose strength is all on the board. The lobby
+// board has a column for each of the six, which is why the reader is one of
+// them and not a seventh. To make another recruit read, give its Style a
+// `reading` here; the bots that keep an abandoned seat (TEMPERAMENTS) are the
+// plain styles on purpose, so a seat taken over does not suddenly read ahead.
 const RECRUITS = new Map<string, () => Style>([
-  ["pure", reed],
+  ["pure", () => ({ ...yomi(), name: "Honte" })],
   ["careful", heron],
   ["pattern", moth],
   ["balanced", tanuki],

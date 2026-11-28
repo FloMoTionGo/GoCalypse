@@ -1,23 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "bots: Honte the recruit reads ahead; the other five recruits, the seat-keepers and the drifter do not",
-      "feature": "honte-reads",
-      "tier": "server",
-      "since": "2026-11-29"
-    },
-    {
-      "test": "room: a Honte seated from the welcome screen reads: its stone lands some event-loop turns into its turn",
-      "feature": "honte-reads",
-      "tier": "server",
-      "since": "2026-11-29"
-    },
-    {
-      "test": "welcome: Honte's line says it reads ahead, and the six bots keep their ids and names",
-      "feature": "honte-reads",
-      "tier": "web",
-      "since": "2026-11-29"
-    }
-  ]
+  "pending": []
 }

@@ -43,6 +43,12 @@ numbers. What the bots look at comes from GoSequencer's classic player, which
 draws on [Leela](https://github.com/gcp/Leela) by Gian-Carlo Pascutto (MIT). No
 Leela source or data is copied.
 
+One of the six, Honte, also reads ahead: it plays each of its best few moves
+out with random stones for every seat, a few hundred times, and keeps the move
+that comes out best. That is hand-written rules and a random number generator,
+with nothing trained. The idea is the Monte Carlo player of DipGoBot, a
+multicolour Go client written next to this project; none of its code is used.
+
 ## Run it locally
 
 The server is TypeScript on [Colyseus](https://colyseus.io/). The client is
