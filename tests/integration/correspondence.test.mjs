@@ -91,3 +91,20 @@ test("correspondence over the wire: a waiting table whose host went away stays o
   back.send("giveUpSeat");
   await until(() => guest.state.players.length === 1, 5000, "the host's seat to be freed");
 });
+
+test("correspondence over the wire: a private correspondence table is off the river, and its invitation link lists it marked private and slow", async () => {
+  const host = await keep(new Client(server.ws).create("go_corr", { name: "Recluse", playerKey: key(), size: 25, private: true }));
+  assert.equal(host.state.private, true);
+  assert.equal(host.state.pace, "correspondence");
+  let body;
+  await until(async () => {
+    body = await (await fetch(`${server.http}/tables?invite=${encodeURIComponent(host.roomId)}`)).json();
+    return body.rooms.some((r) => r.roomId === host.roomId);
+  }, 5000, "the invitation to be listed");
+  const invite = body.rooms.find((r) => r.roomId === host.roomId);
+  assert.equal(invite.private, true);
+  assert.equal(invite.slow, true);
+  assert.equal(invite.size, 25);
+  const plain = await (await fetch(`${server.http}/tables`)).json();
+  assert.ok(!plain.rooms.some((r) => r.roomId === host.roomId) && !plain.slow.rooms.some((r) => r.roomId === host.roomId), "nowhere without its link");
+});
