@@ -1907,7 +1907,7 @@
 
     /**
      * Lily pads (under stones) on empty cells, each showing its owner's split
-     * stone (base | other front) -- except while the storm greys the board
+     * stone (first colour | second colour) -- except while the storm greys the board
      * (`hideOwners`): no owner marks then, so nobody is told whose grey stones are whose.
      */
     function drawLilyPads(overlays, board, busy, hideOwners) {

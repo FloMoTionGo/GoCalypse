@@ -42,7 +42,7 @@ const driftwood: PowerupDefinition = {
   id: "driftwood",
   tier: 1,
   name: "Driftwood",
-  description: "Drop a log on an empty point with at least one empty point beside it: a wall on both fronts that no one owns or can capture. Floats away after 3 rounds.",
+  description: "Drop a log on an empty point with at least one empty point beside it: a wall that no one owns or can capture, and that counts as no one's border. Floats away after 3 rounds.",
   price: 30,
   apply(ctx) {
     const idx = targetIndex(ctx);
@@ -97,7 +97,7 @@ const turnLantern: PowerupDefinition = {
   id: "turn_lantern",
   tier: 2,
   name: "Turn the Lantern",
-  description: "Flip one of your stones to your other front (black/white <-> gray/transparent). Captures count on the new front.",
+  description: "Turn one of your stones to your other colour (black/white <-> gray/transparent). Captures are judged with its new colour.",
   price: 80,
   apply(ctx) {
     const idx = targetIndex(ctx);
@@ -160,7 +160,7 @@ const mist: PowerupDefinition = {
   tier: 1,
   name: "Mist",
   description:
-    "Your next stone is hidden in a mist until the end of the round: the others can't see which front it fights on.",
+    "Your next stone is hidden in a mist until the end of the round: the others can't see which of your two colours it is.",
   price: 30,
   points: 0,
   free: true,
@@ -305,7 +305,7 @@ const twinWick: PowerupDefinition = {
   tier: 2,
   name: "Twin Wick",
   description:
-    "Your next stone fights on both fronts at once: it joins and captures on both, but is lost if either of its groups runs out of liberties.",
+    "Your next stone is both of your colours at once: it joins your groups of both colours, but is lost if either of them runs out of liberties.",
   price: 70,
   points: 0,
   free: true,

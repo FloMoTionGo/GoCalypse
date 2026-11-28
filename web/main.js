@@ -295,7 +295,7 @@ boardEl.addEventListener("click", onBoardClick);
 boardEl.addEventListener("contextmenu", onBoardRightClick);
 
 // Touch (review U6): a tablet has no right click. Holding a point for LONG_PRESS_MS
-// does what a right click does (the second stone, a seed's other front, letting an
+// does what a right click does (the second stone, a seed's other colour, letting an
 // armed item go); a tap stays the left click. One press is one action: the click a
 // long press ends with is swallowed, and a browser's own long-press contextmenu
 // stands in for the timer rather than adding to it.
@@ -1476,9 +1476,9 @@ function stoneHint() {
   // What I have lit and not yet used comes first: the line is cut short at its end.
   const lit = [];
   if (myPlayer.jar > 0) lit.push("Firefly Jar lit: your captures earn double fireflies");
-  if (myPlayer.mist) lit.push("Mist: your next stone hides which front it fights on");
+  if (myPlayer.mist) lit.push("Mist: your next stone hides which of your colours it is");
   const stones = myPlayer.twin
-    ? "Twin Wick is lit: your next stone fights on both fronts."
+    ? "Twin Wick is lit: your next stone is both of your colours."
     : `Left click: your ${baseName} stone · Right click: your ${otherName} stone` +
       (myPlayer.extra > 0 ? " · Stepping Stones: this move doesn't end your turn" : "");
   return [...lit, stones].join(" · ");
@@ -2000,23 +2000,23 @@ function renderFacts(el, rows) {
 const SCORING_NAME = { gocalypse: "GoCalypse", japanese: "Japanese", chinese: "Chinese" };
 
 /** The Scoring chapter for this table's mode. Mirrors finalResults and deadStones in server/src/rules/. */
-function scoringFacts(state, yourTwo = "your two totals, one per front", sharers = "Players who hold the same colour share its territory") {
+function scoringFacts(state, yourTwo = "your two totals, one per colour", sharers = "Players who hold the same colour share its territory") {
   const mode = (state && state.scoring) || "gocalypse";
   const counted = {
-    gocalypse: ["prisoners", "Prisoners", "Add the stones you captured yourself on that side, but never more than your territory there: with 4 points of ground, 9 prisoners count as 4."],
-    japanese: ["prisoners", "Prisoners", "Add every prisoner you took yourself on that side, with no limit. Each dead stone counts as a prisoner for the players of each colour around it, on that colour's front, unless they hold the dead stone's colour themselves."],
-    chinese: ["prisoners", "Stones on the board", "Add your side's stones still on the board. Prisoners don't count."],
+    gocalypse: ["prisoners", "Prisoners", "Add the stones you captured yourself with that colour, but never more than its territory: with 4 points of ground, 9 prisoners count as 4."],
+    japanese: ["prisoners", "Prisoners", "Add every prisoner you took yourself with that colour, with no limit. Dead stones go to the colours around them, split evenly between the two players who hold each colour, rounded down."],
+    chinese: ["prisoners", "Stones on the board", "Add the stones of that colour still on the board. Prisoners don't count."],
   }[mode];
   const alive = mode === "gocalypse"
     ? ["otherKill", "Alive groups", "Nothing is taken off at the end: whatever stands is alive, so capture what should go before you pass."]
-    : ["otherKill", "Dead groups", "When the game ends the server takes off groups that plainly can't live, in the ground of any other colour that plainly can, on either front: a black stone inside transparent's ground goes like one inside white's. They fade on the final board and their points become ground. When in doubt a group stands."];
+    : ["otherKill", "Dead groups", "When the game ends the server takes off groups that plainly can't live, in the ground of any other colour that plainly can: a black stone inside transparent's ground goes like one inside white's. They fade on the final board and their points become ground. When in doubt a group stands."];
   return [
     ["territory", `This table counts the ${SCORING_NAME[mode]} way`, "Chosen when the table was made, and the same for everyone."],
     ["passTally", "Four passes in a row", "That ends the game. A stone or an item played in between starts the count again."],
-    ["territory", "Territory", "Counted once per front: the empty points your side walls in alone. A stone of the other front counts for no one there."],
+    ["territory", "Territory", "Counted once over the board: the empty points one colour walls in alone. Walled in by two colours, even your own two, it is no one's. Driftwood and the edge count for no one."],
     counted,
     alive,
-    ["otherKill", "Kills on your other front", "Black smothering gray takes the stone off the board, but it is no prisoner and scores nothing."],
+    ["otherKill", "Your own colours", "Capturing stones of a colour you hold, yours or your partner's, takes them off the board, but they are no prisoners and score nothing."],
     ["lowerScore", "Your score", `The lower of ${yourTwo}. The higher one only breaks ties.`],
     ["allies", "Shared ground", `${sharers}, but prisoners are yours alone, so take the capture rather than leave it to them.`],
   ];
@@ -2135,7 +2135,7 @@ function openWelcome(state) {
   ]);
 
   // Mirrors territoryScore / finalResults in server/src/rules/endgame.ts.
-  const yourTwo = seated ? `your ${base} total and your ${pattern} total` : `your two totals, one per front`;
+  const yourTwo = seated ? `your ${base} total and your ${pattern} total` : `your two totals, one per colour`;
   const sharers = seated
     ? `Players who also hold ${base} share the ${base} territory, and players who also hold ${pattern} share the ${pattern} territory`
     : `Players who hold the same colour share its territory`;
@@ -2208,7 +2208,7 @@ const BOT_OPTIONS = [
   { id: "careful", name: "Atsumi", kind: "Careful builder", items: 1, itemsLabel: "Few powerups",
     desc: "Keeps its stones together and fights only for something real. Spends slowly and keeps a reserve." },
   { id: "pattern", name: "Moyo", kind: "Pattern fighter", items: 1, itemsLabel: "Some powerups",
-    desc: "Reaches for its gray or transparent stones first and builds with walls." },
+    desc: "Reaches for its gray or transparent stones first and builds long walls of one colour." },
   { id: "balanced", name: "Seme", kind: "Fighter", items: 1, itemsLabel: "Some powerups",
     desc: "Goes looking for fights, and buys a trick when it pays off." },
   { id: "items", name: "Tenuki", kind: "Item player", items: 2, itemsLabel: "Many powerups",
@@ -2537,13 +2537,13 @@ function openResult(state) {
   document.getElementById("result-scoring").textContent =
     `Counted the ${SCORING_NAME[mode]} way` +
     (mode === "gocalypse" ? ": whatever stood at the end was alive." : `: ${dead} dead stone${dead === 1 ? "" : "s"} taken off, faded on the board below.`);
-  const smothered = " Stones killed with a stone of the other front are smothered: off the board, but no prisoners.";
+  const smothered = " Stones of a colour you hold that you capture are smothered: off the board, but no prisoners.";
   document.getElementById("result-hint").textContent =
     "A player's score is the lower of their two totals; the higher one only breaks ties. " +
     {
-      gocalypse: "Territory is shared with anyone who also holds your side, but prisoners are counted per player, and never more prisoners than territory: on a front with 4 points of ground, at most 4 count." + smothered,
-      japanese: "Territory is shared with anyone who also holds your side, but prisoners are counted per player, every one of them." + smothered,
-      chinese: "Territory and stones on the board are shared with anyone who also holds your side, and prisoners don't count.",
+      gocalypse: "Territory is shared with anyone who also holds that colour, but prisoners are counted per player, and never more prisoners than territory: on a colour with 4 points of ground, at most 4 count." + smothered,
+      japanese: "Territory is shared with anyone who also holds that colour, but prisoners are counted per player, every one of them. Dead stones are split evenly between the two players holding the colour around them, rounded down." + smothered,
+      chinese: "Territory and stones on the board are shared with anyone who also holds that colour, and prisoners don't count.",
     }[mode];
 
   const table = document.getElementById("result-table");
@@ -2575,7 +2575,7 @@ function openResult(state) {
     name.className = "name";
     name.textContent =
       player.name + (room && player.sessionId === room.sessionId ? " (you)" : player.bot ? " (bot)" : "");
-    // Stones killed with a stone of the other front: gone, but no prisoners. A
+    // Stones of a colour the player holds that it captured: gone, but no prisoners. A
     // server from before that rule sends no count (undefined), and says nothing.
     if (player.smothered > 0) {
       const named = document.createElement("span");
@@ -2589,7 +2589,7 @@ function openResult(state) {
       who.append(swatches, name);
     }
 
-    // One front: the side's territory plus the prisoners this player took there,
+    // One total: the colour's territory plus the prisoners this player took with it,
     // but never more prisoners than territory (countedPrisoners in
     // server/src/rules/endgame.ts). The server sends how many counted; a server
     // from before the cap sends nothing and counted them all, and Pages ships this
@@ -2641,32 +2641,28 @@ function openResult(state) {
   if (!resultEl.open) resultEl.showModal();
 }
 
-// rules/endgame.ts SIDE_CODE (sent as GoState.base/patternTerritoryOwner): 0 none,
+// rules/endgame.ts SIDE_CODE (sent as GoState.territoryOwner): 0 none,
 // 1 black, 2 white, 3 gray, 4 transparent -- mapped here to a board code sharing
 // that look, so G.stoneSprite can draw it.
 const TERRITORY_LOOK_CODE = { 1: 1, 2: 2, 3: 5, 4: 7 };
 
 /**
- * Two small board diagrams under the score table -- one per front -- marking
- * which points settled as whose territory. A full-size square is the real
- * stone at that point (so twins and driftwood look like themselves); a small
- * dot is an owner mark on an empty point that side walled in.
+ * A small board diagram under the score table, marking which points settled as
+ * whose territory, all four colours on the one board. A full-size square is the
+ * real stone at that point (so twins and driftwood look like themselves); a
+ * small dot is an owner mark on an empty point that colour walled in.
  *
- * Needs a server new enough to send baseTerritoryOwner / patternTerritoryOwner;
- * an older one leaves those undefined (see the deploy-skew gotcha in
- * state.md), so this just skips the diagrams rather than showing "undefined".
+ * Needs a server new enough to send territoryOwner; an older one leaves it
+ * undefined or empty (see the deploy-skew gotcha in state.md), so this just
+ * skips the diagram rather than showing "undefined".
  */
 function renderResultTerritory(state) {
   const container = document.getElementById("result-territory");
   container.replaceChildren();
-  if (!state.baseTerritoryOwner || !state.patternTerritoryOwner || !state.baseTerritoryOwner.length) return;
+  if (!state.territoryOwner || !state.territoryOwner.length) return;
 
   const board = visibleBoard(state); // the true board: the game is over
-  const fronts = [
-    ["Base front: black vs white", Array.from(state.baseTerritoryOwner)],
-    ["Pattern front: gray vs transparent", Array.from(state.patternTerritoryOwner)],
-  ];
-  for (const [label, owners] of fronts) {
+  for (const [label, owners] of [["Territory", Array.from(state.territoryOwner)]]) {
     const wrap = document.createElement("div");
     wrap.className = "territory-board";
     const caption = document.createElement("div");
@@ -3292,7 +3288,7 @@ function cardGhost() {
  * The Kata: its face (sprites.js stoneCard) with a button on each point of
  * its grid that can be used. An empty point takes your solid stone on a click
  * and your pattern stone on a right click (the first free, then for fireflies),
- * with both shown see-through on hover. On a stone, the button of its own front
+ * with both shown see-through on hover. On a stone, the button of its own colour
  * takes it off (no refund) and the other one switches it (free). All of it any
  * time, turn or not.
  * A click anywhere else on the card arms it for play, on your turn. It glows
@@ -3345,7 +3341,7 @@ function stoneCardEl(player, armed) {
     cell.className = c === 0 ? "card-cell" : "card-cell set";
     cell.style.setProperty("--col", String(i % 3));
     cell.style.setProperty("--row", String(Math.floor(i / 3)));
-    const onIt = c === 2 ? "pattern" : "base"; // the front of the stone on this point, if any
+    const onIt = c === 2 ? "pattern" : "base"; // the axis of the stone on this point, if any
     cell.title =
       c === 0
         ? `Click: your ${baseName} stone\nRight click: your ${otherName} stone (${cost === 0 ? "free" : `${cost} fireflies`})`
@@ -3359,7 +3355,7 @@ function stoneCardEl(player, armed) {
       cell.append(ghost);
     }
     // Fixed mapping, whatever the player's habits: left click is the solid stone, right
-    // click the pattern one. The button of a stone's own front takes it off, the other
+    // click the pattern one. The button of a stone's own colour takes it off, the other
     // button switches it; the axis rides along so a click sent twice does no harm.
     const press = (axis) => {
       if (!room) return;

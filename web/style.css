@@ -473,10 +473,10 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
   line-height: calc(9 * var(--px));
 }
 .welcome-x:hover:not(:disabled) { background: var(--ink); border-color: var(--amber); color: var(--amber); }
-.welcome-fronts { list-style: none; margin: 0; padding: 0; flex-direction: column; align-items: stretch; gap: calc(4 * var(--px)); width: 100%; }
-.welcome-fronts li { display: flex; align-items: center; gap: calc(3 * var(--px)); text-align: left; line-height: 1.2; color: var(--muted); font-size: max(var(--min-font), calc(5.85 * var(--px))); }
-.welcome-fronts li b { color: var(--cream); }
-.welcome-fronts li > span { line-height: 1.2; }
+.welcome-clicks { list-style: none; margin: 0; padding: 0; flex-direction: column; align-items: stretch; gap: calc(4 * var(--px)); width: 100%; }
+.welcome-clicks li { display: flex; align-items: center; gap: calc(3 * var(--px)); text-align: left; line-height: 1.2; color: var(--muted); font-size: max(var(--min-font), calc(5.85 * var(--px))); }
+.welcome-clicks li b { color: var(--cream); }
+.welcome-clicks li > span { line-height: 1.2; }
 .stone-chip { display: inline-flex; background: var(--amber); padding: var(--px); border-radius: var(--px); flex-shrink: 0; vertical-align: middle; }
 #welcome-powerups { display: flex; flex-direction: column; gap: calc(3 * var(--px)); }
 .welcome-item { display: flex; align-items: flex-start; gap: calc(4 * var(--px)); }
@@ -541,7 +541,7 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 .howto-steps { list-style: none; margin: calc(4 * var(--px)) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(5 * var(--px)); }
 .howto-step { display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--px)); padding: calc(6 * var(--px)) calc(5 * var(--px)); text-align: center; border: var(--px) solid var(--teal); border-radius: calc(2 * var(--px)); }
 .howto-art { min-height: calc(52 * var(--px)); display: flex; align-items: center; justify-content: center; line-height: 0; }
-.howto-step .welcome-fronts { align-items: stretch; justify-content: center; }
+.howto-step .welcome-clicks { align-items: stretch; justify-content: center; }
 .howto-step > b { color: var(--amber); }
 .welcome-body .howto-step > p { margin: 0; color: var(--muted); font-size: max(var(--min-font), calc(5.85 * var(--px))); }
 
@@ -581,8 +581,8 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
   .chapter { animation: none; }
 }
 
-/* Two small board diagrams under the score table: which points settled as whose
-   territory, one front at a time. A full-size square is a stone; a small dot is
+/* A small board diagram under the score table: which points settled as whose
+   territory, all four colours on one board. A full-size square is a stone; a small dot is
    an owner mark on an empty point. */
 #result-territory { display: flex; gap: calc(7 * var(--px)); flex-wrap: wrap; margin-top: calc(5 * var(--px)); }
 .territory-board { display: flex; flex-direction: column; align-items: center; gap: calc(2 * var(--px)); }

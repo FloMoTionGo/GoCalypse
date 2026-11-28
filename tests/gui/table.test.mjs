@@ -149,7 +149,7 @@ test("table: four passes end the game and Results opens by itself with every sea
   assert.equal(r.rows, 4);
   assert.equal(r.you, 1);
   assert.match(r.summary, /(wins|share first place) with \d+\./);
-  assert.ok(r.territory > 0, "the territory diagrams are drawn");
+  assert.equal(r.territory, 1, "the territory diagram is drawn");
   assert.equal(await b.ev("passButton.hidden"), true);
   assert.equal(await b.ev("resultButton.hidden"), false);
 });
@@ -188,7 +188,7 @@ test("table: Results closes, and the Results button opens it again", async () =>
 });
 
 test("table: Results shows prisoners past the cap as captured but not counted", async () => {
-  // The finished table rarely has a front that took more than it holds, so the
+  // The finished table rarely has a colour that took more than it holds, so the
   // window is drawn once more from a copy of the state with one that has.
   const r = await b.ev(`(() => {
     const players = Array.from(lastState.players).map((p, i) => ({
@@ -288,6 +288,6 @@ test("table: Results shows the stones a player smothered, for no points; an olde
   assert.match(r.now.first, /3 smothered \(0 points\)/);
   assert.doesNotMatch(r.now.second, /smothered/, "none smothered, nothing said");
   assert.doesNotMatch(r.old.first, /smothered|undefined/);
-  assert.match(r.hint, /other front/);
+  assert.match(r.hint, /a colour you hold that you capture are smothered/);
   rig.assertClean("the table");
 });

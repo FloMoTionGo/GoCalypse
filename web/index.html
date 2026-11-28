@@ -184,9 +184,9 @@
           <p>Fill a group's last free point and it is captured.</p>
         </li>
         <li class="howto-step">
-          <ul class="welcome-fronts howto-art">
-            <li><span data-art="mouseLeft" aria-hidden="true"></span><span id="welcome-base-icon"></span><span><b>Left click</b><br>black against white</span></li>
-            <li><span data-art="mouseRight" aria-hidden="true"></span><span id="welcome-pattern-icon"></span><span><b>Right click</b><br>gray against transparent</span></li>
+          <ul class="welcome-clicks howto-art">
+            <li><span data-art="mouseLeft" aria-hidden="true"></span><span id="welcome-base-icon"></span><span><b>Left click</b><br>black or white</span></li>
+            <li><span data-art="mouseRight" aria-hidden="true"></span><span id="welcome-pattern-icon"></span><span><b>Right click</b><br>gray or transparent</span></li>
           </ul>
           <b>Pick a stone each move</b>
           <p id="welcome-you"></p>
@@ -202,14 +202,16 @@
            (review U2). The scoring chapter opens itself once a pass has been seen in the game; see showPass() /
            openWelcome() in main.js. Tabs sit in a grid by position: .welcome-more > summary in style.css. -->
       <div class="welcome-chapters">
-        <details class="welcome-more" name="how-to-play" id="welcome-fronts-fold" data-tab="tabFronts">
-          <summary>Two fronts</summary>
+        <details class="welcome-more" name="how-to-play" id="welcome-colours-fold" data-tab="tabColours">
+          <summary>Four colours</summary>
           <div class="chapter">
             <div class="facts">
-              <div class="fact"><span class="fact-art" data-art="frontsVs"></span><div><b>Two fights at once</b><p>Black fights white, gray fights transparent. Every stone stands on one of the two fronts.</p></div></div>
+              <div class="fact"><span class="fact-art" data-art="fourColours"></span><div><b>Four colours, one fight</b><p>Black, white, gray and transparent all fight each other. Any two colours that meet are rivals.</p></div></div>
               <div class="fact"><span class="fact-art" data-art="anyCaptures"></span><div><b>Anything can capture</b><p>A free point is filled whatever colour fills it, even your own stone of your other kind.</p></div></div>
               <div class="fact"><span class="fact-art" data-art="connects"></span><div><b>Colour connects</b><p>A stone only joins neighbours of its own colour: black with black, gray with gray.</p></div></div>
-              <div class="fact"><span class="fact-art" data-art="allies"></span><div><b>Shared colour, shared side</b><p>Players who hold your black or white, or your gray or transparent, connect with those stones and fight on your side.</p></div></div>
+              <div class="fact"><span class="fact-art" data-art="allies"></span><div><b>Shared colour, shared side</b><p>Players who hold one of your colours connect with those stones, share that colour's territory, and are never your prisoners.</p></div></div>
+              <div class="fact"><span class="fact-art" data-art="driftwoodWall"></span><div><b>Only driftwood is a wall</b><p>A Driftwood log fills a point and belongs to no one. Every stone belongs to its colour.</p></div></div>
+              <div class="fact"><span class="fact-art" data-art="oneColourWall"></span><div><b>One colour per wall</b><p>An empty area counts only for the one colour that walls it in. Walled in by two colours, even your own two, it is no one's.</p></div></div>
             </div>
           </div>
         </details>

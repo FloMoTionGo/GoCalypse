@@ -56,7 +56,7 @@ test("index.html makes the notice under the hand a live region, so a refusal is 
 
 // Review U2: the welcome used to be a 550-word rules essay. The essentials
 // (capture, left vs right click, four passes end it) stay in view; scoring and
-// the two-fronts detail sit folded under their own summaries.
+// the four-colours detail sit folded under their own summaries.
 test("index.html keeps the welcome's essentials under 110 static words and folds scoring under its own summary", () => {
   const h = html();
   const start = h.indexOf('<dialog id="welcome"');

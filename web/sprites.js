@@ -162,8 +162,8 @@
   // Zone -> colour per stone look. Two-letter values are a checkerboard, and a
   // zone with no colour is see-through, so the board shows through it. Four
   // stones, four colours you can tell apart at a glance:
-  //   black, white   solid: the two stones of the base front (left click)
-  //   gray           solid slate: one of the two of the other front (right click)
+  //   black, white   solid: the two first colours (left click)
+  //   gray           solid slate: one of the two second colours (right click)
   //   transparent    an ink ring with a glint and a shaded edge, and nothing
   //                  inside it: the kaya and its grid lines read straight through
   const STONE_LOOKS = {
@@ -237,7 +237,7 @@
   /** Stone sprite for a board code (1..8) and shape ("normal", "squash", ...). */
   function stoneSprite(code, shape = "normal") {
     if (code >= LOBBY_STONE_BASE) return lobbyStoneSprite(code, shape);
-    // A twin stone (10..13, player + 9) fights on both fronts, so it wears both: the split stone.
+    // A twin stone (10..13, player + 9) is both of its owner's colours, so it wears both: the split stone.
     if (code >= 10 && code <= 13) return splitPreviewSprite(code - 9, shape);
     const look = lookForCode(code);
     return look ? STONES[look][shape] : null;

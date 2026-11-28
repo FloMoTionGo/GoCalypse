@@ -187,10 +187,10 @@
   ];
   const cloud = () => G.sprite("help_cloud", CLOUD_ROWS);
 
-  function tabFronts() {
+  function tabColours() {
     const s = plate(15, 15);
-    s.blitCentered(G.splitPreviewSprite(1, "small"), 7, 7);
-    return done("help_tab_fronts", s);
+    for (const [ch, x, y] of [["b", 4, 4], ["w", 10, 4], ["g", 4, 10], ["t", 10, 10]]) s.blitCentered(G.stoneSprite(STONE[ch], "mini"), x, y);
+    return done("help_tab_colours", s);
   }
 
   function tabScoring() {
@@ -211,18 +211,31 @@
     return done("help_tab_kata", s);
   }
 
-  // ---- two fronts --------------------------------------------------------------------
+  // ---- four colours ------------------------------------------------------------------
 
-  function frontsVs() {
+  /** The four stones at the corners, every one against every other. */
+  function fourColours() {
     const s = plate(43, 31);
-    const row = (a, b, y) => {
-      s.blitCentered(G.stoneSprite(STONE[a], "small"), 9, y);
-      s.blitCentered(G.stoneSprite(STONE[b], "small"), 33, y);
-      textCentred(s, SIGN, "VS", 21, y - 2, K);
-    };
-    row("b", "w", 8);
-    row("g", "t", 22);
-    return done("help_fronts_vs", s);
+    for (const [ch, x, y] of [["b", 9, 8], ["w", 33, 8], ["g", 9, 22], ["t", 33, 22]]) s.blitCentered(G.stoneSprite(STONE[ch], "small"), x, y);
+    textCentred(s, SIGN, "VS", 21, 13, K);
+    return done("help_four_colours", s);
+  }
+
+  /** A log between two stones: the one piece on the board that is nobody's. */
+  function driftwoodWall() {
+    const s = board(["b.w"]);
+    const log = SPRITES.driftwood;
+    s.blit(log, s.at(1) - (log.w >> 1), s.at(0) - (log.h >> 1));
+    return done("help_driftwood_wall", s);
+  }
+
+  /** Ground walled in by black alone, marked; the same ground behind black and gray, unmarked. */
+  function oneColourWall() {
+    const one = board(["**b", "**b", "bb."]), two = board(["..b", "..g", "bg."]);
+    const s = blank(one.w + 3 + two.w, one.h);
+    s.blit(one, 0, 0);
+    s.blit(two, one.w + 3, 0);
+    return done("help_one_colour_wall", s);
   }
 
   function connects() {
@@ -572,7 +585,7 @@
     mouseLeft: () => mouse("left"),
     mouseRight: () => mouse("right"),
 
-    tabFronts,
+    tabColours,
     tabScoring,
     tabMarket: () => SPRITES.jarIcon,
     tabKata,
@@ -582,7 +595,9 @@
     tabRiver: () => ANIMS.crabIdle.frames[0],
     tabHaiku: () => G.haikuGlyph("moon", 11, A, 3, null),
 
-    frontsVs,
+    fourColours,
+    driftwoodWall,
+    oneColourWall,
     anyCaptures: () => done("help_any_captures", board([".g.", "twb", ".b."])),
     connects,
     allies,
