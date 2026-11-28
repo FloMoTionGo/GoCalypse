@@ -5,7 +5,7 @@ import { randomGuestName, sanitizeName } from "../util/usernames";
 import { addressLimits, MessageBudget } from "../util/limits";
 import { clientIp } from "../util/net";
 import { Seat, startedTables } from "./tables";
-import { BOARD_SIZES, isPureGo } from "./sizes";
+import { BOARD_SIZES, RANDOM_SIZE, isPureGo, randomSize } from "./sizes";
 import { deleteSnapshot, restoreState, saveSnapshot, Snapshot, takeRestore } from "../state/persist";
 import { GameRecorder, Outcome } from "../history/recorder";
 import { historyStore, minReplayTurns, noiseOf, tooShort } from "../history/store";
@@ -150,8 +150,12 @@ function scoringOf(asked: unknown): ScoringMode {
   return SCORING_MODES.includes(asked as ScoringMode) ? (asked as ScoringMode) : "gocalypse";
 }
 
-/** The board size a create asked for, if it is one of BOARD_SIZES; any other value is 13x13 (never trust client input). */
+/**
+ * The board size a create asked for, if it is one of BOARD_SIZES; RANDOM_SIZE (the lobby's "?") draws one of
+ * 14 to 18; any other value is 13x13 (never trust client input).
+ */
 function boardSizeOf(asked: unknown): number {
+  if (asked === RANDOM_SIZE) return randomSize();
   return typeof asked === "number" && BOARD_SIZES.includes(asked) ? asked : BOARD_SIZE;
 }
 const MAX_PLAYERS = 4;
@@ -474,9 +478,12 @@ export class GoRoom extends Room<GoState> {
     });
   }
 
-  /** Puts the seats on this room's listing, for the home screen's islet of it (lobby islands). */
+  /**
+   * Puts the seats on this room's listing, for the home screen's islet of it (lobby islands), and the board's
+   * size: a "?" table's listing only says RANDOM_SIZE, the size drawn is told here (rooms/tables.ts).
+   */
   private publishSeats() {
-    this.setMetadata({ seats: this.seats() }).catch((err) => console.error(`GoRoom ${this.roomId}: could not publish its seats:`, err));
+    this.setMetadata({ seats: this.seats(), size: this.state.size }).catch((err) => console.error(`GoRoom ${this.roomId}: could not publish its seats:`, err));
   }
 
   private startGame() {

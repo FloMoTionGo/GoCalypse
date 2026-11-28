@@ -8,6 +8,8 @@
 // 7 x 7, and Start is its tengen: a black stone there joins. The line under Start
 // holds the scoring modes and the one under that the board sizes, 9, 13, 19 and
 // 25, both mirrored round the centre column: a black stone on either picks one.
+// Between 13 and 19, on the centre column, is "?": a table whose size the server
+// draws, 14 to 18 lines.
 // The points left over are free (the middle column's seat points, the Start row
 // beside Start, the last row): stones played there change nothing.
 // Every point wears its own two-look stone, drawn from the tengen outwards by
@@ -82,7 +84,13 @@
     { mode: "chinese", label: "CN", name: "Chinese", text: "territory plus your side's stones on the board, prisoners don't count; dead groups come off at the end" },
   ].map((m, i) => ({ ...m, col: Math.max(0, Math.min(COLS - 1, START_COL - 1 + i)), row: MODE_ROW }));
   const SIZES = [9, 13, 19, 25].map((size, i) => ({ size, col: Math.max(0, Math.min(COLS - 1, START_COL + [-2, -1, 1, 2][i])), row: SIZE_ROW })); // two on each side of the centre
-  const sizeAt = (col) => SIZES.find((s) => s.col === col);
+  // "?" between 13 and 19: main.js's RANDOM_SIZE, a board the server draws (14 to 18 lines).
+  const RANDOM = { size: RANDOM_SIZE, label: "?", col: START_COL, row: SIZE_ROW };
+  const SIZE_POINTS = [...SIZES, RANDOM].sort((a, b) => a.col - b.col); // every point of the size line, left to right
+  const sizeAt = (col) => SIZE_POINTS.find((s) => s.col === col);
+  const sizeLabel = (s) => s.label || String(s.size);
+  const sizeFont = (s) => (s.label ? G.FONT_BIG : G.FONT_SMALL); // the small font has digits only
+  const sizeName = (s) => (s === RANDOM ? "Random board" : `${s.size}×${s.size} board`);
   const modeAt = (col) => MODES.find((m) => m.col === col);
   const KAYA_MARGIN = 6;
   const FRAME_TOP = 38, FRAME_LEFT = 38, FRAME_RIGHT = 16, FRAME_BOTTOM = 2; // the top holds your nameplate, then the bot initials and lamps; the bottom is thin, so the seven-column island is no taller than the six-column one was
@@ -266,10 +274,10 @@
     for (let r = 0; r < ROWS; r++) for (let x = px(0); x <= px(COLS - 1); x++) base.set(x, py(r), K);
     base.blitCentered(G.SPRITES.hoshi, px(START_COL), py(START_ROW));
     // The sizes written on their points in the board's ink, on a patch of bare kaya.
-    for (const s of SIZES) {
-      const w = G.textWidth(G.FONT_SMALL, String(s.size));
-      base.rect(px(s.col) - (w >> 1) - 1, py(s.row) - 3, w + 2, 7, A);
-      G.drawText(base, G.FONT_SMALL, String(s.size), px(s.col) - (w >> 1), py(s.row) - 2, K);
+    for (const s of SIZE_POINTS) {
+      const font = sizeFont(s), big = font === G.FONT_BIG ? 1 : 0, w = G.textWidth(font, sizeLabel(s));
+      base.rect(px(s.col) - (w >> 1) - 1, py(s.row) - 3 - big, w + 2, 7 + big, A);
+      G.drawText(base, font, sizeLabel(s), px(s.col) - (w >> 1), py(s.row) - 2 - big, K);
     }
     for (const m of MODES) { // the small font has digits only
       const w = G.textWidth(G.FONT_BIG, m.label);
@@ -406,10 +414,10 @@
       const s = sizeAt(point.col);
       if (!s) return;
       if (color === "white") return say("Play a black stone on a size to pick the board for the next table.");
-      if (s.size === boardSizePick()) return say(`${s.size}×${s.size} is picked already.`);
+      if (s.size === boardSizePick()) return say(`${sizeName(s)} is picked already.`);
       setBoardSize(s.size);
       effects.push(PS.placeEffect(s.col, s.row, stoneAt(s.col, s.row), time));
-      announce(`${s.size}×${s.size} board picked.`);
+      announce(`${sizeName(s)} picked.`);
       return updateCaption();
     }
     if (point.row === START_ROW) {
@@ -449,7 +457,7 @@
   const seatName = (seat) => `Player ${seat + 2}`;
   function startText() {
     const n = pickedTotal(), size = boardSizePick();
-    const board = size === 13 ? "" : ` on a ${size}×${size} board`;
+    const board = size === 13 ? "" : size === RANDOM.size ? " on a board of a random size" : ` on a ${size}×${size} board`;
     if (n === 0) return `Start: play a black stone here to join a table with other players${board}.`;
     const open = 3 - n; // four seats, one of them yours
     return `Start with ${n} bot${n === 1 ? "" : "s"}${board}: play a black stone here.` +
@@ -460,10 +468,11 @@
     13: "the table GoCalypse is made for, about 60 moves each",
     19: "the full Go board: a longer night, about 130 moves each, and up to six bolts a storm",
     25: "a very long night, about 225 moves each, and up to eleven bolts a storm",
+    [RANDOM.size]: "a surprise: the table draws its board when it opens, 14 to 18 lines, somewhere between 13×13 and 19×19",
   };
   function sizeText(s) {
     const picked = s.size === boardSizePick() ? " (picked)" : ": play a black stone here to pick it";
-    return `${s.size}×${s.size} board${picked}. ${SIZE_TEXT[s.size][0].toUpperCase()}${SIZE_TEXT[s.size].slice(1)}.`;
+    return `${sizeName(s)}${picked}. ${SIZE_TEXT[s.size][0].toUpperCase()}${SIZE_TEXT[s.size].slice(1)}.`;
   }
   function modeText(m) {
     const picked = m.mode === scoringPick() ? " (picked)" : ": play a black stone here to pick it";
@@ -538,7 +547,7 @@
     const stones = [];
     seated.forEach((have, bot) => have.forEach((row) => stones.push({ col: colOf(bot), row })));
     if (startStone) stones.push({ col: START_COL, row: START_ROW });
-    const picked = SIZES.find((s) => s.size === boardSizePick());
+    const picked = SIZE_POINTS.find((s) => s.size === boardSizePick());
     if (picked) stones.push({ col: picked.col, row: picked.row });
     const pickedMode = MODES.find((m) => m.mode === scoringPick());
     if (pickedMode) stones.push({ col: pickedMode.col, row: pickedMode.row });
@@ -556,8 +565,8 @@
       G.drawText(surf, font, text, x, y, C);
     };
     if (picked && !busy.has(`${picked.col},${picked.row}`)) {
-      const w = G.textWidth(G.FONT_SMALL, String(picked.size));
-      inkText(G.FONT_SMALL, String(picked.size), px(picked.col) - (w >> 1), py(picked.row) - 2);
+      const font = sizeFont(picked), w = G.textWidth(font, sizeLabel(picked));
+      inkText(font, sizeLabel(picked), px(picked.col) - (w >> 1), py(picked.row) - (font === G.FONT_BIG ? 3 : 2));
     }
 
     if (pickedMode && !busy.has(`${pickedMode.col},${pickedMode.row}`)) {
@@ -692,7 +701,7 @@
       keyboard = true;
       const row = Math.max(0, Math.min(FREE_ROW, cursor.row + move[1]));
       let col = move[0] ? Math.max(0, Math.min(COLS - 1, cursor.col + move[0])) : homeCol;
-      const line = row === SIZE_ROW ? SIZES : row === MODE_ROW ? MODES : null;
+      const line = row === SIZE_ROW ? SIZE_POINTS : row === MODE_ROW ? MODES : null;
       if (line) {
         // Only its own points are on this line: step along them, or come to the nearest.
         const at = line.findIndex((s) => s.col === cursor.col && cursor.row === row);
@@ -721,7 +730,7 @@
   // lobbyIslets.js hands the caption back with refreshCaption once the pointer leaves an islet.
   const solid = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) solid[i] = region[i] !== R_NONE ? 1 : 0;
-  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, startCol: START_COL, freeRow: FREE_ROW, freeCol: FREE_COL, colOf, tengen: grown.tengen, stoneAt, sizes: SIZES, refreshCaption: updateCaption, holdSign: (on) => { held = !!on; refreshSign(); } };
+  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, startCol: START_COL, freeRow: FREE_ROW, freeCol: FREE_COL, colOf, tengen: grown.tengen, stoneAt, sizes: SIZES, random: RANDOM, refreshCaption: updateCaption, holdSign: (on) => { held = !!on; refreshSign(); } };
   updateCaption();
 
   function tick() {

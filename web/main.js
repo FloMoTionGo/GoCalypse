@@ -162,15 +162,21 @@ let lastCreatureSeq = { crab: null, spirit: null };
 // "/index.html?..." to "/index" and drop the query (e.g. `npx serve`).
 const hashParams = new URLSearchParams(location.hash.slice(1));
 
-// The board size for the next table (ideas.md §11.10): 9, 13, 19 or 25, picked on the
-// lobby board and remembered in this browser; debug.html can ask for one (#size=19).
-const BOARD_SIZES = [9, 13, 19, 25];
+// The board size for the next table (ideas.md §11.10): 9, 13, 19 or 25, or RANDOM_SIZE for the "?"
+// table, whose board the server draws (14 to 18 lines); picked on the lobby board and remembered in
+// this browser; debug.html can ask for one (#size=19).
+const RANDOM_SIZE = 0;
+const BOARD_SIZES = [9, 13, 19, 25, RANDOM_SIZE];
 const SIZE_STORE = "gocalypse.size";
+/** A stored or asked size as a number; nothing there is no size (not 0, which is the "?" table). */
+const sizeFrom = (text) => (text === null || text === "" ? NaN : Number(text));
+/** A size in words: "19×19", or "a random size" for the "?" table. */
+const sizeWords = (n) => (n === RANDOM_SIZE ? "a random size" : `${n}×${n}`);
 let boardSize = (() => {
-  const asked = Number(hashParams.get("size"));
+  const asked = sizeFrom(hashParams.get("size"));
   if (BOARD_SIZES.includes(asked)) return asked;
   try {
-    const kept = Number(localStorage.getItem(SIZE_STORE));
+    const kept = sizeFrom(localStorage.getItem(SIZE_STORE));
     if (BOARD_SIZES.includes(kept)) return kept;
   } catch {
     // No storage (a private window, blocked site data): every visit starts at 13x13.
@@ -504,8 +510,8 @@ function renderPresence() {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "link-button";
-      b.textContent = `${t.waiting} waiting at ${t.size}×${t.size}`;
-      b.title = t.size === boardSize ? "Play online joins them" : `Pick ${t.size}×${t.size} for the next table`;
+      b.textContent = `${t.waiting} waiting at ${sizeWords(t.size)}`;
+      b.title = t.size === boardSize ? "Play online joins them" : `Pick ${sizeWords(t.size)} for the next table`;
       b.addEventListener("click", () => setBoardSize(t.size));
       presenceEl.append(b);
     });
@@ -2110,7 +2116,7 @@ function renderLobbyBots() {
     updateBotRows(list, MAX_BOTS);
   }
   const n = pickedTotal();
-  const size = boardSize === 13 ? "" : ` · ${boardSize}×${boardSize}`; // 13x13 is the table everyone knows
+  const size = boardSize === 13 ? "" : boardSize === RANDOM_SIZE ? " · random size" : ` · ${boardSize}×${boardSize}`; // 13x13 is the table everyone knows
   const waiting = n === 0 && waitingAtPick() ? ` · ${waitingAtPick()} waiting` : ""; // bots mean a table of your own
   joinButton.textContent = (n === 0 ? "Play online" : `Play with ${n} bot${n === 1 ? "" : "s"}`) + size + waiting;
 }
