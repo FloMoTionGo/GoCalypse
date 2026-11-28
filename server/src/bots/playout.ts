@@ -65,7 +65,7 @@ for (let player = 1; player <= 4; player++) {
 export interface PlayoutStart {
   board: ArrayLike<number>;
   size: number;
-  /** The players (combos 1..4) in turn order, the next to move first. */
+  /** The players (combos 1..4) in turn order, the next to move first and the one who just moved last. */
   order: number[];
   /** Prisoners so far, by player: `prisoners[player - 1]`. A missing entry is none. */
   prisoners: (Prisoners | undefined)[];
@@ -115,7 +115,7 @@ export function preparePlayout(start: PlayoutStart): PlayoutPosition {
   }
   return {
     size: start.size, cells, blocked, prisoners, order: Int8Array.from(start.order),
-    scoring: start.scoring, hot: start.hot ?? -1, cap: start.cap,
+    scoring: start.scoring, hot: start.hot !== undefined && start.hot >= 0 && start.hot < n ? start.hot : -1, cap: start.cap,
   };
 }
 
@@ -368,14 +368,18 @@ function countPlayout(s: Scratch, scoring: ScoringMode, out: Float64Array): void
   }
 }
 
-/** The first round's reply to the stone just played: take it, if this player holds neither of its colours and it stands in atari. */
-function takeHot(s: Scratch, hot: number, player: number, rng: Rng): boolean {
+/**
+ * The first round's reply to the stone just played: fill its last liberty, if
+ * this player holds neither of its colours, it stands in atari, and that point
+ * may be played at all.
+ */
+function takeHot(s: Scratch, hot: number, player: number, blocked: Uint8Array, rng: Rng): boolean {
   const c = s.cells[hot];
   if (c === 0 || (BITS[c] & HELD[player]) !== 0) return false;
   for (let axis = 0; axis < 2; axis++) {
     if (SIDE_ON[axis][c] < 0) continue;
     const at = breath(s, hot, axis, false);
-    if (at >= 0 && place(s, at, player + (rng.next() & 1) * 4)) return true;
+    if (at >= 0 && !blocked[at] && place(s, at, player + (rng.next() & 1) * 4)) return true;
   }
   return false;
 }
@@ -384,7 +388,8 @@ function takeHot(s: Scratch, hot: number, player: number, rng: Rng): boolean {
  * One random game from `position`, counted into `out[player - 1]`.
  *
  * A seat plays a random empty point in one of its two colours, never its own
- * eye. It passes when no point will take a stone; the game ends when every
+ * eye: the dice name a colour, and if the point will not take that one it tries
+ * the other. It passes when no point will take a stone; the game ends when every
  * seat has passed in a row, or after `cap` turns -- random play in four colours
  * keeps capturing and refilling and would not end by itself for a long time,
  * and measured, the short game judged a move better than the long one.
@@ -402,7 +407,8 @@ function run(s: Scratch, position: PlayoutPosition, rng: Rng): void {
   let passes = 0;
   for (let turn = 0; turn < position.cap && passes < seats; turn++) {
     const player = order[turn % seats];
-    let moved = turn < seats - 1 && hot >= 0 && takeHot(s, hot, player, rng);
+    // The mover is last in the order, so the first seats - 1 turns are the others' one reply each.
+    let moved = turn < seats - 1 && hot >= 0 && takeHot(s, hot, player, blocked, rng);
     const total = s.count;
     if (!moved && total > 0) {
       const first = rng.below(total);
@@ -410,8 +416,10 @@ function run(s: Scratch, position: PlayoutPosition, rng: Rng): void {
         const i = s.empties[(first + d) % total];
         if (blocked[i]) continue;
         const axis = rng.next() & 1;
-        if (ownEye(s, i, 1 << SIDE_OF[player][axis])) continue;
-        if (place(s, i, player + axis * 4)) {
+        if (
+          (!ownEye(s, i, 1 << SIDE_OF[player][axis]) && place(s, i, player + axis * 4)) ||
+          (!ownEye(s, i, 1 << SIDE_OF[player][1 - axis]) && place(s, i, player + (1 - axis) * 4))
+        ) {
           moved = true;
           break;
         }
