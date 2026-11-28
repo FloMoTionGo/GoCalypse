@@ -1,4 +1,6 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    { "test": "landing: each seat's Kata is centred on the grid box it covers, between the name's line and the stones' line and the last two lines down", "feature": "kata-box", "tier": "gui", "since": "2026-11-28" }
+  ]
 }

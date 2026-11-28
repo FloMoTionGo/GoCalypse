@@ -111,7 +111,16 @@ test("landing: each island's grid runs edge to edge, the digit and both stones o
   });
 });
 
-test("landing: each seat's Kata sits half way down its island, frame and all, and the name's plate ends before it", async () => {
+test("landing: each seat's Kata is centred on the grid box it covers, between the name's line and the stones' line and the last two lines down", async () => {
+  const m = await b.ev(LANDING);
+  m.rows.forEach((r, i) => {
+    near(r.kata.cx, (r.v[5].cx + r.v[6].cx) / 2, `island ${i}'s Kata on the box's middle, across`);
+    near(r.kata.cy, (r.h[0].cy + r.h[1].cy) / 2, `island ${i}'s Kata on the box's middle, down`);
+    assert.ok(r.kata.t >= r.row.t && r.kata.b <= r.row.b, `island ${i}'s Kata on its island`);
+  });
+});
+
+test("landing: the name's plate ends before the seat's Kata, and every name shows whole", async () => {
   const m = await b.ev(`(() => {
     const q = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
     return Array.from(playersEl.querySelectorAll(".player-row")).map((r) => ({
@@ -121,7 +130,6 @@ test("landing: each seat's Kata sits half way down its island, frame and all, an
   })()`);
   assert.equal(m.length, 4);
   for (const r of m) {
-    near((r.kata.t + r.kata.b) / 2, (r.row.t + r.row.b) / 2, `${r.name}'s Kata half way down its island`);
     assert.ok(r.plate.r <= r.kata.l + 0.5, `${r.name}'s plate ends before the Kata: ${r.plate.r} vs ${r.kata.l}`);
     assert.equal(r.clipped, false, `${r.name} shows whole`);
   }
