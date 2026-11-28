@@ -1,29 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "reading: until every move has had a playout, the Style's own order stands",
-      "feature": "bot-reading",
-      "tier": "server",
-      "since": "2026-11-29"
-    },
-    {
-      "test": "reading: a trade is told by the points a group can breathe on, and a twin by the tighter of its two groups",
-      "feature": "bot-reading",
-      "tier": "server",
-      "since": "2026-11-29"
-    },
-    {
-      "test": "reading: the number of playouts is whole and never below zero, whatever a Style asks",
-      "feature": "bot-reading",
-      "tier": "server",
-      "since": "2026-11-29"
-    },
-    {
-      "test": "reading: fewer seats in a view do not drop the reader from its own playouts",
-      "feature": "bot-reading",
-      "tier": "server",
-      "since": "2026-11-29"
-    }
-  ]
+  "pending": []
 }

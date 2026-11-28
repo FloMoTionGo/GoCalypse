@@ -51,7 +51,9 @@ export type BotAction =
  * `itemBias` is the only thumb on it, and it says how much this bot enjoys
  * spending a turn at the market rather than on the board. The move itself is
  * drawn from the best few rather than taken outright -- that draw, and the
- * Style behind the scores, are what make four seats read as four people.
+ * Style behind the scores, are what make four seats read as four people. A
+ * Style with `reading` does not draw: it reads its best few moves and takes the
+ * one that comes out best (bots/reading.ts).
  */
 export function chooseAction(view: BotView, style: Style, rng: Rng): BotAction {
   const pending = startAction(view, style, rng);
@@ -63,8 +65,9 @@ export function chooseAction(view: BotView, style: Style, rng: Rng): BotAction {
  * A decision that may still have reading to do. With `reading` null the
  * decision is made and `finish` only hands it over. Otherwise the caller runs
  * `reading.step` until it says done -- all at once, or a few playouts at a
- * time -- and then `finish` gives the action. Every draw from `rng` happens in
- * startAction, so the caller's stream is the same however the steps are cut.
+ * time, always with a whole number above zero -- and then `finish` gives the
+ * action. Every draw from `rng` happens in startAction, so the caller's stream
+ * is the same however the steps are cut.
  */
 export interface PendingAction {
   reading: ReadingJob | null;

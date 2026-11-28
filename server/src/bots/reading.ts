@@ -22,10 +22,11 @@
 // The number of playouts is fixed by the Style and the board size, never by
 // the clock, so a seed still names a game exactly. The work can be taken in
 // steps (`ReadingJob.step`), which is how a room spreads it over the bot's
-// pause without holding any other table up; however it is cut into steps, the
-// answer is the same.
+// pause without holding any other table up. The playouts always run in the
+// same order, a round of one for every move and then the next round, so
+// however the work is cut into steps the answer is the same.
 
-import { applyCaptures, boardIndex, findGroup, prisonerAxis, stoneCode, twinCode } from "../rules/goRules";
+import { applyCaptures, boardIndex, findGroup, prisonerAxis, stoneCode, StoneView, twinCode, viewsOf } from "../rules/goRules";
 import { Prisoners } from "../rules/endgame";
 import { playout, PlayoutPosition, preparePlayout } from "./playout";
 import { Rng } from "./rng";
@@ -43,10 +44,11 @@ const PLAYOUT_LENGTH = 0.75;
 const REFERENCE_POINTS = 13 * 13;
 const FEWEST_PLAYOUTS = 24;
 
-/** How many playouts each candidate gets on a board of this size. */
+/** How many playouts each candidate gets on a board of this size: a whole number, never below zero. */
 export function playoutsFor(reading: Reading, size: number): number {
-  const scaled = Math.round((reading.playouts * REFERENCE_POINTS) / (size * size));
-  return Math.max(Math.min(FEWEST_PLAYOUTS, reading.playouts), Math.min(reading.playouts, scaled));
+  const asked = Math.max(0, Math.floor(reading.playouts));
+  const scaled = Math.round((asked * REFERENCE_POINTS) / (size * size));
+  return Math.max(Math.min(FEWEST_PLAYOUTS, asked), Math.min(asked, scaled));
 }
 
 /** A reading under way. `step` does some of the work and says whether it is done; `best` is the answer so far. */
@@ -66,17 +68,40 @@ interface Line {
   penalty: number;
 }
 
-/** The players in turn order after this bot, the bot itself last. Seats hold colours 1..4 in order unless the view says otherwise. */
+/**
+ * The players in turn order after this bot, the bot itself last. A table in
+ * play always has its four seats, one for each combo, and they move in the
+ * order of their combos whoever sits where (GoRoom turnOrder); so unless the
+ * view names an order, that is the order, whatever `seats` says.
+ */
 function orderAfter(view: BotView): number[] {
-  if (view.order && view.order.length > 0) return view.order;
-  const seats = Math.max(1, Math.min(4, view.seats));
-  return Array.from({ length: seats }, (_, step) => ((view.color - 1 + step + 1) % seats) + 1);
+  if (view.order && view.order.length > 0 && view.order[view.order.length - 1] === view.color) return view.order;
+  return [1, 2, 3, 4].map((step) => ((view.color - 1 + step) % 4) + 1);
+}
+
+/** How many points the stone on (x, y) can still breathe on: the fewest of the groups it is in, one for each colour it shows. */
+function breath(board: number[], size: number, x: number, y: number): number {
+  let fewest = Infinity;
+  for (const view of viewsOf(board[boardIndex(size, x, y)])) fewest = Math.min(fewest, breathOn(board, size, x, y, view));
+  return fewest;
+}
+
+/** The distinct empty points beside a group. (findGroup counts a point once for every stone it touches.) */
+function breathOn(board: number[], size: number, x: number, y: number, view: StoneView): number {
+  const points = new Set<number>();
+  for (const stone of findGroup(board, size, x, y, view).group) {
+    if (stone.x > 0 && board[boardIndex(size, stone.x - 1, stone.y)] === 0) points.add(boardIndex(size, stone.x - 1, stone.y));
+    if (stone.x < size - 1 && board[boardIndex(size, stone.x + 1, stone.y)] === 0) points.add(boardIndex(size, stone.x + 1, stone.y));
+    if (stone.y > 0 && board[boardIndex(size, stone.x, stone.y - 1)] === 0) points.add(boardIndex(size, stone.x, stone.y - 1));
+    if (stone.y < size - 1 && board[boardIndex(size, stone.x, stone.y + 1)] === 0) points.add(boardIndex(size, stone.x, stone.y + 1));
+  }
+  return points.size;
 }
 
 /**
  * Starts reading the moves in `pool` (at least one). `seed` is one draw from
  * the caller's generator: every candidate gets a stream of its own from it, so
- * the answer does not depend on how the work is cut into steps.
+ * what one move's playouts come to does not depend on the rest of the pool.
  */
 export function startReading(view: BotView, pool: Candidate[], reading: Reading, seed: number): ReadingJob {
   const me = view.color - 1;
@@ -102,10 +127,10 @@ export function startReading(view: BotView, pool: Candidate[], reading: Reading,
     let empty = 0;
     for (const cell of board) if (cell === 0) empty += 1;
 
-    // A capture that leaves its own stone on one liberty is a trade: the stone
-    // is taken back, and a table of readers that all like such trades keeps the
-    // same points changing hands. It costs the move a fixed amount.
-    const trade = lifted.length > 0 && findGroup(board, view.size, move.x, move.y, move.axis).liberties === 1;
+    // A capture that leaves its own stone with one point to breathe on is a
+    // trade: the stone is taken back, and a table of readers that all like such
+    // trades keeps the same points changing hands. It costs the move a fixed amount.
+    const trade = lifted.length > 0 && breath(board, view.size, move.x, move.y) === 1;
 
     return {
       move,
@@ -133,7 +158,7 @@ export function startReading(view: BotView, pool: Candidate[], reading: Reading,
     playout(line.position, line.rng, out);
     let top = -Infinity;
     for (let p = 0; p < 4; p++) if (p !== me && out[p] > top) top = out[p];
-    line.total += out[me] - (top === -Infinity ? 0 : top);
+    line.total += out[me] - top;
     line.played += 1;
   }
 
@@ -157,8 +182,10 @@ export function startReading(view: BotView, pool: Candidate[], reading: Reading,
       let best = lines[0];
       let bestValue = -Infinity;
       for (const line of lines) {
-        // Before a first playout a line has no mean: the Style's own order decides.
-        const mean = line.played > 0 ? line.total / line.played : 0;
+        // Until every line has had a playout there are no means to compare -- a
+        // move not yet read would beat one that came out behind -- so the
+        // Style's own order decides, less the charge for a trade.
+        const mean = round > 0 ? line.total / line.played : 0;
         const value = mean - line.penalty;
         // Level on value, the Style's higher score wins; the pool is in that order already.
         if (value > bestValue) {
