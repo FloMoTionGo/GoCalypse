@@ -110,3 +110,23 @@ test("dead stones, no eye: a group with no eye and two liberties dies beside a w
   assert.deepEqual(dead("A5", "B4", "B5", "B6", "C4", "C5"), [true, true, true, true, true, true]);
   assert.deepEqual(dead("B8", "C8", "A10", "A3", "B7"), [false, false, false, false, false]); // the white group, and the walls
 });
+
+// Found in review (2026-11-28): two cut-off chains of rival colours side by side each took the
+// other for the living rival that hems it in, and both came off. Whoever moves first wins that
+// race, so it is in doubt, and both stand. 1 black, 2 white, 9 driftwood.
+const RACE = [
+  "010102020",
+  "111102222",
+  "990000999",
+  "990000999",
+  "990120999",
+  "999999999",
+  "999999999",
+  "999999999",
+  "999999999",
+];
+
+test("dead stones, cut off: two cut-off stones of rival colours side by side both stand", () => {
+  const dead = read(RACE);
+  assert.deepEqual(dead("E4", "E5"), [false, false]);
+});
