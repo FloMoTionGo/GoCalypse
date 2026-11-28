@@ -111,6 +111,22 @@ test("landing: each island's grid runs edge to edge, the digit and both stones o
   });
 });
 
+test("landing: each seat's Kata sits half way down its island, frame and all, and the name's plate ends before it", async () => {
+  const m = await b.ev(`(() => {
+    const q = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+    return Array.from(playersEl.querySelectorAll(".player-row")).map((r) => ({
+      name: r.querySelector(".name").textContent, row: q(r), kata: q(r.querySelector(".card-mini")), plate: q(r.querySelector(".plate")),
+      clipped: r.querySelector(".name").scrollWidth > r.querySelector(".name").clientWidth + 1,
+    }));
+  })()`);
+  assert.equal(m.length, 4);
+  for (const r of m) {
+    near((r.kata.t + r.kata.b) / 2, (r.row.t + r.row.b) / 2, `${r.name}'s Kata half way down its island`);
+    assert.ok(r.plate.r <= r.kata.l + 0.5, `${r.name}'s plate ends before the Kata: ${r.plate.r} vs ${r.kata.l}`);
+    assert.equal(r.clipped, false, `${r.name} shows whole`);
+  }
+});
+
 test("landing: the longest name the server allows stays whole on one line, on its island", async () => {
   const m = await b.ev(LANDING);
   const me = m.rows.find((r) => r.name === LONG_NAME);
