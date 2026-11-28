@@ -163,3 +163,26 @@ test("room: a reading bot plays a whole round of turns at a table, one stone a t
   assert.equal(t.room.state.players[t.room.state.turnIndex], person, "and the person is on turn");
   t.close();
 });
+
+test("room: a Honte seated from the welcome screen reads: its stone lands some event-loop turns into its turn", async () => {
+  const room = makeRoom();
+  const [a] = seatHumans(room, ["a"]);
+  room.handleAddBots(a, { ids: ["pure", "pure", "pure"] });
+  assert.equal(room.state.status, "playing");
+  for (const stall of room.state.market) stall.left = 0;
+  if (!room.state.players[room.state.turnIndex].bot) room.handlePass(a); // the person passes; a Honte is on turn
+  const honte = room.state.players[room.state.turnIndex];
+  assert.equal(honte.bot, true);
+  assert.match(honte.name, /^Honte/);
+  const turn = room.state.turnCount;
+  const stones = () => Array.from(room.state.board as number[]).filter((c) => c !== 0).length;
+  const before = stones();
+  room.runBotTurn();
+  assert.equal(room.state.turnCount, turn, "it is reading");
+  const took = await loop(() => room.state.turnCount !== turn);
+  assert.equal(room.state.turnCount, turn + 1);
+  assert.equal(stones(), before + 1);
+  assert.ok(took >= 2, `in slices: ${took} turns of the event loop`);
+  room.clock.clear();
+  room.onDispose();
+});
