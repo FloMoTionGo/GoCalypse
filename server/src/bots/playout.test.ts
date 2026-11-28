@@ -242,3 +242,98 @@ test("playout: in the first round a stone left in atari is taken by a seat that 
   }
   assert.ok(byPartner < 20, `the seat sharing its colour took it ${byPartner} times in 60`);
 });
+
+// ---- from the review of the engine (tasks/2026-11-28_better_bots) ---------------
+
+test("playout: the first-round reply never plays a blocked point, and a hot point off the board is no hot stone", () => {
+  // The black stone's last liberty, 13, is burning: nobody may fill it, reply or not.
+  const board = boardOf([".....", "..2..", ".21..", "..2..", "....."]);
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = start(board, 5, { order: [2, 3, 4, 1], cap: 3, hot: 12, blocked: (idx: number) => idx === 13 });
+    const end = playoutBoard(preparePlayout(s), new Rng(seed));
+    assert.equal(end[13], 0, `seed ${seed}: the burning point`);
+    assert.equal(end[12], 1, `seed ${seed}: so the stone stands`);
+  }
+  // A hot point that is not on the board is ignored: the playout is the one without it.
+  for (const hot of [25, 999, -7]) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const s = start(board, 5, { cap: 12 });
+      assert.deepEqual(playoutBoard(preparePlayout({ ...s, hot }), new Rng(seed)), playoutBoard(preparePlayout(s), new Rng(seed)), `hot ${hot}, seed ${seed}`);
+    }
+  }
+});
+
+test("playout: a seat tries its other colour on a point before it gives the point up", () => {
+  // One point left. Gray there is suicide; black there takes the whole gray
+  // group. Player 1 holds both, and must find the black stone whichever colour
+  // the dice name first.
+  const board = boardOf(["55.", "555", "555"]);
+  for (let seed = 1; seed <= 80; seed++) {
+    const end = playoutBoard(preparePlayout(start(board, 3, { order: [1], cap: 1 })), new Rng(seed));
+    assert.equal(end[2], 1, `seed ${seed}: the black stone`);
+    assert.equal(end.filter((c) => c === 5).length, 0, `seed ${seed}: the gray group is taken`);
+  }
+});
+
+test("playout: the reply to a stone in atari belongs to the first round only, and not to the seat that played it", () => {
+  // Two seats. The mover is last in the order, so the round has one reply: the
+  // first seat's. Player 2 first takes the black stone every time. Player 3
+  // first holds black and leaves it; player 2 then moves in the second round,
+  // where there is no reply any more, and takes it only by chance.
+  const board = boardOf([".....", "..2..", ".21..", "..2..", "....."]);
+  let first = 0, second = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    if (playoutBoard(preparePlayout(start(board, 5, { order: [2, 3], cap: 2, hot: 12 })), new Rng(seed))[12] === 0) first += 1;
+    if (playoutBoard(preparePlayout(start(board, 5, { order: [3, 2], cap: 2, hot: 12 })), new Rng(seed))[12] === 0) second += 1;
+  }
+  assert.equal(first, 60, "the seat to move first takes it every time");
+  assert.ok(second < 25, `in the second round it was taken ${second} times in 60`);
+});
+
+test("playout: after stones are lifted the next ones land as the rules have them, several in a row", () => {
+  // Six stones through one load, so every later stone is placed on the board
+  // and the empties list the earlier ones left behind.
+  const rng = new Rng(777);
+  let lifted = 0, played = 0;
+  for (let game = 0; game < 400; game++) {
+    const size = 5 + (game % 3);
+    const n = size * size;
+    const board: number[] = new Array(n).fill(0);
+    for (let k = 0; k < Math.floor(n * 0.7); k++) {
+      const roll = rng.below(20);
+      board[rng.below(n)] = roll === 0 ? DRIFTWOOD : roll === 1 ? twinCode(1 + rng.below(4)) : 1 + rng.below(8);
+    }
+    const want = board.slice();
+    const moves: { idx: number; code: number }[] = [];
+    const legal: boolean[] = [];
+    const took = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (let k = 0; k < 6; k++) {
+      const idx = rng.below(n);
+      const player = 1 + rng.below(4);
+      const code = stoneCode(player, rng.below(2) ? "pattern" : "base");
+      moves.push({ idx, code });
+      if (want[idx] !== 0) {
+        legal.push(false);
+        continue;
+      }
+      const trial = want.slice();
+      trial[idx] = code;
+      const captured = applyCaptures(trial, size, idx % size, Math.floor(idx / size), code);
+      const ok = !(captured.length === 0 && isSuicide(trial, size, idx % size, Math.floor(idx / size)));
+      legal.push(ok);
+      if (!ok) continue;
+      for (let i = 0; i < n; i++) want[i] = trial[i];
+      for (const c of captured) {
+        const axis = prisonerAxis(player, c);
+        if (axis) took[(player - 1) * 2 + (axis === "pattern" ? 1 : 0)] += 1;
+      }
+      lifted += captured.length;
+      played += 1;
+    }
+    const got = playStones(preparePlayout(start(board, size)), moves);
+    assert.deepEqual(got.legal, legal, `game ${game}: which stones were taken`);
+    assert.deepEqual(got.board, want, `game ${game}: the board after six stones`);
+    assert.deepEqual(got.prisoners, took, `game ${game}: the prisoners`);
+  }
+  assert.ok(lifted > 150 && played > 600, `too little was exercised: ${played} stones played, ${lifted} lifted`);
+});

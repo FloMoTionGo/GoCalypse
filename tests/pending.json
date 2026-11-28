@@ -1,4 +1,17 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "playout: the first-round reply never plays a blocked point, and a hot point off the board is no hot stone",
+      "feature": "bot-playouts",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "playout: a seat tries its other colour on a point before it gives the point up",
+      "feature": "bot-playouts",
+      "tier": "server",
+      "since": "2026-11-29"
+    }
+  ]
 }
