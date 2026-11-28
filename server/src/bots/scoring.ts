@@ -45,6 +45,12 @@ export interface BotView {
   /** Seats at this table, and how many of them have passed in a row already. */
   seats: number;
   passes: number;
+  /**
+   * The players (combos 1..4) in turn order after this bot, the bot itself
+   * last: what a bot that reads ahead plays out. Absent means the seats hold
+   * combos 1, 2, 3, 4 in that order, as they do in self-play.
+   */
+  order?: number[];
   /** Stones this bot has captured so far, by the colour that took them: they count at the end. */
   prisoners: Prisoners;
   powerups: string[];

@@ -2,6 +2,7 @@ import { StoneView } from "../rules/goRules";
 import { STONE_CARD } from "../rules/stoneCard";
 import { planCard } from "./card";
 import { planItem } from "./items";
+import { ReadingJob, startReading } from "./reading";
 import { Rng } from "./rng";
 import { BotView, Candidate, isPointless, Judgement, rankMoves } from "./scoring";
 import { Style } from "./styles";
@@ -12,7 +13,9 @@ export { chooseCardUpgrade, planCard } from "./card";
 export type { FreeUse } from "./items";
 export { rankMoves, scoreMove, chooseMove, isPointless } from "./scoring";
 export type { BotView, Candidate, MarketRow } from "./scoring";
-export type { Style } from "./styles";
+export type { Reading, Style } from "./styles";
+export { playoutsFor, startReading } from "./reading";
+export type { ReadingJob } from "./reading";
 export {
   BOT_NAMES,
   DRIFTER_ID,
@@ -28,6 +31,7 @@ export {
   tanuki,
   temperamentFor,
   temperamentId,
+  yomi,
 } from "./styles";
 
 /**
@@ -50,21 +54,49 @@ export type BotAction =
  * Style behind the scores, are what make four seats read as four people.
  */
 export function chooseAction(view: BotView, style: Style, rng: Rng): BotAction {
-  if (everyoneElsePassed(view)) return { kind: "pass" };
+  const pending = startAction(view, style, rng);
+  if (pending.reading) while (!pending.reading.step(4096));
+  return pending.finish();
+}
+
+/**
+ * A decision that may still have reading to do. With `reading` null the
+ * decision is made and `finish` only hands it over. Otherwise the caller runs
+ * `reading.step` until it says done -- all at once, or a few playouts at a
+ * time -- and then `finish` gives the action. Every draw from `rng` happens in
+ * startAction, so the caller's stream is the same however the steps are cut.
+ */
+export interface PendingAction {
+  reading: ReadingJob | null;
+  finish(): BotAction;
+}
+
+/** chooseAction, with the reading left to the caller: a room spreads it over the bot's pause. */
+export function startAction(view: BotView, style: Style, rng: Rng): PendingAction {
+  if (everyoneElsePassed(view)) return { reading: null, finish: () => ({ kind: "pass" }) };
   const ranked = rankMoves(view, style);
-  const move = pickMove(view, style, rng, ranked);
+  const pool = poolOf(view, style, ranked);
+  // A reader with a real choice reads; with one move, or none, there is nothing to read.
+  const reading = style.reading && pool.length > 1 ? startReading(view, pool, style.reading, rng.next()) : null;
+  const drawn = reading ? null : pool.length === 0 ? null : style.reading ? pool[0] : rng.pick(pool);
   const item = planItem(view, style, ranked);
   const card = planCard(view, style);
 
-  // The Stone Card is not a market item, so no itemBias: it has to beat the move and the item on its own.
-  if (card && (!move || card.score > move.score) && (!item || card.score > item.score + style.itemBias)) {
-    return { kind: "powerup", id: STONE_CARD, target: card.target };
-  }
-  if (item && (!move || item.score + style.itemBias > move.score)) {
-    return { kind: "powerup", id: item.id, target: item.target, target2: item.target2, axis: item.axis };
-  }
-  if (move) return { kind: "move", x: move.x, y: move.y, axis: move.axis };
-  return { kind: "pass" };
+  return {
+    reading,
+    finish(): BotAction {
+      const move = reading ? reading.best() : drawn;
+      // The Stone Card is not a market item, so no itemBias: it has to beat the move and the item on its own.
+      if (card && (!move || card.score > move.score) && (!item || card.score > item.score + style.itemBias)) {
+        return { kind: "powerup", id: STONE_CARD, target: card.target };
+      }
+      if (item && (!move || item.score + style.itemBias > move.score)) {
+        return { kind: "powerup", id: item.id, target: item.target, target2: item.target2, axis: item.axis };
+      }
+      if (move) return { kind: "move", x: move.x, y: move.y, axis: move.axis };
+      return { kind: "pass" };
+    },
+  };
 }
 
 /**
@@ -78,13 +110,14 @@ function everyoneElsePassed(view: BotView): boolean {
 }
 
 /**
- * One of the best few points, drawn at random -- but a bot with judgement
- * only draws from moves worth making. When every point left is pointless it
- * has no move at all, which chooseAction turns into a pass: better to hand
- * the turn over than to fill in its own area or throw a stone into atari.
+ * The best few points, of which one is played: drawn at random, or by reading
+ * (startAction). A bot with judgement only takes moves worth making into it.
+ * When every point left is pointless the pool is empty, which becomes a pass:
+ * better to hand the turn over than to fill in its own area or throw a stone
+ * into atari. A reader's pool is as wide as it reads, not as wide as it draws.
  */
-function pickMove(view: BotView, style: Style, rng: Rng, ranked: Candidate[]): Candidate | null {
-  const width = Math.max(1, style.variation);
+function poolOf(view: BotView, style: Style, ranked: Candidate[]): Candidate[] {
+  const width = Math.max(1, style.reading ? style.reading.width : style.variation);
   const pool = style.judgement ? [] : ranked.slice(0, width);
   if (style.judgement) {
     const judge: Judgement = {}; // this decision's count of the board before the move
@@ -94,5 +127,5 @@ function pickMove(view: BotView, style: Style, rng: Rng, ranked: Candidate[]): C
       if (pool.length >= width) break;
     }
   }
-  return pool.length > 0 ? rng.pick(pool) : null;
+  return pool;
 }

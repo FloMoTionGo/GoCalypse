@@ -11,7 +11,10 @@ import { StoneView } from "../rules/goRules";
 // left out.
 //
 // Nothing here is trained and nothing learns while the server runs. These are
-// numbers written by hand, and a move is a few hundred integer additions.
+// numbers written by hand, and a move is a few hundred integer additions. A
+// Style with `reading` adds random games on top (bots/reading.ts): it plays its
+// best few moves out at random and keeps the one that comes out best. That is
+// still hand-written rules and a random number generator; there is no model.
 
 /**
  * Every weight is in hundredths of a point, so the terms add up to what a move
@@ -41,6 +44,20 @@ export interface Style {
   shopping: string[]; // what it buys, in order
   variation: number; // how many of the best points it draws from
   judgement: boolean; // passes rather than play a move that takes, saves and gains nothing
+  reading?: Reading; // reads ahead instead of drawing: its best few moves, played out at random
+}
+
+/**
+ * How a bot reads ahead (bots/reading.ts). Absent on a Style, the bot draws its
+ * stone from its best `variation` moves, as every bot did before there was any
+ * reading. The numbers are fixed, never a time limit, so a seed still names a
+ * game exactly.
+ */
+export interface Reading {
+  width: number; // how many of its best moves it reads
+  playouts: number; // random games per move on a 13 x 13 board; fewer on a bigger one (reading.ts playoutsFor)
+  count?: "table" | "area"; // how a playout is counted: as the table counts (the default), or stones and ground together
+  trade?: number; // points taken off a capture that leaves its own stone on one liberty
 }
 
 const BALANCED: Style = {
@@ -193,6 +210,20 @@ export function reed(): Style {
     itemBias: -1_000_000, // no item can ever beat a stone
     shopping: [], // and nothing is ever bought, so there is nothing to use
     variation: 3,
+  };
+}
+
+/**
+ * Honte that reads ahead: the same weights, the same refusal of every item,
+ * and its stone chosen by playouts among its best four moves. Measured against
+ * the other recruits it wins about twice as often as Honte does
+ * (tasks/2026-11-28_better_bots).
+ */
+export function yomi(): Style {
+  return {
+    ...reed(),
+    name: "Yomi",
+    reading: { width: 4, playouts: 320, count: "area" },
   };
 }
 
