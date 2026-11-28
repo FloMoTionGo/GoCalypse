@@ -380,6 +380,9 @@ export class GoRoom extends Room<GoState> {
 
   onCreate(options?: { restoreToken?: string; size?: unknown; storms?: unknown; scoring?: unknown; private?: unknown }) {
     const restored = takeRestore(options?.restoreToken);
+    // A game back from a restart keeps its room id (Colyseus lets onCreate set it): the page asks
+    // for its own table by that id (/rejoin), and an invitation link names it.
+    if (restored?.id && /^[\w-]{1,32}$/.test(restored.id)) this.roomId = restored.id;
     const state = new GoState();
     const size = boardSizeOf(options?.size);
     state.size = size;

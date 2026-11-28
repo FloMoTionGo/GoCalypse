@@ -157,8 +157,10 @@ async function restoreGames() {
       // was still waiting is listed, and found by quick join, as before the restart.
       const pool = snapshot.pool;
       const filters = pool && typeof pool.size === "number" && typeof pool.scoring === "string" ? { size: pool.size, scoring: pool.scoring } : {};
-      await matchMaker.createRoom(snapshot.room, { ...filters, restoreToken: queueRestore(snapshot) });
-      deleteSnapshot(roomId); // the new room has already written its own
+      const made = await matchMaker.createRoom(snapshot.room, { ...filters, restoreToken: queueRestore({ ...snapshot, id: roomId }) });
+      // The room took its old id and has written its snapshot over the old file; only if it
+      // could not (an id it would not take) is the old file a leftover.
+      if (made.roomId !== roomId) deleteSnapshot(roomId);
       console.log(`Restored game ${roomId} (${snapshot.room})`);
     } catch (err) {
       console.error(`Could not restore game ${roomId}:`, err);

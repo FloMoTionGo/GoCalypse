@@ -18,6 +18,9 @@ import type { RecorderSave } from "../history/recorder";
  */
 export interface Snapshot {
   room: string; // registered room name: "go_custom" | "go_corr" | "go_debug"
+  // The room id the snapshot was saved under: its file's name, put here when it is read back
+  // (index.ts restoreGames), so the restored room takes the same id. Never written to the file.
+  id?: string;
   keys: Record<string, string>;
   state: Record<string, any>; // GoState.toJSON()
   // Room memory outside GoState. Absent in snapshots written before they were
