@@ -288,13 +288,16 @@ export class GoRoom extends Room<GoState> {
     return { ip };
   }
 
-  onCreate(options?: { restoreToken?: string; size?: unknown; storms?: unknown; scoring?: unknown }) {
+  onCreate(options?: { restoreToken?: string; size?: unknown; storms?: unknown; scoring?: unknown; private?: unknown }) {
     const restored = takeRestore(options?.restoreToken);
     const state = new GoState();
     const size = boardSizeOf(options?.size);
     state.size = size;
     this.kos = new KoWatch(size);
     state.scoring = scoringOf(options?.scoring);
+    // A private table (the key on the lobby board): only a real true, never a value that merely looks like one.
+    state.private = options?.private === true;
+    if (state.private) void this.setPrivate(true);
     state.shopAfter = this.shopAfterMoves;
     const pure = isPureGo(size);
     if (pure) this.stormEvery = this.riverEvery = 0;
@@ -310,6 +313,7 @@ export class GoRoom extends Room<GoState> {
     if (!pure) for (const def of tonightsStalls()) state.market.push(this.stall(def));
     if (restored) {
       restoreState(state, restored.state);
+      if (state.private) void this.setPrivate(true); // the snapshot says the table was private: it stays off the lists
       // A game saved before the Bait was sold: its stall opens now.
       // The size comes back with the snapshot, so whether it is pure Go is only known now.
       if (isPureGo(state.size)) this.stormEvery = this.riverEvery = 0;
@@ -506,7 +510,7 @@ export class GoRoom extends Room<GoState> {
     this.lock();
     this.makeRoomForReturns();
     if (process.env.HISTORY !== "off") {
-      this.recorder = new GameRecorder({ room: this.roomName, size: this.state.size });
+      this.recorder = new GameRecorder({ room: this.roomName, size: this.state.size, private: this.state.private });
       this.recorder.capture(this.state);
     }
     this.scheduleBotTurn();
@@ -2153,7 +2157,7 @@ export class GoDebugRoom extends GoRoom {
    * GUI tests that need to tell my stones from the others', which a storm's grey
    * hides at random.
    */
-  onCreate(options?: { restoreToken?: string; size?: unknown; storms?: unknown; scoring?: unknown }) {
+  onCreate(options?: { restoreToken?: string; size?: unknown; storms?: unknown; scoring?: unknown; private?: unknown }) {
     if (options?.storms === false) this.stormEvery = 0;
     super.onCreate(options);
   }

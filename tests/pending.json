@@ -1,41 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "private tables: a table opened with private: true is private on its listing and in its state",
-      "feature": "private-tables",
-      "tier": "server",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "private tables: only a real true opens a private table, any other value a plain one",
-      "feature": "private-tables",
-      "tier": "server",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "private tables: a private table that fills is not remembered as just started, so no islet sinks for it",
-      "feature": "private-tables",
-      "tier": "server",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "private tables: a private game is kept for replays, marked private, and left off the public list",
-      "feature": "private-tables",
-      "tier": "server",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "private tables over the wire: quick join never sits down at a private table, its link does, and a started one refuses the link",
-      "feature": "private-tables",
-      "tier": "integration",
-      "since": "2026-11-28"
-    },
-    {
-      "test": "private tables over the wire: GET /tables leaves a private table out, and lists it, marked private, only for its own link",
-      "feature": "private-tables",
-      "tier": "integration",
-      "since": "2026-11-28"
-    }
-  ]
+  "pending": []
 }

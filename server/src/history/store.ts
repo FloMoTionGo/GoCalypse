@@ -163,7 +163,8 @@ export class HistoryStore {
   list(query: ListQuery = {}): { games: GameSummary[]; total: number } {
     const from = query.from ?? -Infinity;
     const to = query.to ?? Infinity;
-    const matches = this.newest().filter((g) => g.endedAt >= from && g.endedAt < to);
+    // A private table's game is kept and opened by its id, never listed (tasks/2026-11-28_lobby_modes).
+    const matches = this.newest().filter((g) => !g.private && g.endedAt >= from && g.endedAt < to);
     return { games: matches.slice(0, query.limit ?? DEFAULT_LIMIT), total: matches.length };
   }
 }
