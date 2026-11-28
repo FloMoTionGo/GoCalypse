@@ -17,6 +17,23 @@ Server listens on `ws://localhost:2567`. Health check at `/healthz`;
 with a free seat), which the home screen polls every 4 s for its
 "Waiting now" line and the Play label.
 
+Tables come in two paces. A live table is a `go_custom` room: everyone is
+there now, and a seat left for more than a minute goes to a lantern keeper.
+A correspondence table is a `go_corr` room (the turtle on the lobby board):
+the same game, but a seat belongs to its browser's key and not to an open
+tab. Leaving keeps it, the table stays in memory and on disk with nobody
+connected, and `giveUpSeat` is the message that lets a seat go. Such a table
+closes after 3 days without filling, 30 days without a move, or 3 days
+after its game ended. It is a room name and not an option because the
+matchmaker ignores a filter the client leaves out, so an older page's quick
+join would otherwise sit down at one. `GET /tables` lists them apart under
+`slow`, `POST /my-tables` lists the seats of one key (waiting, under way and
+finished), and `GoState.log` holds the last two rounds of event lines for a
+player who comes back. No e-mail is sent yet: the home screen's Your tables
+line and the tab's title say when it is your move. A room restored after a
+restart keeps its room id. The plan is in
+`tasks/2026-11-28_lobby_modes/PROPOSAL.md`.
+
 Tests: `node tests/run.mjs` runs every tier: server units, web units,
 integration against a live server, and the GUI in headless Edge/Chrome.
 `node tests/run.mjs quick` runs the fast ones. They use Node's built-in test

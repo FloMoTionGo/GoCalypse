@@ -113,6 +113,7 @@ test("pace: a table opened with the turtle is a correspondence table and says so
   await b.ev("pollMyTables(), true");
   await wait(1500);
   assert.equal(await yourTables(), "", "nothing is kept after giving the seat up");
+  assert.equal(await b.ev("document.getElementById('welcome-slow').hidden"), true, "back home, How to play is about no table in particular");
   await b.ev("setPacePick('live'), true");
   rig.assertClean("the correspondence table");
 });

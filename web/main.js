@@ -687,7 +687,7 @@ function renderPresence() {
       b.className = "link-button";
       const how = t.pace === "correspondence" ? " by correspondence" : "";
       b.textContent = `${t.waiting} waiting at ${sizeWords(t.size)}${how}`;
-      b.title = t.size === boardSize && t.pace === pacePick ? "Play online joins them" : `Pick ${sizeWords(t.size)}${how} for the next table`;
+      b.title = t.size === boardSize && t.pace === pacePick ? `${how ? "Play by correspondence" : "Play online"} joins them` : `Pick ${sizeWords(t.size)}${how} for the next table`;
       b.addEventListener("click", () => {
         setPacePick(t.pace);
         setBoardSize(t.size);
@@ -855,6 +855,7 @@ function showGame(on) {
   document.documentElement.classList.toggle("in-game", on);
   if (on) document.title = PAGE_TITLE; // at a table the count of waiting games is gone
   if (on) return;
+  document.getElementById("welcome-slow").hidden = true; // How to play on the home screen is about no table in particular
   hidePointNotice();
   for (const v of ["--stage-w", "--stage-h", "--scene-w"]) document.documentElement.style.removeProperty(v);
   if (window.GoLogo) window.GoLogo.fit();
