@@ -300,9 +300,14 @@
       <h2 id="result-title">Game over</h2>
       <p id="result-summary" class="welcome-tagline"></p>
       <p id="result-scoring" class="welcome-tagline"></p>
-      <div id="result-table"></div>
-      <p id="result-hint" class="hint"></p>
-      <div id="result-territory"></div>
+      <!-- Scores and how they were counted on the left, the territory board on the right. -->
+      <div class="result-cols">
+        <div class="result-main">
+          <div id="result-table"></div>
+          <div id="result-hint" class="hint facts"></div>
+        </div>
+        <div id="result-territory"></div>
+      </div>
     </div>
   </dialog>
 

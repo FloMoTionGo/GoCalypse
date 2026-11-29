@@ -506,8 +506,22 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 .bot-option .lamp.lit { background: var(--amber); border-color: var(--amber); }
 .bot-option.picked .lamps { color: var(--cream); }
 .welcome-bots-actions { display: flex; align-items: center; gap: calc(5 * var(--px)); margin-top: calc(4 * var(--px)); }
-/* Final scores (the #result dialog reuses the #welcome frame above). */
-.result-row { display: grid; grid-template-columns: calc(18 * var(--px)) minmax(0, 1fr) calc(38 * var(--px)) calc(43 * var(--px)) calc(20 * var(--px)); gap: calc(4 * var(--px)); align-items: center; padding: calc(2 * var(--px)) calc(2 * var(--px)); }
+/* Final scores (the #result dialog reuses the #welcome frame above). Wider than the others: the
+   scores and the rules on the left, the territory board on the right. Nothing scrolls: main.js
+   sizeResult scales the whole window down (zoom) when the page is too small for it, and takes
+   the limits off once it has (.fitted). */
+#result { width: fit-content; max-width: 96vw; max-height: 94vh; }
+#result .welcome-body { max-height: calc(94vh - 2 * var(--px)); }
+#result.fitted, #result.fitted .welcome-body { max-width: none; max-height: none; overflow: hidden; }
+/* The em floors keep the columns wide enough for the text where the art pixel is small and the font is at its floor (--min-font). */
+.result-cols { --main-w: max(calc(264 * var(--px)), 42em); display: grid; grid-template-columns: var(--main-w) auto; gap: calc(8 * var(--px)); align-items: start; margin-top: calc(3 * var(--px)); }
+.result-cols.no-board { grid-template-columns: var(--main-w); }
+/* How it was counted: a picture and a line per rule, two abreast (the .fact rows of How to play). */
+#result-hint { margin-top: calc(4 * var(--px)); padding-top: calc(5 * var(--px)); border-top: var(--px) solid var(--teal); gap: calc(5 * var(--px)) calc(6 * var(--px)); }
+#result-hint .fact { grid-template-columns: calc(43 * var(--px)) minmax(0, 1fr); gap: calc(4 * var(--px)); align-items: center; }
+#result-hint .fact b { color: var(--cream); margin-bottom: var(--px); }
+#result-hint .fact p { line-height: 1.25; }
+.result-row { display: grid; grid-template-columns: max(calc(18 * var(--px)), 2.9em) minmax(0, 1fr) max(calc(38 * var(--px)), 6em) max(calc(43 * var(--px)), 6.8em) max(calc(20 * var(--px)), 3.2em); gap: calc(4 * var(--px)); align-items: center; padding: calc(2 * var(--px)) calc(2 * var(--px)); }
 .result-row + .result-row { border-top: var(--px) solid var(--teal); }
 .result-row.head { color: var(--muted); font-size: max(var(--min-font), calc(4.95 * var(--px))); }
 .result-row.winner { color: var(--amber); font-weight: 700; }
@@ -581,10 +595,11 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
   .chapter { animation: none; }
 }
 
-/* A small board diagram under the score table: which points settled as whose
+/* A small board diagram beside the score table: which points settled as whose
    territory, all four colours on one board. A full-size square is a stone; a small dot is
    an owner mark on an empty point. */
-#result-territory { display: flex; gap: calc(7 * var(--px)); flex-wrap: wrap; margin-top: calc(5 * var(--px)); }
+#result-territory { display: flex; gap: calc(7 * var(--px)); }
+#result-territory:empty { display: none; }
 .territory-board { display: flex; flex-direction: column; align-items: center; gap: calc(2 * var(--px)); }
 .territory-board .territory-label { font-size: max(var(--min-font), calc(4.95 * var(--px))); color: var(--muted); text-align: center; }
 .territory-board img { border: var(--px) solid var(--teal); border-radius: var(--px); background: var(--amber); }

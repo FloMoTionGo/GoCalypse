@@ -286,6 +286,15 @@
     return done("help_other_kill", s);
   }
 
+  /** A black stone judged dead in white's ground: see-through, as on the final board. */
+  function deadStone() {
+    const s = blank(38, 15);
+    const land = board(["w.w"]);
+    land.blitCentered(G.stoneSprite(1, "small"), land.at(1), land.at(0), { coverage: 0.5 });
+    s.blit(land, 0, 0);
+    return done("help_dead_stone", s);
+  }
+
   function lowerScore() {
     const s = blank(36, 34);
     const chip = (code, x) => {
@@ -602,6 +611,7 @@
     territory: () => done("help_territory", board(["**b", "**b", "bb."])),
     prisoners,
     otherKill,
+    deadStone,
     lowerScore,
     finishIt,
 

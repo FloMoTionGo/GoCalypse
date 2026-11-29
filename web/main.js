@@ -2536,15 +2536,8 @@ function openResult(state) {
   const dead = state.deadStones ? Array.from(state.deadStones).length : 0;
   document.getElementById("result-scoring").textContent =
     `Counted the ${SCORING_NAME[mode]} way` +
-    (mode === "gocalypse" ? ": whatever stood at the end was alive." : `: ${dead} dead stone${dead === 1 ? "" : "s"} taken off, faded on the board below.`);
-  const smothered = " Stones of a colour you hold that you capture are smothered: off the board, but no prisoners.";
-  document.getElementById("result-hint").textContent =
-    "A player's score is the lower of their two totals; the higher one only breaks ties. " +
-    {
-      gocalypse: "Territory is shared with anyone who also holds that colour, but prisoners are counted per player, and never more prisoners than territory: on a colour with 4 points of ground, at most 4 count." + smothered,
-      japanese: "Territory is shared with anyone who also holds that colour, but prisoners are counted per player, every one of them. Dead stones are split evenly between the two players holding the colour around them, rounded down." + smothered,
-      chinese: "Territory and stones on the board are shared with anyone who also holds that colour, and prisoners don't count.",
-    }[mode];
+    (mode === "gocalypse" ? ": whatever stood at the end was alive." : `: ${dead} dead stone${dead === 1 ? "" : "s"} taken off.`);
+  renderFacts(document.getElementById("result-hint"), resultFacts(mode, dead));
 
   const table = document.getElementById("result-table");
   table.replaceChildren();
@@ -2639,7 +2632,65 @@ function openResult(state) {
   renderResultTerritory(state);
 
   if (!resultEl.open) resultEl.showModal();
+  sizeResult();
 }
+
+/**
+ * How this table counted, under the scores: a picture and a short line per rule (the pictures
+ * of How to play's Scoring chapter, whose scoringFacts tells the same rules at length).
+ */
+function resultFacts(mode, dead) {
+  const taken = `${dead} taken off, faded on the board.`;
+  const own = ["otherKill", "Your own colours", "Stones of a colour you hold that you capture are smothered: off the board, but no prisoners."];
+  return [
+    ["lowerScore", "Your score", "The lower of your two totals. The higher one only breaks ties."],
+    ...{
+      gocalypse: [
+        ["territory", "Territory", "Shared with anyone who also holds that colour."],
+        ["prisoners", "Prisoners", "Yours alone, and never more prisoners than territory: with 4 points of ground, at most 4 count."],
+        own,
+      ],
+      japanese: [
+        ["territory", "Territory", "Shared with anyone who also holds that colour."],
+        ["prisoners", "Prisoners", "Yours alone, every one of them."],
+        ["deadStone", "Dead stones", `${taken} Split evenly between the two players holding the colour around them, rounded down.`],
+        own,
+      ],
+      chinese: [
+        ["territory", "Territory and stones", "Ground and stones on the board, shared with anyone who also holds that colour."],
+        ["prisoners", "Prisoners", "Stones on the board count instead: prisoners don't count."],
+        ["deadStone", "Dead stones", `${taken} Their points become ground.`],
+      ],
+    }[mode],
+  ];
+}
+
+/**
+ * Results never scrolls. The board is drawn larger while that fits beside the
+ * scores; a window too big for the page is scaled down whole (zoom), text and all.
+ */
+function sizeResult() {
+  if (!resultEl.open) return;
+  const img = resultEl.querySelector("#result-territory img");
+  const main = resultEl.querySelector(".result-main");
+  resultEl.classList.add("fitted"); // the limits of style.css are off: measured and kept here
+  resultEl.style.zoom = "";
+  const roomW = window.innerWidth * 0.96, roomH = window.innerHeight * 0.94;
+  const fits = () => resultEl.offsetWidth <= roomW && resultEl.offsetHeight <= roomH;
+  if (img) {
+    // The largest step that keeps whole device pixels, fits the page and stands no taller than the scores.
+    const px = artPx() * (window.devicePixelRatio || 1);
+    for (const k of [3, 2.5, 2, 1.5, 1]) {
+      if (k > 1 && Math.abs(k * px - Math.round(k * px)) > 0.01) continue;
+      resultEl.style.setProperty("--board-k", String(k));
+      if (k === 1 || (fits() && img.parentElement.offsetHeight <= main.offsetHeight)) break; // the board with its caption
+    }
+  }
+  if (fits()) return;
+  const z = Math.min(roomW / resultEl.offsetWidth, roomH / resultEl.offsetHeight);
+  resultEl.style.zoom = String(Math.floor(z * 1000) / 1000);
+}
+window.addEventListener("resize", sizeResult);
 
 // rules/endgame.ts SIDE_CODE (sent as GoState.territoryOwner): 0 none,
 // 1 black, 2 white, 3 gray, 4 transparent -- mapped here to a board code sharing
@@ -2647,10 +2698,11 @@ function openResult(state) {
 const TERRITORY_LOOK_CODE = { 1: 1, 2: 2, 3: 5, 4: 7 };
 
 /**
- * A small board diagram under the score table, marking which points settled as
+ * A small board diagram beside the score table, marking which points settled as
  * whose territory, all four colours on the one board. A full-size square is the
  * real stone at that point (so twins and driftwood look like themselves); a
- * small dot is an owner mark on an empty point that colour walled in.
+ * small dot is an owner mark on an empty point that colour walled in; a stone
+ * judged dead is see-through, as on the final board.
  *
  * Needs a server new enough to send territoryOwner; an older one leaves it
  * undefined or empty (see the deploy-skew gotcha in state.md), so this just
@@ -2659,31 +2711,35 @@ const TERRITORY_LOOK_CODE = { 1: 1, 2: 2, 3: 5, 4: 7 };
 function renderResultTerritory(state) {
   const container = document.getElementById("result-territory");
   container.replaceChildren();
-  if (!state.territoryOwner || !state.territoryOwner.length) return;
+  const drawn = !!(state.territoryOwner && state.territoryOwner.length);
+  container.parentElement.classList.toggle("no-board", !drawn);
+  if (!drawn) return;
 
   const board = visibleBoard(state); // the true board: the game is over
+  const dead = state.deadStones ? Array.from(state.deadStones) : [];
   for (const [label, owners] of [["Territory", Array.from(state.territoryOwner)]]) {
     const wrap = document.createElement("div");
     wrap.className = "territory-board";
     const caption = document.createElement("div");
     caption.className = "territory-label";
     caption.textContent = label;
-    const canvas = territoryBoardCanvas(board, state.size, owners);
+    const canvas = territoryBoardCanvas(board, state.size, owners, dead);
     const img = document.createElement("img");
     img.className = "px";
     img.alt = label;
     img.src = canvas.toDataURL();
     img.width = canvas.width * 2;
     img.height = canvas.height * 2;
-    img.style.width = `calc(${canvas.width} * var(--px))`;
-    img.style.height = `calc(${canvas.height} * var(--px))`;
+    img.style.width = `calc(${canvas.width} * var(--px) * var(--board-k, 1))`; // --board-k: sizeResult
+    img.style.height = `calc(${canvas.height} * var(--px) * var(--board-k, 1))`;
     wrap.append(caption, img);
     container.appendChild(wrap);
   }
 }
 
-/** One point per cell: the real stone if occupied, else a small owner mark if the point settled as territory. */
-function territoryBoardCanvas(board, size, owners) {
+/** One point per cell: the real stone if occupied (see-through if judged dead), else a small owner mark if the point settled as territory. */
+function territoryBoardCanvas(board, size, owners, dead = []) {
+  const gone = new Set(dead);
   const cell = 9; // stones draw at "icon" size (9x9); territory marks ("mini", 7x7) sit centered in the same cell
   const w = size * cell, h = size * cell;
   const canvas = document.createElement("canvas");
@@ -2700,7 +2756,7 @@ function territoryBoardCanvas(board, size, owners) {
   }
   // Bounds-checked per pixel: driftwood's sprite is wider than a cell, and this
   // keeps it from corrupting neighbouring rows instead of just spilling over them.
-  const blit = (spr, ox, oy) => {
+  const blit = (spr, ox, oy, coverage = 1) => {
     if (!spr) return;
     const dx = ox + ((cell - spr.w) >> 1), dy = oy + ((cell - spr.h) >> 1);
     for (let y = 0; y < spr.h; y++) {
@@ -2710,7 +2766,7 @@ function territoryBoardCanvas(board, size, owners) {
         const px = dx + x;
         if (px < 0 || px >= w) continue;
         const v = spr.px[y * spr.w + x];
-        if (v === G.TRANSPARENT) continue;
+        if (v === G.TRANSPARENT || !G.ditherOn(px, py, coverage)) continue;
         const [r, g, b] = G.PALETTE_RGB[v];
         const di = (py * w + px) * 4;
         img.data[di] = r;
@@ -2724,7 +2780,7 @@ function territoryBoardCanvas(board, size, owners) {
     for (let x = 0; x < size; x++) {
       const idx = y * size + x;
       const code = board[idx];
-      if (code) blit(G.pieceSprite(code, "icon"), x * cell, y * cell);
+      if (code) blit(G.pieceSprite(code, "icon"), x * cell, y * cell, gone.has(idx) ? 0.5 : 1);
       else if (owners[idx]) blit(G.stoneSprite(TERRITORY_LOOK_CODE[owners[idx]], "mini"), x * cell, y * cell);
     }
   }
