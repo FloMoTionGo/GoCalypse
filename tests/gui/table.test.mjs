@@ -380,3 +380,31 @@ test("table: Results draws a dead stone faded on its territory board", async () 
   assert.ok(r.dead > 0, "the dead stone is still there to see");
   assert.ok(r.dead < r.alive, `fewer of its pixels are drawn: ${JSON.stringify(r)}`);
 });
+
+test("table: Results draws the territory board as tall as the scores beside it, the same for a 9x9, a 13x13 and a 19x19 game", async () => {
+  const r = await b.ev(`(() => {
+    const boxOf = (n) => {
+      const players = Array.from(lastState.players).map((p, i) => ({
+        name: p.name, color: p.color, sessionId: p.sessionId, bot: p.bot, place: i + 1,
+        baseTerritory: 7, basePrisoners: 2, patternTerritory: 4, patternPrisoners: 0, baseCounted: 2, patternCounted: 0,
+        finalScore: 4, tiebreak: 9,
+      }));
+      openResult({ players, size: n, scoring: "japanese", deadStones: [], board: Array.from({ length: n * n }, (_, i) => (i % 3 ? 0 : 1)), territoryOwner: Array.from({ length: n * n }, () => 1) });
+      const img = document.querySelector("#result-territory img").getBoundingClientRect();
+      const main = resultEl.querySelector(".result-main").getBoundingClientRect();
+      const dialog = resultEl.getBoundingClientRect();
+      return { h: img.height, w: img.width, bottomGap: Math.abs(main.bottom - img.bottom), rightGap: dialog.right - img.right, zoom: resultEl.style.zoom };
+    };
+    const out = { 9: boxOf(9), 13: boxOf(13), 19: boxOf(19) };
+    openResult(lastState);
+    return out;
+  })()`);
+  for (const n of [9, 13, 19]) {
+    assert.equal(r[n].zoom, "", `${n}: this page has room, nothing is scaled down ${JSON.stringify(r)}`);
+    assert.ok(Math.abs(r[n].h - r[9].h) <= 1, `${n}: as tall as the 9x9 board ${JSON.stringify(r)}`);
+    assert.ok(Math.abs(r[n].w - r[n].h) <= 1, `${n}: square ${JSON.stringify(r)}`);
+    assert.ok(r[n].bottomGap <= 2, `${n}: it ends where the scores and rules end ${JSON.stringify(r)}`);
+    assert.ok(r[n].rightGap > 0 && Math.abs(r[n].rightGap - r[9].rightGap) <= 1, `${n}: the window is as wide as the board needs ${JSON.stringify(r)}`);
+  }
+  rig.assertClean("the table");
+});

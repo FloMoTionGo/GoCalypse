@@ -1,4 +1,6 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    "table: Results draws the territory board as tall as the scores beside it, the same for a 9x9, a 13x13 and a 19x19 game"
+  ]
 }
