@@ -291,3 +291,92 @@ test("table: Results shows the stones a player smothered, for no points; an olde
   assert.match(r.hint, /a colour you hold that you capture are smothered/);
   rig.assertClean("the table");
 });
+
+// ---- the wide Results window: scores on the left, the board on the right, nothing to scroll ----
+
+/** Where the window, the score table and the territory board sit, and whether anything scrolls. */
+const RESULT_BOXES = `(() => {
+  const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+  const body = resultEl.querySelector(".welcome-body");
+  return {
+    dialog: box(resultEl), table: box(document.getElementById("result-table")),
+    board: box(document.querySelector("#result-territory img")),
+    scrollH: body.scrollHeight, clientH: body.clientHeight, scrollW: body.scrollWidth, clientW: body.clientWidth,
+    winW: window.innerWidth, winH: window.innerHeight,
+  };
+})()`;
+
+function assertResultFits(r, label) {
+  assert.ok(r.board.left >= r.table.right, `${label}: the board is right of the table ${JSON.stringify(r)}`);
+  assert.ok(r.board.top < r.table.bottom, `${label}: the board starts beside the table, not under it ${JSON.stringify(r)}`);
+  assert.ok(r.scrollH <= r.clientH + 1, `${label}: nothing to scroll down to ${JSON.stringify(r)}`);
+  assert.ok(r.scrollW <= r.clientW + 1, `${label}: nothing to scroll sideways to ${JSON.stringify(r)}`);
+  assert.ok(r.dialog.left >= 0 && r.dialog.right <= r.winW && r.dialog.top >= 0 && r.dialog.bottom <= r.winH, `${label}: the window is inside the page ${JSON.stringify(r)}`);
+}
+
+test("table: Results puts the territory board to the right of the score table, with nothing to scroll", async () => {
+  await b.ev("openResult(lastState); true");
+  assertResultFits(await b.ev(RESULT_BOXES), "this table");
+  rig.assertClean("the table");
+});
+
+test("table: Results of a 19x19 game scales down to fit a 1280 by 720 window, and again when the window shrinks", async () => {
+  try {
+    await b.cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    await b.waitFor("window.innerWidth === 1280", 3000, "the window to shrink");
+    await b.ev(`(() => {
+      const n = 19, players = Array.from(lastState.players).map((p, i) => ({
+        name: p.name, color: p.color, sessionId: p.sessionId, bot: p.bot, place: i + 1,
+        baseTerritory: 40, basePrisoners: 12, patternTerritory: 31, patternPrisoners: 7, baseCounted: 12, patternCounted: 7,
+        finalScore: 38, tiebreak: 52, smothered: 2,
+      }));
+      openResult({ players, size: n, scoring: "japanese", deadStones: [0, 1], board: Array.from({ length: n * n }, (_, i) => (i % 3 ? 0 : 1 + (i % 4))), territoryOwner: Array.from({ length: n * n }, (_, i) => 1 + (i % 4)) });
+      return true;
+    })()`);
+    assertResultFits(await b.ev(RESULT_BOXES), "19x19 at 1280x720");
+    // Smaller still, with the window left open: it fits itself again.
+    await b.cdp("Emulation.setDeviceMetricsOverride", { width: 1100, height: 620, deviceScaleFactor: 1, mobile: false });
+    await b.waitFor("window.innerWidth === 1100", 3000, "the window to shrink again");
+    await wait(300);
+    assertResultFits(await b.ev(RESULT_BOXES), "19x19 at 1100x620");
+  } finally {
+    await b.cdp("Emulation.clearDeviceMetricsOverride", {});
+    await b.ev("openResult(lastState); true");
+  }
+  rig.assertClean("the table");
+});
+
+test("table: Results explains the count in rows with a picture each, for every way of counting", async () => {
+  const r = await b.ev(`(() => {
+    const rowsOf = (scoring) => {
+      openResult({ players: Array.from(lastState.players), size: lastState.size, scoring });
+      const rows = Array.from(document.querySelectorAll("#result-hint .fact"));
+      return { rows: rows.length, pictured: rows.filter((f) => f.querySelector(".fact-art img, .fact-art .flip")).length, titled: rows.filter((f) => f.querySelector("b") && f.querySelector("b").textContent).length };
+    };
+    const out = { gocalypse: rowsOf("gocalypse"), japanese: rowsOf("japanese"), chinese: rowsOf("chinese") };
+    openResult(lastState);
+    return out;
+  })()`);
+  for (const mode of ["gocalypse", "japanese", "chinese"]) {
+    assert.ok(r[mode].rows >= 3, `${mode}: at least three rows ${JSON.stringify(r[mode])}`);
+    assert.equal(r[mode].pictured, r[mode].rows, `${mode}: every row has its picture`);
+    assert.equal(r[mode].titled, r[mode].rows, `${mode}: every row has its title`);
+  }
+  rig.assertClean("the table");
+});
+
+test("table: Results draws a dead stone faded on its territory board", async () => {
+  const r = await b.ev(`(() => {
+    const [ar, ag, ab] = G.PALETTE_RGB[G.INDEX.A];
+    const drawn = (dead) => {
+      const c = territoryBoardCanvas([0, 0, 0, 0, 1, 0, 0, 0, 0], 3, [0, 0, 0, 0, 0, 0, 0, 0, 0], dead);
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] !== ar || d[i + 1] !== ag || d[i + 2] !== ab) n++;
+      return n;
+    };
+    return { alive: drawn([]), dead: drawn([4]) };
+  })()`);
+  assert.ok(r.dead > 0, "the dead stone is still there to see");
+  assert.ok(r.dead < r.alive, `fewer of its pixels are drawn: ${JSON.stringify(r)}`);
+});
