@@ -146,3 +146,14 @@ test("welcome: Honte's line says it reads ahead, and the six bots keep their ids
   assert.equal(honte.items, 0);
   for (const o of options.slice(1)) assert.doesNotMatch(o.desc, /reads ahead/i, o.name);
 });
+
+// All six bots read ahead (tasks/2026-11-29_all_read): the welcome screen says so once, for all of them.
+test("welcome: the bots' intro says all six read ahead, and no single bot's line claims it", () => {
+  const main = fs.readFileSync(path.join(WEB, "main.js"), "utf8");
+  const intro = main.match(/welcomeBotsIntroEl\.textContent =([\s\S]*?);\r?\n/);
+  assert.ok(intro, "the intro above the bot list");
+  assert.match(intro[1], /All six read ahead/);
+  const options = [...main.matchAll(/\{ id: "(\w+)", name: "(\w+)", kind: "([^"]+)", items: (\d), itemsLabel: "[^"]+",\s*desc: "([^"]+)" \}/g)].map((m) => ({ id: m[1], name: m[2], desc: m[5] }));
+  assert.equal(options.length, 6);
+  for (const o of options) assert.doesNotMatch(o.desc, /reads ahead/i, o.name);
+});

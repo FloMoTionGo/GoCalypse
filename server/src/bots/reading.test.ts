@@ -335,3 +335,47 @@ test("bots: Honte the recruit reads ahead; the other five recruits, the seat-kee
   assert.equal(styleFor("pure").name, "Honte");
   assert.deepEqual(RECRUIT_IDS, ["pure", "careful", "pattern", "balanced", "items", "shark"]);
 });
+
+// ---- all six read (tasks/2026-11-29_all_read) ---------------------------------------
+
+test("bots: all six recruits read ahead, each with its own weights, shopping and name", () => {
+  const b = bots();
+  const plain: Record<string, any> = { pure: b.reed(), careful: b.heron(), pattern: b.moth(), balanced: b.tanuki(), items: b.oldToad(), shark: b.magpie() };
+  assert.deepEqual(b.RECRUIT_IDS, Object.keys(plain));
+  for (const id of b.RECRUIT_IDS as string[]) {
+    const recruit = b.recruitStyle(id);
+    assert.ok(recruit.reading && recruit.reading.width >= 2 && recruit.reading.playouts >= 100, `${id} reads`);
+    assert.equal(recruit.reading.count, "area", `${id} counts a playout as stones and ground`);
+    assert.equal(plain[id].reading, undefined, `${id}'s weights alone do not read`);
+    const { reading, ...weights } = recruit;
+    assert.deepEqual(weights, plain[id], `${id} is otherwise the bot it was`);
+    assert.deepEqual(b.styleFor(id), recruit, "and a saved table gets the same bot back");
+  }
+});
+
+test("bots: the bot that keeps an abandoned seat reads like the recruit of its name; the drifter does not", () => {
+  const b = bots();
+  for (let seat = 0; seat < 4; seat++) {
+    const keeper = b.temperamentFor(seat);
+    assert.ok(keeper.reading && keeper.reading.playouts >= 100, `the keeper of seat ${seat} reads`);
+    assert.deepEqual(keeper, b.recruitStyle(b.temperamentId(seat)), "it is that recruit");
+  }
+  assert.deepEqual([0, 1, 2, 3].map((seat) => b.temperamentFor(seat).name), ["Atsumi", "Seme", "Tenuki", "Moyo"]);
+  assert.equal(b.styleFor(b.DRIFTER_ID).reading, undefined);
+});
+
+test("reading: with a Twin Wick lit a reader reads each point once, not once for each colour", () => {
+  // A lit Twin Wick makes the stone a twin whichever colour is picked: the two are one move.
+  const board = middleGame(32);
+  for (const color of [1, 2, 3, 4]) {
+    const v = view(9, color, { board, twin: true });
+    const style = reader();
+    const pool: Candidate[] = bots().poolOf(v, style, rankMoves(v, style));
+    assert.ok(pool.length >= 2, `player ${color} has a choice`);
+    assert.equal(new Set(pool.map((m) => boardIndex(9, m.x, m.y))).size, pool.length, `player ${color}: every point once`);
+    // Without the wick the two colours of a point are two stones, and both may be read.
+    const unlit = view(9, color, { board });
+    const wide: Candidate[] = bots().poolOf(unlit, reader({ width: 400 }), rankMoves(unlit, style));
+    assert.ok(new Set(wide.map((m) => boardIndex(9, m.x, m.y))).size < wide.length, "unlit, a point can be in the pool in both colours");
+  }
+});

@@ -255,3 +255,34 @@ test("room: a table left with nothing but bots closes rather than read on", asyn
   assert.equal(t.stones(), 0);
   t.close();
 });
+
+// ---- all six read (tasks/2026-11-29_all_read) ---------------------------------------
+
+test("room: an Atsumi, a Tenuki and a Ko seated from the welcome screen read: each stone lands some event-loop turns into its turn", async () => {
+  const room = makeRoom();
+  const [a] = seatHumans(room, ["a"]);
+  room.handleAddBots(a, { ids: ["careful", "items", "shark"] });
+  assert.equal(room.state.status, "playing");
+  for (const stall of room.state.market) stall.left = 0; // nothing to buy: every bot turn is a stone
+  const stones = () => Array.from(room.state.board as number[]).filter((c) => c !== 0).length;
+  const read: string[] = [];
+  for (let k = 0; k < 4; k++) {
+    const onTurn = room.state.players[room.state.turnIndex];
+    if (!onTurn.bot) {
+      room.handlePass(a);
+      continue;
+    }
+    const turn = room.state.turnCount;
+    const before = stones();
+    room.runBotTurn();
+    assert.equal(room.state.turnCount, turn, `${onTurn.name} is reading`);
+    const took = await loop(() => room.state.turnCount !== turn);
+    assert.equal(room.state.turnCount, turn + 1, `${onTurn.name} played`);
+    assert.equal(stones(), before + 1, `${onTurn.name} placed one stone`);
+    assert.ok(took >= 2, `${onTurn.name} read in slices: ${took} turns of the event loop`);
+    read.push(onTurn.name);
+  }
+  assert.deepEqual(read.sort(), ["Atsumi", "Ko", "Tenuki"]);
+  room.clock.clear();
+  room.onDispose();
+});

@@ -1,4 +1,35 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "bots: all six recruits read ahead, each with its own weights, shopping and name",
+      "feature": "all-read",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "bots: the bot that keeps an abandoned seat reads like the recruit of its name; the drifter does not",
+      "feature": "all-read",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "reading: with a Twin Wick lit a reader reads each point once, not once for each colour",
+      "feature": "all-read",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "room: an Atsumi, a Tenuki and a Ko seated from the welcome screen read: each stone lands some event-loop turns into its turn",
+      "feature": "all-read",
+      "tier": "server",
+      "since": "2026-11-29"
+    },
+    {
+      "test": "welcome: the bots' intro says all six read ahead, and no single bot's line claims it",
+      "feature": "all-read",
+      "tier": "web",
+      "since": "2026-11-29"
+    }
+  ]
 }
