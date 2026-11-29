@@ -98,6 +98,8 @@ export interface Candidate {
   y: number;
   axis: StoneView;
   score: number;
+  /** The part of `score` that is opening room (scoreMove): what a stone is paid before an item is weighed against it. */
+  room?: number;
 }
 
 export const AXES: StoneView[] = ["base", "pattern"];
@@ -121,6 +123,14 @@ const AREA_GAIN_CAP = 10;
 
 // The most real ground one move is paid or charged for (Style.ground).
 const GROUND_CAP = 8;
+
+// Opening room: a colour with no more than ROOM_STONES stones on the board is paid ROOM times
+// the extension weight for a point ROOM_REACH steps or more from every other colour, and in
+// proportion nearer. Measured on 120 matches a board (tasks/2026-11-11_four_colours/NOTES.md):
+// seats on nothing on 9x9 fall from 42 % to 34 %, and 13x13 holds.
+const ROOM = 8;
+const ROOM_STONES = 6;
+const ROOM_REACH = 4;
 
 const BIT_OF_SIDE: Record<Side, number> = { black: 1, white: 2, gray: 4, transparent: 8 };
 let groundStamp: Int32Array = new Int32Array(0);
@@ -376,6 +386,20 @@ export function scoreMove(
   areaBefore?: Territory,
   groundBefore?: Ground
 ): number | null {
+  const scored = scoreParts(view, x, y, axis, style, areaBefore, groundBefore);
+  return scored ? scored.score : null;
+}
+
+/** scoreMove, with the opening room it paid told apart. */
+function scoreParts(
+  view: BotView,
+  x: number,
+  y: number,
+  axis: StoneView,
+  style: Style,
+  areaBefore?: Territory,
+  groundBefore?: Ground
+): { score: number; room: number } | null {
   const { size } = view;
   if (!isOnBoard(size, x, y)) return null;
   const idx = boardIndex(size, x, y);
@@ -547,6 +571,25 @@ export function scoreMove(
   const edge = Math.min(x, y, size - 1 - x, size - 1 - y);
   score += Math.trunc((style.line * table(LINE, edge)) / 100);
 
+  // Room for a colour that has barely started. With four colours on one board, and most of
+  // all on a small one, a colour that opens among the others never gets a foothold and is
+  // taken off whole. So its first stones are paid for the distance to the nearest stone of
+  // any other colour, in full from ROOM_REACH steps on. A stone left on its last liberty is
+  // no foothold, and is paid nothing.
+  let room = 0;
+  if (style.extension !== 0 && mine.liberties >= 2) {
+    let own = 0;
+    let far = ROOM_REACH;
+    for (let i = 0; i < view.board.length && own <= ROOM_STONES; i++) {
+      const c = view.board[i];
+      if (!isPlayerStone(c)) continue;
+      if (sameView(axis, c, code)) own += 1;
+      else far = Math.min(far, chebyshev(x, y, i % size, Math.floor(i / size)));
+    }
+    if (own <= ROOM_STONES) room = Math.trunc((style.extension * ROOM * far) / ROOM_REACH);
+    score += room;
+  }
+
   const nearest = distanceToOwnSide(view, x, y, code, axis);
   if (nearest >= 0) score += Math.trunc((style.extension * table(EXTENSION, nearest)) / 100);
 
@@ -565,7 +608,7 @@ export function scoreMove(
   const line = view.haiku?.find((h) => h.idx === idx);
   if (line) score += Math.trunc((style.capture * Math.min(3, (view.haikuLevels?.[line.haiku] ?? 0) + 1)) / 3);
 
-  return score;
+  return { score, room };
 }
 
 /**
@@ -603,8 +646,8 @@ export function rankMoves(view: BotView, style: Style): Candidate[] {
     if (view.board[idx] !== 0) continue;
     const { x, y } = pointOf(size, idx);
     for (const axis of AXES) {
-      const score = scoreMove(view, x, y, axis, style, before, ground);
-      if (score !== null) scored.push({ x, y, axis, score: reached.has(idx) ? score - style.capture : score });
+      const parts = scoreParts(view, x, y, axis, style, before, ground);
+      if (parts !== null) scored.push({ x, y, axis, score: reached.has(idx) ? parts.score - style.capture : parts.score, room: parts.room });
     }
   }
 

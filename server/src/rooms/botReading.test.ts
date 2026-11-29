@@ -199,9 +199,13 @@ test("room: an error while a bot reads is reported to the room, not thrown at th
   process.on("uncaughtException", catchIt);
   try {
     const turn = t.room.state.turnCount;
-    t.room.applyMove = () => {
+    // Whatever the bot decides on -- a stone, its Stone Card, a pass -- playing it breaks.
+    const broken = () => {
       throw new Error("the board broke");
     };
+    t.room.applyMove = broken;
+    t.room.applyUsePowerup = broken;
+    t.room.applyPass = broken;
     t.room.runBotTurn();
     await loop(() => reported.length > 0 || escaped.length > 0);
     await loop(() => false, 20);
@@ -212,6 +216,8 @@ test("room: an error while a bot reads is reported to the room, not thrown at th
     assert.equal(t.room.botReading, undefined, "and no reading is left standing");
     // The table is not stuck on a reading that is over: the bot turn can be scheduled again.
     delete t.room.applyMove;
+    delete t.room.applyUsePowerup;
+    delete t.room.applyPass;
     t.room.scheduleBotTurn();
     assert.notEqual(t.room.botTimer, undefined, "the bot's pause is set afresh");
   } finally {

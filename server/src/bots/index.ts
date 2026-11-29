@@ -89,11 +89,15 @@ export function startAction(view: BotView, style: Style, rng: Rng): PendingActio
     reading,
     finish(): BotAction {
       const move = reading ? reading.best() : drawn;
+      // An item is weighed against the stone without its opening room (scoring.ts ROOM): that pay
+      // only sorts the points of the board among themselves, and would otherwise outbid every item
+      // while a colour has few stones.
+      const stone = move ? move.score - (move.room ?? 0) : 0;
       // The Stone Card is not a market item, so no itemBias: it has to beat the move and the item on its own.
-      if (card && (!move || card.score > move.score) && (!item || card.score > item.score + style.itemBias)) {
+      if (card && (!move || card.score > stone) && (!item || card.score > item.score + style.itemBias)) {
         return { kind: "powerup", id: STONE_CARD, target: card.target };
       }
-      if (item && (!move || item.score + style.itemBias > move.score)) {
+      if (item && (!move || item.score + style.itemBias > stone)) {
         return { kind: "powerup", id: item.id, target: item.target, target2: item.target2, axis: item.axis };
       }
       if (move) return { kind: "move", x: move.x, y: move.y, axis: move.axis };

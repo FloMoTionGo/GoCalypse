@@ -98,6 +98,8 @@
   const sizeFont = (s) => (s.label ? G.FONT_BIG : G.FONT_SMALL); // the small font has digits only
   const sizeName = (s) => (s === RANDOM ? "Random board" : `${s.size}×${s.size} board`);
   const modeAt = (col) => MODES.find((m) => m.col === col);
+  const SMALL_BOARD = 9; // the board that starts on Japanese scoring
+  let scoringCameWithBoard = false; // Japanese was picked by picking 9x9, not by hand
   // The Table line (tasks/2026-11-28_lobby_modes): a door for a table anyone may join, a key for a
   // private one, right of the centre. main.js keeps the pick (privatePicked / setPrivatePick).
   const DOOR = [".#####.", "#.....#", "#.....#", "#.....#", "#...#.#", "#.....#", "#.....#", "#.....#", "#######"];
@@ -432,6 +434,7 @@
       if (color === "white") return say("Play a black stone on a mode to pick how the next table counts.");
       if (m.mode === scoringPick()) return say(`${m.name} scoring is picked already.`);
       setScoringPick(m.mode);
+      scoringCameWithBoard = false; // picked by hand: it stays whatever board is picked next
       effects.push(PS.placeEffect(m.col, m.row, stoneAt(m.col, m.row), time));
       announce(`${m.name} scoring picked.`);
       return updateCaption();
@@ -443,7 +446,24 @@
       if (s.size === boardSizePick()) return say(`${sizeName(s)} is picked already.`);
       setBoardSize(s.size);
       effects.push(PS.placeEffect(s.col, s.row, stoneAt(s.col, s.row), time));
-      announce(`${sizeName(s)} picked.`);
+      // A 9x9 table starts on Japanese scoring: on so small a board one colour is usually taken
+      // off, and GoCalypse scoring's cap then leaves its two players on nothing. GoCalypse can
+      // still be picked, and a scoring picked by hand is never changed.
+      let also = "";
+      const withBoard = (mode) => {
+        const m = MODES.find((o) => o.mode === mode);
+        setScoringPick(mode);
+        effects.push(PS.placeEffect(m.col, m.row, stoneAt(m.col, m.row), time));
+        return m.name;
+      };
+      if (s.size === SMALL_BOARD && scoringPick() === "gocalypse") {
+        also = ` ${withBoard("japanese")} scoring picked with it: on a board this small it leaves fewer players on nothing. GoCalypse can still be picked.`;
+        scoringCameWithBoard = true;
+      } else if (s.size !== SMALL_BOARD && scoringCameWithBoard && scoringPick() === "japanese") {
+        also = ` ${withBoard("gocalypse")} scoring is back.`;
+        scoringCameWithBoard = false;
+      }
+      announce(`${sizeName(s)} picked.${also}`);
       return updateCaption();
     }
     if (point.row === TABLE_ROW) {
