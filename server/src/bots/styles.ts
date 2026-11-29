@@ -215,9 +215,11 @@ export function reed(): Style {
 
 /**
  * Honte's weights with reading (yomi, 読み): the same refusal of every item,
- * and its stone chosen by playouts among its best four moves. Against the
- * other recruits it wins more than twice as often as the same weights without
- * reading (tasks/2026-11-28_better_bots). This is what the recruit Honte plays;
+ * and its stone chosen by playouts among its best four moves. At a table with
+ * three other recruits it wins about 32 games in 100 on 13 x 13 where the same
+ * weights without reading win 18, and a table of four readers retakes kos less
+ * often than a table of four without (tasks/2026-11-28_better_bots, measured
+ * 2026-11-29). This is what the recruit Honte plays;
  * `reed` above is the weights alone, which the tests and the tuner measure against.
  */
 export function yomi(): Style {
