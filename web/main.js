@@ -2640,7 +2640,7 @@ function openResult(state) {
  * of How to play's Scoring chapter, whose scoringFacts tells the same rules at length).
  */
 function resultFacts(mode, dead) {
-  const taken = `${dead} taken off, faded on the board.`;
+  const taken = dead ? `${dead} taken off, faded on the board.` : "None this game.";
   const own = ["otherKill", "Your own colours", "Stones of a colour you hold that you capture are smothered: off the board, but no prisoners."];
   return [
     ["lowerScore", "Your score", "The lower of your two totals. The higher one only breaks ties."],
