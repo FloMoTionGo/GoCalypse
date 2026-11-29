@@ -2678,17 +2678,20 @@ function sizeResult() {
   resultEl.style.zoom = "";
   const roomW = window.innerWidth * 0.96, roomH = window.innerHeight * 0.94;
   const fits = () => resultEl.offsetWidth <= roomW && resultEl.offsetHeight <= roomH;
-  if (img) {
-    // The caption comes off the height of the scores; what is left is the board's side, in whole device pixels.
+  // The caption comes off the height of the scores; what is left is the board's side, in whole
+  // device pixels (the frame is inside the side: border-box).
+  const square = () => {
+    if (!img) return;
     const dpr = window.devicePixelRatio || 1;
-    const around = img.parentElement.offsetHeight - img.offsetHeight; // the caption over it (the frame is inside the side: border-box)
-    const side = Math.floor((main.offsetHeight - around) * dpr) / dpr;
+    const side = Math.floor((main.offsetHeight - (img.parentElement.offsetHeight - img.offsetHeight)) * dpr) / dpr;
     if (side > 0) resultEl.style.setProperty("--board-side", `${side}px`);
     else resultEl.style.removeProperty("--board-side");
-  }
+  };
+  square();
   if (fits()) return;
   const z = Math.min(roomW / resultEl.offsetWidth, roomH / resultEl.offsetHeight);
   resultEl.style.zoom = String(Math.floor(z * 1000) / 1000);
+  square(); // scaled down, the lines of the scores can break a little differently: measured once more
 }
 window.addEventListener("resize", sizeResult);
 
