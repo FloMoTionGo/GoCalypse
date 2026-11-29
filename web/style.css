@@ -507,8 +507,8 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 .bot-option.picked .lamps { color: var(--cream); }
 .welcome-bots-actions { display: flex; align-items: center; gap: calc(5 * var(--px)); margin-top: calc(4 * var(--px)); }
 /* Final scores (the #result dialog reuses the #welcome frame above). Wider than the others: the
-   scores and the rules on the left, the territory board on the right. Nothing scrolls: main.js
-   sizeResult scales the whole window down (zoom) when the page is too small for it, and takes
+   scores and the rules on the left, the territory board on the right, as tall as they are
+   (main.js sizeResult, --board-side). Nothing scrolls: sizeResult scales the whole window down (zoom) when the page is too small for it, and takes
    the limits off once it has (.fitted). */
 #result { width: fit-content; max-width: 96vw; max-height: 94vh; }
 #result .welcome-body { max-height: calc(94vh - 2 * var(--px)); }

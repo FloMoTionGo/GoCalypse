@@ -2666,8 +2666,9 @@ function resultFacts(mode, dead) {
 }
 
 /**
- * Results never scrolls. The board is drawn larger while that fits beside the
- * scores; a window too big for the page is scaled down whole (zoom), text and all.
+ * Results never scrolls. The board stands as tall as the scores and rules beside it, whatever
+ * its size (9x9 or 19x19: the same square, so the window is as wide for both); a window too
+ * big for the page is scaled down whole (zoom), text and all.
  */
 function sizeResult() {
   if (!resultEl.open) return;
@@ -2678,13 +2679,12 @@ function sizeResult() {
   const roomW = window.innerWidth * 0.96, roomH = window.innerHeight * 0.94;
   const fits = () => resultEl.offsetWidth <= roomW && resultEl.offsetHeight <= roomH;
   if (img) {
-    // The largest step that keeps whole device pixels, fits the page and stands no taller than the scores.
-    const px = artPx() * (window.devicePixelRatio || 1);
-    for (const k of [3, 2.5, 2, 1.5, 1]) {
-      if (k > 1 && Math.abs(k * px - Math.round(k * px)) > 0.01) continue;
-      resultEl.style.setProperty("--board-k", String(k));
-      if (k === 1 || (fits() && img.parentElement.offsetHeight <= main.offsetHeight)) break; // the board with its caption
-    }
+    // The caption comes off the height of the scores; what is left is the board's side, in whole device pixels.
+    const dpr = window.devicePixelRatio || 1;
+    const around = img.parentElement.offsetHeight - img.offsetHeight; // the caption over it (the frame is inside the side: border-box)
+    const side = Math.floor((main.offsetHeight - around) * dpr) / dpr;
+    if (side > 0) resultEl.style.setProperty("--board-side", `${side}px`);
+    else resultEl.style.removeProperty("--board-side");
   }
   if (fits()) return;
   const z = Math.min(roomW / resultEl.offsetWidth, roomH / resultEl.offsetHeight);
@@ -2730,8 +2730,8 @@ function renderResultTerritory(state) {
     img.src = canvas.toDataURL();
     img.width = canvas.width * 2;
     img.height = canvas.height * 2;
-    img.style.width = `calc(${canvas.width} * var(--px) * var(--board-k, 1))`; // --board-k: sizeResult
-    img.style.height = `calc(${canvas.height} * var(--px) * var(--board-k, 1))`;
+    img.style.width = `var(--board-side, calc(${canvas.width} * var(--px)))`; // --board-side: sizeResult
+    img.style.height = `var(--board-side, calc(${canvas.height} * var(--px)))`;
     wrap.append(caption, img);
     container.appendChild(wrap);
   }
