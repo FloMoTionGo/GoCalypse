@@ -316,26 +316,6 @@ test("reading: fewer seats in a view do not drop the reader from its own playout
   }
 });
 
-// ---- who reads (tasks/2026-11-28_better_bots, T5) ---------------------------------
-
-test("bots: Honte the recruit reads ahead; the other five recruits, the seat-keepers and the drifter do not", () => {
-  const { recruitStyle, RECRUIT_IDS, temperamentFor, styleFor, DRIFTER_ID } = bots();
-  const honte = recruitStyle("pure");
-  assert.equal(honte.name, "Honte", "it keeps its name");
-  assert.ok(honte.reading && honte.reading.width >= 2 && honte.reading.playouts >= 100, "and reads");
-  assert.deepEqual(honte.shopping, []);
-  assert.equal(honte.itemBias, (reed() as any).itemBias, "and still takes no item");
-  for (const id of RECRUIT_IDS as string[]) {
-    if (id !== "pure") assert.equal(recruitStyle(id).reading, undefined, `${id} draws its stone as before`);
-  }
-  // A seat taken over mid-game must not suddenly read ahead.
-  for (let seat = 0; seat < 4; seat++) assert.equal(temperamentFor(seat).reading, undefined, `the keeper of seat ${seat}`);
-  assert.equal(styleFor(DRIFTER_ID).reading, undefined);
-  // A saved table stores the id: the same id still gives the same bot.
-  assert.equal(styleFor("pure").name, "Honte");
-  assert.deepEqual(RECRUIT_IDS, ["pure", "careful", "pattern", "balanced", "items", "shark"]);
-});
-
 // ---- all six read (tasks/2026-11-29_all_read) ---------------------------------------
 
 test("bots: all six recruits read ahead, each with its own weights, shopping and name", () => {

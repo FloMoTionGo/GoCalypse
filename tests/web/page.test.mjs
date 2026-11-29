@@ -136,15 +136,13 @@ test("style.css uppercases nothing: headings and labels show as written, the hea
   }
 });
 
-test("welcome: Honte's line says it reads ahead, and the six bots keep their ids and names", () => {
+test("welcome: the six bots keep their ids and names, and Honte never visits the Night Market", () => {
   const main = fs.readFileSync(path.join(WEB, "main.js"), "utf8");
   const options = [...main.matchAll(/\{ id: "(\w+)", name: "(\w+)", kind: "([^"]+)", items: (\d), itemsLabel: "[^"]+",\s*desc: "([^"]+)" \}/g)].map((m) => ({ id: m[1], name: m[2], desc: m[5], items: Number(m[4]) }));
   assert.deepEqual(options.map((o) => `${o.id}:${o.name}`), ["pure:Honte", "careful:Atsumi", "pattern:Moyo", "balanced:Seme", "items:Tenuki", "shark:Ko"]);
   const honte = options[0];
-  assert.match(honte.desc, /reads ahead/i);
   assert.match(honte.desc, /Never visits the Night Market/);
   assert.equal(honte.items, 0);
-  for (const o of options.slice(1)) assert.doesNotMatch(o.desc, /reads ahead/i, o.name);
 });
 
 // All six bots read ahead (tasks/2026-11-29_all_read): the welcome screen says so once, for all of them.

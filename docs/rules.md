@@ -396,7 +396,7 @@ name show how much of the Night Market it uses.
 
 | Bot | Plays | Night Market |
 |---|---|---|
-| Honte | Pure Go: stones only. Reads ahead, and is the strongest of the six on the board | Never buys, never uses an item |
+| Honte | Pure Go: stones only | Never buys, never uses an item |
 | Atsumi | Careful builder: keeps its stones together, fights only for something real | Few: spends slowly and keeps a reserve |
 | Moyo | Pattern fighter: reaches for its gray or transparent stones first, builds with walls | Some |
 | Seme | A fighter that goes looking for contact | Some: buys a trick when it pays |
@@ -415,11 +415,12 @@ player, whose list of things to look at comes from Leela, Gian-Carlo
 Pascutto's Go engine (https://github.com/gcp/Leela, MIT). No Leela source or
 data is copied, and its search and neural networks are left out.
 
-Honte also reads ahead. Before each stone it takes its best four moves, plays
-each of them out a few hundred times with random stones for every seat, and
-keeps the move after which it stands best against its strongest rival. That is
-hand-written rules and dice, with nothing trained; the other five draw their
-stone from their best few moves, as before.
+All six also read ahead. Before each stone a bot takes its best four moves,
+plays each of them out a few hundred times with random stones for every seat,
+and keeps the move after which it stands best against its strongest rival. That
+is hand-written rules and dice, with nothing trained. Which moves it reads, what
+it buys and when it spends a turn on an item instead is still each bot's own. The
+bot that keeps a seat whose player never came back reads too.
 
 The bots build rather than brawl. A capture is paid only for the stones that
 still fit under the prisoner cap, judged against the ground the bot can expect

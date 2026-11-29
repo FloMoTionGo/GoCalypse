@@ -109,14 +109,19 @@ test("once under way the table keeps room for returning players' reservations", 
   assert.equal(room.maxClients, 8);
 });
 
-test("a bot on turn plays: a stone, an item or a pass, and the turn moves on", () => {
+test("a bot on turn plays: a stone, an item or a pass, and the turn moves on", async () => {
   const room = makeRoom();
   const [a] = seatHumans(room, ["a"]);
   room.handleAddBots(a, { ids: ["balanced", "items", "shark"] });
   const human = playerOf(room, a);
   for (let i = 0; i < 12; i++) {
     if (room.state.players[room.state.turnIndex] === human) room.handlePass(a);
-    else room.runBotTurn();
+    else {
+      // The bots read ahead: the turn is played some event-loop turns after it is asked for.
+      const turn = room.state.turnCount;
+      room.runBotTurn();
+      for (let n = 0; room.state.turnCount === turn && n < 4000; n++) await new Promise((resolve) => setImmediate(resolve));
+    }
   }
   assert.equal(room.state.turnCount, 12);
   assert.ok(room.state.board.some((c: number) => c !== 0), "the bots put stones down");

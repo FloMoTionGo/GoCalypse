@@ -168,7 +168,9 @@ test("someone else's lily pad is not on the board either", () => {
 // on, so what the tuner measures is what the tests check. playMatch throws on an
 // occupied point or a suicide, which makes it the cheapest fuzzer goRules will
 // ever get.
-const TABLE = [0, 1, 2, 3].map((seat) => temperamentFor(seat));
+// The four temperaments' weights alone: these matches measure the weights. What reading adds on top
+// has its own tests (reading.test.ts) and a match costs a hundred times as much with it.
+const TABLE = [heron, tanuki, oldToad, moth].map((make) => make());
 
 test("four bots play a 13x13 out to four passes", () => {
   const match = playMatch(20260920, TABLE);
@@ -761,7 +763,7 @@ test("judging a turn counts the ground before the move once per decision, not on
     for (const [x, y] of [[3, i], [4, i], [i, 3], [i, 4]]) v.board[boardIndex(size, x, y)] = quarter(x, y);
   }
   const judging: Style = {
-    ...temperamentFor(0),
+    ...heron(),
     name: "judging",
     capture: 0, save: 0, atari: 0, connect: 0, contact: 1, cut: 0, locality: 0, extension: 0, line: 0,
     area: 0, ground: 0, thin: 0, selfAtari: 0, hemmed: 0, axisBias: 0, itemBias: 0,

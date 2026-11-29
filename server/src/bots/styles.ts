@@ -219,7 +219,8 @@ export function reed(): Style {
  * three other recruits it wins about 32 games in 100 on 13 x 13 where the same
  * weights without reading win 18, and a table of four readers retakes kos less
  * often than a table of four without (tasks/2026-11-28_better_bots, measured
- * 2026-11-29). This is what the recruit Honte plays;
+ * 2026-11-29). The recruit Honte plays exactly this under its own name, and
+ * the other five recruits read the same way over their own weights;
  * `reed` above is the weights alone, which the tests and the tuner measure against.
  */
 export function yomi(): Style {
@@ -258,26 +259,35 @@ export function magpie(): Style {
   };
 }
 
-const TEMPERAMENTS = [heron, tanuki, oldToad, moth];
+/** How every bot at a table reads: the numbers measured for Honte (tasks/2026-11-28_better_bots). */
+const READS: Reading = { width: 4, playouts: 320, count: "area" };
+
+/** A Style's weights, with its stone chosen by reading among its best few moves. */
+function reads(make: () => Style): () => Style {
+  return () => ({ ...make(), reading: { ...READS } });
+}
 
 // The bots a player can seat from the welcome screen, from no items at all to
 // every item there is. The ids are the wire names web/main.js sends in
 // "addBots" -- a Map, so a client-supplied id like "constructor" finds nothing.
 //
-// One of them reads ahead (bots/reading.ts): Honte, who plays the board and
-// nothing else, and so is the one whose strength is all on the board. The lobby
-// board has a column for each of the six, which is why the reader is one of
-// them and not a seventh. To make another recruit read, give its Style a
-// `reading` here; the bots that keep an abandoned seat (TEMPERAMENTS) are the
-// plain styles on purpose, so a seat taken over does not suddenly read ahead.
+// All six read ahead (bots/reading.ts): each keeps its own weights, its own
+// shopping and its own taste for items, and chooses its stone by playouts among
+// its best four moves. The functions above (heron, reed, ...) stay the weights
+// alone: that is what the tests, the tuner and the bench measure against.
 const RECRUITS = new Map<string, () => Style>([
-  ["pure", () => ({ ...yomi(), name: "Honte" })],
-  ["careful", heron],
-  ["pattern", moth],
-  ["balanced", tanuki],
-  ["items", oldToad],
-  ["shark", magpie],
+  ["pure", reads(reed)],
+  ["careful", reads(heron)],
+  ["pattern", reads(moth)],
+  ["balanced", reads(tanuki)],
+  ["items", reads(oldToad)],
+  ["shark", reads(magpie)],
 ]);
+
+// The bots that keep an abandoned seat, by seat: four of the recruits, so the
+// Atsumi that takes a seat over plays like the Atsumi a player brings along,
+// reading included. The room saves this id, and GET /tables shows it.
+const TEMPERAMENTS = ["careful", "balanced", "items", "pattern"];
 
 export const RECRUIT_IDS = Array.from(RECRUITS.keys());
 
@@ -293,13 +303,12 @@ export function recruitStyle(id: string): Style | null {
 
 /** A temperament (and with it a name) per seat, so no two bots at a table are alike. */
 export function temperamentFor(seat: number): Style {
-  return TEMPERAMENTS[Math.abs(seat) % TEMPERAMENTS.length]();
+  return recruitStyle(temperamentId(seat))!;
 }
 
 /** The recruit id of temperamentFor(seat), so a room can save which bot it seated. */
 export function temperamentId(seat: number): string {
-  const make = TEMPERAMENTS[Math.abs(seat) % TEMPERAMENTS.length];
-  return RECRUIT_IDS.find((id) => RECRUITS.get(id) === make)!;
+  return TEMPERAMENTS[Math.abs(seat) % TEMPERAMENTS.length];
 }
 
 /** The id a room saves for randomStyle(); never a recruit id, so no client can ask for it. */

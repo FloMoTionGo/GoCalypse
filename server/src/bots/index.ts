@@ -122,17 +122,25 @@ function everyoneElsePassed(view: BotView): boolean {
  * When every point left is pointless the pool is empty, which becomes a pass:
  * better to hand the turn over than to fill in its own area or throw a stone
  * into atari. A reader's pool is as wide as it reads, not as wide as it draws.
+ * With a Twin Wick lit the stone is a twin whichever colour is picked, so the
+ * two colours of a point are one move: a reader takes the better-ranked one
+ * and reads another point in the place of the second. (A bot that draws keeps
+ * both, as it always has: its draw is what its games are replayed by.)
  */
-function poolOf(view: BotView, style: Style, ranked: Candidate[]): Candidate[] {
+export function poolOf(view: BotView, style: Style, ranked: Candidate[]): Candidate[] {
   const width = Math.max(1, style.reading ? style.reading.width : style.variation);
-  const pool = style.judgement ? [] : ranked.slice(0, width);
-  if (style.judgement) {
-    const judge: Judgement = {}; // this decision's count of the board before the move
-    for (const move of ranked) {
-      if (isPointless(view, move, judge)) continue;
-      pool.push(move);
-      if (pool.length >= width) break;
+  const judge: Judgement = {}; // this decision's count of the board before the move
+  const once = style.reading && view.twin ? new Set<number>() : null;
+  const pool: Candidate[] = [];
+  for (const move of ranked) {
+    if (pool.length >= width) break;
+    if (style.judgement && isPointless(view, move, judge)) continue;
+    if (once) {
+      const point = move.y * view.size + move.x;
+      if (once.has(point)) continue;
+      once.add(point);
     }
+    pool.push(move);
   }
   return pool;
 }
