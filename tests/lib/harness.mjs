@@ -1,7 +1,7 @@
 // Live test harness: a real GoCalypse server on a free port with its own data
 // folder, a static server for web/, and a headless Edge/Chrome driven over the
 // DevTools protocol. No dependencies beyond Node and colyseus.js.
-import { spawn, execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { SERVER_BUILD, TESTS, WEB } from "./paths.mjs";
+import { killBrowser, watchBrowser } from "./reaper.mjs";
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -182,8 +183,27 @@ function browserPath() {
  * Every console error, uncaught exception and failed request on the page is
  * collected in `problems` (the clean-console rule: a GUI test fails on them).
  */
-export async function launchBrowser({ width = 1400, height = 1000 } = {}) {
+export async function launchBrowser(options = {}) {
   const profile = tempDir("browser");
+  let started;
+  try {
+    return await attachBrowser(profile, options, (b) => (started = b));
+  } catch (err) {
+    // Up but never handed to a test: nobody else would close it.
+    if (started) {
+      killBrowser(started.child.pid, profile);
+      started.watcher.done();
+    }
+    throw Object.assign(err, { profile });
+  }
+}
+
+/**
+ * `attachTimeoutMs` is how long the browser gets to open its DevTools port.
+ * The browser is closed by its test file (close()), or by its watcher
+ * (lib/reaper.mjs) when the file is killed before it gets that far.
+ */
+async function attachBrowser(profile, { width = 1400, height = 1000, attachTimeoutMs = 20000 }, onStarted) {
   const args = [
     "--headless=new",
     "--remote-debugging-port=0",
@@ -198,9 +218,11 @@ export async function launchBrowser({ width = 1400, height = 1000 } = {}) {
   ];
   if (process.platform === "linux") args.push("--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage");
   const child = spawn(browserPath(), [...args, "about:blank"], { stdio: "ignore", detached: process.platform !== "win32" });
+  const watcher = watchBrowser(child.pid, profile);
+  onStarted({ child, watcher });
 
   const portFile = path.join(profile, "DevToolsActivePort");
-  const cdpPort = await until(() => fs.existsSync(portFile) && Number(fs.readFileSync(portFile, "utf8").split("\n")[0]), 20000, "the browser's DevTools port");
+  const cdpPort = await until(() => fs.existsSync(portFile) && Number(fs.readFileSync(portFile, "utf8").split("\n")[0]), attachTimeoutMs, "the browser's DevTools port");
   const target = await until(async () => (await (await fetch(`http://127.0.0.1:${cdpPort}/json`)).json()).find((t) => t.type === "page"), 10000, "a page target");
 
   const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -254,6 +276,7 @@ export async function launchBrowser({ width = 1400, height = 1000 } = {}) {
     on,
     ev,
     problems,
+    profile,
     /** Waits for a page expression to be truthy. */
     waitFor: (expression, ms = 15000, label = expression) => until(() => ev(expression), ms, label),
     async load(url) {
@@ -279,38 +302,13 @@ export async function launchBrowser({ width = 1400, height = 1000 } = {}) {
       } catch {
         /* already closed */
       }
-      killBrowser(child, profile);
+      killBrowser(child.pid, profile);
+      watcher.done();
     },
   };
 }
 
 const KEYCODES = { Enter: 13, Escape: 27, " ": 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46, End: 35, Home: 36 };
-
-/** The launcher alone exits early on Windows and leaves the browser alive, so every process of the profile goes. */
-function killBrowser(child, profile) {
-  if (process.platform === "win32") {
-    try {
-      execFileSync("powershell", [
-        "-NoProfile",
-        "-Command",
-        `Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${path.basename(profile)}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
-      ]);
-    } catch {
-      /* best effort: the profile is unique, a straggler harms nothing */
-    }
-  } else {
-    try {
-      process.kill(-child.pid, "SIGKILL");
-    } catch {
-      /* already gone */
-    }
-  }
-  try {
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
-  } catch {
-    /* Windows may still hold a file for a moment */
-  }
-}
 
 // ---- one game page against one server ----------------------------------------------
 
@@ -321,8 +319,16 @@ function killBrowser(child, profile) {
  */
 export async function gameRig({ dataDir } = {}) {
   const server = await startServer({ dataDir });
-  const web = await startWeb();
-  const browser = await launchBrowser();
+  let web, browser;
+  try {
+    web = await startWeb();
+    browser = await launchBrowser();
+  } catch (err) {
+    // before() failed half-way: the test file has no rig to close, so what is up goes now.
+    await web?.close();
+    await server.stop();
+    throw err;
+  }
   return {
     server,
     web,

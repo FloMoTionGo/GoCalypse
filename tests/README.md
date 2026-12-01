@@ -127,12 +127,16 @@ reads it from there.
   `tests/package.json` pins), so the GUI tier runs offline.
 - Tests in one file share their server and page and run in order. Keep each
   file's set-up in `before()`.
+- Close the rig in `after()`. A file that is killed before it gets there (a
+  timeout, a stopped run) still leaves no browser behind: each browser has a
+  watcher process (`tests/lib/reaper.mjs`) that closes it once its test file is
+  gone.
 
 ## Files
 
 - `run.mjs`: the runner
 - `pending.json`: tests ahead of their feature
-- `lib/`: the harness and paths, the reporter, the guards (`floor-guard.mjs`, `red-first.mjs`, `git.mjs`) and the dependency audit (`audit.mjs`)
+- `lib/`: the harness and paths, the browser watcher (`reaper.mjs`), the reporter, the guards (`floor-guard.mjs`, `red-first.mjs`, `git.mjs`) and the dependency audit (`audit.mjs`)
 - `web/`, `integration/`, `gui/`, `tools/`: the tiers outside `server/`
 
 The old one-off scripts in `../findings-tests/` are folded into these tiers.
