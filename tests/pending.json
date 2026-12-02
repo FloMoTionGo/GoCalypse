@@ -1,17 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "reading: every bot at a table reads 160 playouts a move on 13x13, and Yomi reads as Honte does",
-      "feature": "cheaper-reading",
-      "tier": "server",
-      "since": "2026-12-02"
-    },
-    {
-      "test": "reading: a recruit's turn is at most four moves of 160 playouts on 13x13, and no more work on 19x19",
-      "feature": "cheaper-reading",
-      "tier": "server",
-      "since": "2026-12-02"
-    }
-  ]
+  "pending": []
 }

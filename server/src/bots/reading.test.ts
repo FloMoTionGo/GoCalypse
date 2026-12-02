@@ -362,9 +362,9 @@ test("reading: with a Twin Wick lit a reader reads each point once, not once for
 
 // ---- cheaper reading (tasks/2026-12-02_cheaper_reading) ----------------------------
 
-// 160 playouts a move read as strongly as 320 (within about 0.3 points on 9x9 and 13x13, and for
-// Ko in full rooms) for 0.55 of the time a turn (tasks/2026-12-01_stronger_bots NOTES.md,
-// "Cheaper reading"). The server's CPU is what limits how many bot tables it can hold.
+// 160 playouts a move read as strongly as 320 (within about 0.3 points on 9x9 and 13x13) for
+// 0.55 of the time a turn (tasks/2026-12-01_stronger_bots NOTES.md, "Cheaper reading").
+// The server's CPU is what limits how many bot tables it can hold.
 const CHEAP = 160;
 
 test("reading: every bot at a table reads 160 playouts a move on 13x13, and Yomi reads as Honte does", () => {

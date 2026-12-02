@@ -214,20 +214,32 @@ export function reed(): Style {
 }
 
 /**
+ * How every bot at a table reads: its best four moves, 160 playouts each on
+ * 13 x 13, counted as stones and ground. The width and the count were measured
+ * for Honte (tasks/2026-11-28_better_bots). The playouts were 320 until
+ * 2026-12: half of them played as strongly, within about 0.3 points on 9 x 9
+ * and 13 x 13, for 0.55 of the time a turn, and twice as many gained nothing
+ * either (tasks/2026-12-01_stronger_bots). CPU is what limits how many bot
+ * tables a server holds.
+ */
+const READS: Reading = { width: 4, playouts: 160, count: "area" };
+
+/**
  * Honte's weights with reading (yomi, 読み): the same refusal of every item,
  * and its stone chosen by playouts among its best four moves. At a table with
  * three other recruits it wins about 32 games in 100 on 13 x 13 where the same
  * weights without reading win 18, and a table of four readers retakes kos less
  * often than a table of four without (tasks/2026-11-28_better_bots, measured
- * 2026-11-29). The recruit Honte plays exactly this under its own name, and
- * the other five recruits read the same way over their own weights;
- * `reed` above is the weights alone, which the tests and the tuner measure against.
+ * 2026-11-29 at 320 playouts a move). The recruit Honte plays exactly this
+ * under its own name, and the other five recruits read the same way over their
+ * own weights; `reed` above is the weights alone, which the tests and the
+ * tuner measure against.
  */
 export function yomi(): Style {
   return {
     ...reed(),
     name: "Yomi",
-    reading: { width: 4, playouts: 320, count: "area" },
+    reading: { ...READS },
   };
 }
 
@@ -258,9 +270,6 @@ export function magpie(): Style {
     variation: 3,
   };
 }
-
-/** How every bot at a table reads: the numbers measured for Honte (tasks/2026-11-28_better_bots). */
-const READS: Reading = { width: 4, playouts: 320, count: "area" };
 
 /** A Style's weights, with its stone chosen by reading among its best few moves. */
 function reads(make: () => Style): () => Style {
