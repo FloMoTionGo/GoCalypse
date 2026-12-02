@@ -359,3 +359,33 @@ test("reading: with a Twin Wick lit a reader reads each point once, not once for
     assert.ok(new Set(wide.map((m) => boardIndex(9, m.x, m.y))).size < wide.length, "unlit, a point can be in the pool in both colours");
   }
 });
+
+// ---- cheaper reading (tasks/2026-12-02_cheaper_reading) ----------------------------
+
+// 160 playouts a move read as strongly as 320 (within about 0.3 points on 9x9 and 13x13, and for
+// Ko in full rooms) for 0.55 of the time a turn (tasks/2026-12-01_stronger_bots NOTES.md,
+// "Cheaper reading"). The server's CPU is what limits how many bot tables it can hold.
+const CHEAP = 160;
+
+test("reading: every bot at a table reads 160 playouts a move on 13x13, and Yomi reads as Honte does", () => {
+  const b = bots();
+  for (const id of b.RECRUIT_IDS as string[]) assert.equal(b.recruitStyle(id).reading.playouts, CHEAP, id);
+  for (let seat = 0; seat < 4; seat++) assert.equal(b.temperamentFor(seat).reading.playouts, CHEAP, `the keeper of seat ${seat}`);
+  assert.deepEqual(yomi().reading, b.recruitStyle("pure").reading, "Yomi is the recruit Honte's reading");
+});
+
+test("reading: a recruit's turn is at most four moves of 160 playouts on 13x13, and no more work on 19x19", () => {
+  const b = bots();
+  for (const size of [13, 19]) {
+    const board = playMatch(5, [reed(), reed(), reed(), reed()], { size, turnCap: 60 }).board;
+    const each = playoutsFor({ width: 4, playouts: CHEAP }, size);
+    for (const id of b.RECRUIT_IDS as string[]) {
+      const pending = startAction(view(size, 1, { board }), b.recruitStyle(id), new Rng(3));
+      assert.ok(pending.reading, `${size}x${size}, ${id}: reads`);
+      const work: number = pending.reading.left();
+      assert.ok(work >= 2 * each && work <= 4 * each && work % each === 0, `${size}x${size}, ${id}: ${work} playouts, ${each} a move`);
+      // About the same work a turn on either board: playouts times points.
+      assert.ok(work * size * size <= 4 * CHEAP * 13 * 13 + size * size * 4, `${size}x${size}, ${id}: ${work} playouts is more than 13x13's`);
+    }
+  }
+});
