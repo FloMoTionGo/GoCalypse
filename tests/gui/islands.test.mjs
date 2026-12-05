@@ -150,3 +150,22 @@ test("islands: an islet says how its table counts: the board's short name on its
   assert.match(await b.ev(`GoLobbyIslets.captionOf(${JSON.stringify(t.roomId)})`), /Chinese scoring/);
   rig.assertClean();
 });
+
+// A press that is the pointer's first contact (a tap on a touch screen) turns the label to "Join"
+// under it. While the river is still, that redraw runs inside the press's pointerenter: the label
+// must keep the element the press landed on, or the browser sends no pointerdown and no click.
+test("islands: a tap on an islet's seat count joins, though the label turns to Join under the finger", async () => {
+  const t = await openTable("Tapper", 13);
+  const label = `document.querySelector('.islet-label[data-room="${t.roomId}"]')`;
+  await b.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2 }); // the pointer away: the press is its first contact
+  await b.waitFor(`${label}.textContent.startsWith("Lobby")`, 3000, "the label at rest");
+  await wait(1500); // every stone landed and the islet risen: nothing moves, so the hover redraws at once
+  const p = await b.ev(`(() => { const r = ${label}.querySelector(".seats").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await b.click(p.x, p.y);
+  try {
+    await b.waitFor(`room && room.roomId === ${JSON.stringify(t.roomId)} && !gameEl.hidden`, 10000, "the page at the tapped table");
+  } finally {
+    if (await b.ev("!gameEl.hidden")) await leaveTable();
+  }
+  rig.assertClean();
+});

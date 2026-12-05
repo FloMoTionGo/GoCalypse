@@ -54,6 +54,12 @@
       "feature": "lobby-modes-finish",
       "tier": "gui",
       "since": "2026-12-05"
+    },
+    {
+      "test": "islands: a tap on an islet's seat count joins, though the label turns to Join under the finger",
+      "feature": "lobby-modes-finish",
+      "tier": "gui",
+      "since": "2026-12-05"
     }
   ]
 }
