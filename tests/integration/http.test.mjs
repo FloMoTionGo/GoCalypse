@@ -152,3 +152,23 @@ test("GET /tables lists each lobby with its seats, and a game that starts moves 
     await leaveQuietly(host);
   }
 });
+
+// Lobby modes, finished (tasks/2026-12-05_lobby_modes_finish): quick join pools tables by size
+// and scoring, so GET /tables counts each pool apart and says how every lobby counts.
+test("GET /tables counts a Japanese and a GoCalypse table at 13x13 apart, and lists each lobby with its scoring", async () => {
+  const jp = await sit("go_custom", { name: "Kansai", size: 13, scoring: "japanese" });
+  const gc = await sit("go_custom", { name: "Calypso", size: 13 });
+  try {
+    await until(async () => (await tablesNow()).reduce((n, t) => n + t.waiting, 0) === 2, 5000, "both people counted");
+    assert.deepEqual(await tablesNow(), [
+      { size: 13, scoring: "gocalypse", waiting: 1, tables: 1 },
+      { size: 13, scoring: "japanese", waiting: 1, tables: 1 },
+    ]);
+    const rooms = (await tablesBody()).rooms;
+    assert.equal(rooms.find((t) => t.roomId === jp.roomId)?.scoring, "japanese");
+    assert.equal(rooms.find((t) => t.roomId === gc.roomId)?.scoring, "gocalypse", "a table asked for without a mode counts the GoCalypse way");
+  } finally {
+    await leaveQuietly(jp);
+    await leaveQuietly(gc);
+  }
+});

@@ -134,3 +134,19 @@ test("islands: the caption follows the islet under the pointer as its lobby fill
   await b.waitFor(`!/lobby/.test(${caption})`, 3000, "the main island's caption back");
   rig.assertClean();
 });
+
+// Lobby modes, finished (tasks/2026-12-05_lobby_modes_finish): an islet is joined by its id,
+// whatever scoring is picked on the lobby board, so it must say how its own table counts.
+test("islands: an islet says how its table counts: the board's short name on its label, spelled out in its name and caption", async () => {
+  const { Client } = colyseus();
+  const t = await new Client(rig.server.ws).create("go_custom", { name: "Counter", playerKey: `counter-${Date.now()}`, size: 13, scoring: "chinese" });
+  extra.push(t);
+  await b.waitFor(`${islet(t.roomId)}?.phase === "idle"`, 15000, "the Chinese table's islet");
+  const it = await b.ev(islet(t.roomId));
+  assert.equal(it.scoring, "chinese");
+  assert.match(it.label, /\bCN\b/, `the label carries CN, as the lobby board writes it: ${it.label}`);
+  const name = await b.ev(`document.querySelector('.islet-label[data-room="${t.roomId}"]').getAttribute("aria-label")`);
+  assert.match(name, /Chinese scoring/);
+  assert.match(await b.ev(`GoLobbyIslets.captionOf(${JSON.stringify(t.roomId)})`), /Chinese scoring/);
+  rig.assertClean();
+});

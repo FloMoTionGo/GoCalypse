@@ -80,3 +80,19 @@ test("scoring modes: a GoCalypse table says that whatever stands is alive", asyn
   assert.match(facts, /stands is alive/i);
   assert.match(facts, /never more/i);
 });
+
+// Lobby modes, finished (tasks/2026-12-05_lobby_modes_finish): How to play tells the table's own
+// way in full, and the other two in a line each, so a player knows what the other tables mean.
+test("scoring modes: How to play at a table explains its own way in full and names the other two ways in a line each", async () => {
+  const facts = await b.ev(`(() => {
+    const fake = Object.create(lastState);
+    Object.defineProperty(fake, "scoring", { value: "chinese" });
+    return scoringFacts(fake).map((f) => [f[1], f[2]]);
+  })()`);
+  const titles = facts.map((f) => f[0]);
+  assert.ok(titles.includes("This table counts the Chinese way"), titles.join(" | "));
+  const line = (title) => facts.find((f) => f[0] === title)?.[1] ?? "";
+  assert.match(line("Japanese tables"), /every prisoner/i, "the Japanese way in a line");
+  assert.match(line("GoCalypse tables"), /stands is alive/i, "the GoCalypse way in a line");
+  assert.ok(!titles.includes("Chinese tables"), "its own way is not told twice");
+});

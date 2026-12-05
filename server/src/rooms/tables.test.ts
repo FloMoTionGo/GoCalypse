@@ -95,3 +95,45 @@ test("tables: a table whose game started is remembered for 15 seconds with its s
   assert.deepEqual(started.list(1_000 + 14_999), [{ roomId: "a", size: 13, seats: ["p", "p", "bot:pure", "p"], at: 1_000 }]);
   assert.deepEqual(started.list(1_000 + 15_001), []);
 });
+
+// Lobby modes, finished (tasks/2026-12-05_lobby_modes_finish): quick join pools tables by board
+// size and scoring mode, so who is waiting is counted per pool, and every lobby says how it counts.
+test("tables: the people waiting are counted per board size and scoring mode, the pools quick join matches in", () => {
+  const { summarizeTables } = tables();
+  const out = summarizeTables([
+    listing({ size: 13, scoring: "japanese" }),
+    listing({ size: 13, scoring: "gocalypse", clients: 2 }),
+    listing({ size: 13, scoring: "japanese", roomId: "b" }),
+    listing({ size: 9, scoring: "chinese" }),
+  ]);
+  assert.deepEqual(out, [
+    { size: 9, scoring: "chinese", waiting: 1, tables: 1 },
+    { size: 13, scoring: "gocalypse", waiting: 2, tables: 1 },
+    { size: 13, scoring: "japanese", waiting: 2, tables: 2 },
+  ]);
+});
+
+test("tables: a table that never said its scoring, or said a strange one, counts the GoCalypse way, as its room does", () => {
+  const { summarizeTables, listTables } = tables();
+  const seats = { seats: ["p", null, null, null] };
+  const odd = [
+    listing({ roomId: "a", scoring: undefined, metadata: seats }),
+    listing({ roomId: "b", scoring: "korean", metadata: seats }),
+    listing({ roomId: "c", scoring: 3, metadata: seats }),
+  ];
+  assert.deepEqual(summarizeTables(odd), [{ size: 13, scoring: "gocalypse", waiting: 3, tables: 3 }]);
+  assert.deepEqual(listTables(odd).map((t: any) => [t.roomId, t.scoring]), [["a", "gocalypse"], ["b", "gocalypse"], ["c", "gocalypse"]]);
+});
+
+test("tables: every lobby on the river says its scoring, a correspondence one and an invited private one too", () => {
+  const { listTables, listSlowTables, summarizeSlowTables, inviteListing } = tables();
+  const seats = { seats: ["p", null, null, null] };
+  assert.equal(listTables([listing({ roomId: "a", scoring: "chinese", metadata: seats })])[0].scoring, "chinese");
+  const slow = [listing({ roomId: "s", clients: 0, scoring: "japanese", metadata: seats }), listing({ roomId: "t", clients: 0, metadata: seats })];
+  assert.deepEqual(listSlowTables(slow).map((t: any) => [t.roomId, t.scoring]), [["s", "japanese"], ["t", "gocalypse"]]);
+  assert.deepEqual(summarizeSlowTables(slow), [
+    { size: 13, scoring: "gocalypse", waiting: 1, tables: 1 },
+    { size: 13, scoring: "japanese", waiting: 1, tables: 1 },
+  ]);
+  assert.equal(inviteListing([listing({ roomId: "p", private: true, scoring: "japanese", metadata: seats })], "p")[0].scoring, "japanese");
+});
