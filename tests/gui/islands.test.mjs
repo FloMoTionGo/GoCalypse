@@ -49,7 +49,7 @@ test("islands: an open lobby shows as an islet with its seats as stones, its bot
   assert.equal(t.seats[bot.color - 1], "bot:shark", "the bot's stone at its colour");
   assert.deepEqual(t.stones.find((s) => s.seat === bot.color - 1)?.letter, "K", "Ko's stone carries its initial");
   assert.equal(t.stones.find((s) => s.seat === me.color - 1)?.letter, null, "a person's stone is plain");
-  assert.equal(t.label, "Lobby 2/4");
+  assert.equal(t.label, "Lobby 2/4 GC");
   const name = await b.ev(`document.querySelector('.islet-label[data-room="${host.roomId}"]').getAttribute("aria-label")`);
   assert.match(name, /19×19/);
   assert.match(name, /Ko/);

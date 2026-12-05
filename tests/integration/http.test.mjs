@@ -99,7 +99,7 @@ test("GET /tables counts the people waiting at each board size, and a table is g
   const debug = await sit("go_debug", { name: "Debugging", size: 13 });
   try {
     await until(async () => (await tablesNow()).length === 1, 5000, "the table to be listed");
-    assert.deepEqual(await tablesNow(), [{ size: 19, waiting: 1, tables: 1 }], "one person at 19x19; the debug table is not offered");
+    assert.deepEqual(await tablesNow(), [{ size: 19, scoring: "gocalypse", waiting: 1, tables: 1 }], "one person at 19x19; the debug table is not offered");
     const second = await new Client(server.ws).joinById(first.roomId, { playerKey: `tables-${Date.now()}`, name: "Second" });
     try {
       await until(async () => (await tablesNow())[0]?.waiting === 2, 5000, "the second person to be counted");
@@ -138,7 +138,7 @@ test("GET /tables lists each lobby with its seats, and a game that starts moves 
     assert.equal(lobby.seats[me.color - 1], "p", "the host at their colour");
     assert.equal(lobby.seats[bot.color - 1], "bot:shark", "the bot by its kind");
     assert.ok(!JSON.stringify(body).includes("Hostname"), "nobody's name is listed");
-    assert.deepEqual(body.tables, [{ size: 19, waiting: 1, tables: 1 }], "the counts are still there for older pages");
+    assert.deepEqual(body.tables, [{ size: 19, scoring: "gocalypse", waiting: 1, tables: 1 }], "the counts are still there for older pages");
 
     host.send("addBots", { ids: ["pure", "pure"] });
     await until(() => host.state.status === "playing", 5000, "the game to start");

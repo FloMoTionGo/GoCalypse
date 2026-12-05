@@ -18,8 +18,8 @@ test("tables: the people waiting are counted per board size, smallest board firs
   const { summarizeTables } = tables();
   const out = summarizeTables([listing({ size: 19, clients: 2 }), listing({ size: 13 }), listing({ size: 19, clients: 1, roomId: "b" })]);
   assert.deepEqual(out, [
-    { size: 13, waiting: 1, tables: 1 },
-    { size: 19, waiting: 3, tables: 2 },
+    { size: 13, scoring: "gocalypse", waiting: 1, tables: 1 },
+    { size: 19, scoring: "gocalypse", waiting: 3, tables: 2 },
   ]);
 });
 
@@ -30,7 +30,7 @@ test("tables: a locked, private, full or empty table is nobody to join", () => {
 
 test("tables: a table that never said its size is the 13x13 everyone knows, and a strange size is left out", () => {
   const { summarizeTables } = tables();
-  assert.deepEqual(summarizeTables([listing({ size: undefined }), listing({ size: 11 }), listing({ size: "19" })]), [{ size: 13, waiting: 1, tables: 1 }]);
+  assert.deepEqual(summarizeTables([listing({ size: undefined }), listing({ size: 11 }), listing({ size: "19" })]), [{ size: 13, scoring: "gocalypse", waiting: 1, tables: 1 }]);
 });
 
 // Lobby islands (tasks/2026-11-02_lobby_islands): the home screen draws every open
@@ -45,8 +45,8 @@ test("tables: each open lobby is listed with its four seats by colour, people as
     listing({ roomId: "a", createdAt: at(0), metadata: { seats: ["p", null, null, null] } }),
   ]);
   assert.deepEqual(out, [
-    { roomId: "a", size: 13, seats: ["p", null, null, null] },
-    { roomId: "b", size: 19, seats: [null, "p", "bot:shark", null] },
+    { roomId: "a", size: 13, scoring: "gocalypse", seats: ["p", null, null, null] },
+    { roomId: "b", size: 19, scoring: "gocalypse", seats: [null, "p", "bot:shark", null] },
   ]);
 });
 

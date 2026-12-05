@@ -35,8 +35,8 @@ test("random size: the tables of the random size are counted together under 0", 
   const listing = (over: Record<string, unknown>) => ({ name: "go_custom", clients: 1, maxClients: 4, locked: false, private: false, ...over });
   const out = summarizeTables([listing({ size: 0, metadata: { size: 16 } }), listing({ size: 0, clients: 2, metadata: { size: 14 } }), listing({ size: 13 })]);
   assert.deepEqual(out, [
-    { size: 0, waiting: 3, tables: 2 },
-    { size: 13, waiting: 1, tables: 1 },
+    { size: 0, scoring: "gocalypse", waiting: 3, tables: 2 },
+    { size: 13, scoring: "gocalypse", waiting: 1, tables: 1 },
   ]);
 });
 

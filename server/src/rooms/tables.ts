@@ -1,12 +1,15 @@
+import { SCORING_MODES, ScoringMode, scoringModeOf } from "../rules/endgame";
 import { BOARD_SIZES, RANDOM_SIZE, isRandomSize } from "./sizes";
 
 /**
  * Who is waiting (GET /tables, index.ts): the home screen says "2 waiting at
- * 13x13" before anyone clicks Play, instead of leaving a first visit to find
- * out at "Waiting for players (1/4)". Built from the matchmaker's room listings:
- * `clients` counts the people (bots hold seats without sockets, and
- * countBotSeats lowers maxClients for them), `size` is the filter option the
- * table was created with (gameServer.define(...).filterBy(["size", "scoring"])).
+ * 13x13, Japanese scoring" before anyone clicks Play, instead of leaving a first
+ * visit to find out at "Waiting for players (1/4)". Built from the matchmaker's
+ * room listings: `clients` counts the people (bots hold seats without sockets,
+ * and countBotSeats lowers maxClients for them), `size` and `scoring` are the
+ * filter options the table was created with
+ * (gameServer.define(...).filterBy(["size", "scoring"])), so they name the pool
+ * a quick join looks in, and the people waiting are counted per pool.
  */
 
 export type TableListing = {
@@ -16,11 +19,12 @@ export type TableListing = {
   locked: boolean;
   private?: boolean;
   size?: unknown;
+  scoring?: unknown;
   createdAt?: unknown;
   metadata?: { seats?: unknown; size?: unknown };
 };
 
-export type TableSummary = { size: number; waiting: number; tables: number };
+export type TableSummary = { size: number; scoring: ScoringMode; waiting: number; tables: number };
 
 /**
  * Who sits where at a waiting table, by colour (seat i is colour i + 1): "p"
@@ -28,8 +32,9 @@ export type TableSummary = { size: number; waiting: number; tables: number };
  * publishes it as its listing's metadata. Never a name: the home screen is public.
  */
 export type Seat = "p" | `bot:${string}` | null;
-export type Lobby = { roomId: string; size: number; seats: Seat[] };
-export type StartedLobby = Lobby & { at: number };
+export type Lobby = { roomId: string; size: number; scoring: ScoringMode; seats: Seat[] };
+/** A table whose game just started: its islet only sinks, so its scoring isn't told again. */
+export type StartedLobby = { roomId: string; size: number; seats: Seat[]; at: number };
 
 const DEFAULT_SIZE = 13;
 const MAX_LOBBIES = 24; // more than any river has slots for; the home screen shows the nearest
@@ -52,24 +57,37 @@ function linesOf(room: TableListing): number | null {
   return isRandomSize(drawn) ? (drawn as number) : null;
 }
 
+/** How the table counts: the mode it was asked for, and GoCalypse for none or a strange one, as its room plays (GoRoom onCreate). */
+const scoringOf = (room: TableListing): ScoringMode => scoringModeOf(room.scoring);
+
 /** A public table with a person waiting and a seat free. */
 function open(room: TableListing): boolean {
   return !room.locked && !room.private && room.clients > 0 && room.clients < room.maxClients;
 }
 
-/** Public tables with a person waiting and a seat free, counted per board size ("?" tables together, as RANDOM_SIZE), smallest first. */
-export function summarizeTables(listings: TableListing[]): TableSummary[] {
-  const bySize = new Map<number, TableSummary>();
+/**
+ * The open tables counted per quick-join pool, board size and scoring mode ("?" tables together,
+ * as RANDOM_SIZE): smallest board first, then GoCalypse, Japanese, Chinese. `people` counts a table's.
+ */
+function summarize(listings: TableListing[], isOpen: (room: TableListing) => boolean, people: (room: TableListing) => number): TableSummary[] {
+  const byPool = new Map<string, TableSummary>();
   for (const room of listings) {
-    if (!open(room)) continue;
+    if (!isOpen(room)) continue;
     const size = sizeOf(room);
     if (size === null) continue;
-    const entry = bySize.get(size) ?? { size, waiting: 0, tables: 0 };
-    entry.waiting += room.clients;
+    const scoring = scoringOf(room);
+    const pool = `${size}/${scoring}`;
+    const entry = byPool.get(pool) ?? { size, scoring, waiting: 0, tables: 0 };
+    entry.waiting += people(room);
     entry.tables += 1;
-    bySize.set(size, entry);
+    byPool.set(pool, entry);
   }
-  return Array.from(bySize.values()).sort((a, b) => a.size - b.size);
+  return Array.from(byPool.values()).sort((a, b) => a.size - b.size || SCORING_MODES.indexOf(a.scoring) - SCORING_MODES.indexOf(b.scoring));
+}
+
+/** Public tables with a person waiting and a seat free, counted per pool: `waiting` is the people connected. */
+export function summarizeTables(listings: TableListing[]): TableSummary[] {
+  return summarize(listings, open, (room) => room.clients);
 }
 
 /** The seats a room published, or, when they are missing or malformed, its people in the first seats. */
@@ -86,13 +104,18 @@ const createdAt = (room: TableListing) => {
   return Number.isFinite(t) ? t : 0;
 };
 
-/** Every open lobby with its seats, for the home screen's islets: oldest first, at most MAX_LOBBIES. */
-export function listTables(listings: TableListing[]): Lobby[] {
+/** The open tables one by one, each with its seats and scoring, for the islets: oldest first, at most MAX_LOBBIES. */
+function lobbies(listings: TableListing[], isOpen: (room: TableListing) => boolean): Lobby[] {
   return listings
-    .filter((room) => open(room) && linesOf(room) !== null && typeof room.roomId === "string")
+    .filter((room) => isOpen(room) && linesOf(room) !== null && typeof room.roomId === "string")
     .sort((a, b) => createdAt(a) - createdAt(b) || String(a.roomId).localeCompare(String(b.roomId)))
     .slice(0, MAX_LOBBIES)
-    .map((room) => ({ roomId: room.roomId!, size: linesOf(room)!, seats: seatsOf(room) }));
+    .map((room) => ({ roomId: room.roomId!, size: linesOf(room)!, scoring: scoringOf(room), seats: seatsOf(room) }));
+}
+
+/** Every open lobby with its seats and scoring, for the home screen's islets: oldest first, at most MAX_LOBBIES. */
+export function listTables(listings: TableListing[]): Lobby[] {
+  return lobbies(listings, open);
 }
 
 /** A public correspondence table with a person's seat taken and a seat free: judged by its seats, since nobody need be connected to it. */
@@ -101,28 +124,14 @@ function openSlow(room: TableListing): boolean {
   return !room.locked && !room.private && seats.includes("p") && seats.includes(null);
 }
 
-/** Correspondence tables gathering players, counted per board size: `waiting` is the people seated, connected or not. */
+/** Correspondence tables gathering players, counted per pool: `waiting` is the people seated, connected or not. */
 export function summarizeSlowTables(listings: TableListing[]): TableSummary[] {
-  const bySize = new Map<number, TableSummary>();
-  for (const room of listings) {
-    if (!openSlow(room)) continue;
-    const size = sizeOf(room);
-    if (size === null) continue;
-    const entry = bySize.get(size) ?? { size, waiting: 0, tables: 0 };
-    entry.waiting += seatsOf(room).filter((s) => s === "p").length;
-    entry.tables += 1;
-    bySize.set(size, entry);
-  }
-  return Array.from(bySize.values()).sort((a, b) => a.size - b.size);
+  return summarize(listings, openSlow, (room) => seatsOf(room).filter((s) => s === "p").length);
 }
 
-/** Every correspondence table gathering players, with its seats: oldest first, at most MAX_LOBBIES. */
+/** Every correspondence table gathering players, with its seats and scoring: oldest first, at most MAX_LOBBIES. */
 export function listSlowTables(listings: TableListing[]): Lobby[] {
-  return listings
-    .filter((room) => openSlow(room) && linesOf(room) !== null && typeof room.roomId === "string")
-    .sort((a, b) => createdAt(a) - createdAt(b) || String(a.roomId).localeCompare(String(b.roomId)))
-    .slice(0, MAX_LOBBIES)
-    .map((room) => ({ roomId: room.roomId!, size: linesOf(room)!, seats: seatsOf(room) }));
+  return lobbies(listings, openSlow);
 }
 
 /**
@@ -136,7 +145,7 @@ export function inviteListing(listings: TableListing[], roomId: unknown): (Lobby
   if (!room || room.locked || room.clients >= room.maxClients) return [];
   const size = linesOf(room); // the lines on its board, a "?" table's drawn size included
   if (size === null) return [];
-  return [{ roomId, size, seats: seatsOf(room), private: true }];
+  return [{ roomId, size, scoring: scoringOf(room), seats: seatsOf(room), private: true }];
 }
 
 /**
@@ -149,7 +158,7 @@ export class StartedTables {
   static readonly KEEP_MS = 15_000;
   private entries: StartedLobby[] = [];
 
-  record(lobby: Lobby, now = Date.now()) {
+  record(lobby: Omit<StartedLobby, "at">, now = Date.now()) {
     this.entries = this.list(now).filter((e) => e.roomId !== lobby.roomId);
     this.entries.push({ roomId: lobby.roomId, size: lobby.size, seats: [...lobby.seats], at: now });
     if (this.entries.length > MAX_LOBBIES) this.entries.shift();

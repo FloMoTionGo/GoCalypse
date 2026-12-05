@@ -8,8 +8,9 @@
 // P2/P4 white, so a full table reads as a cross-cut); a bot is the same stone
 // with its initial on it, as on the main island's columns. The board size is
 // written in the deck's bottom frame, and a label over the islet reads
-// "Lobby n/4" ("Join n/4" under the pointer). Nobody's name is shown: the home
-// screen is public (rooms/tables.ts lists seats only).
+// "Lobby n/4 GC" ("Join n/4 GC" under the pointer): the last word is how the
+// table counts, in the lobby board's short names GC, JP and CN. Nobody's name
+// is shown: the home screen is public (rooms/tables.ts lists seats only).
 //
 // A lobby that opens rises out of the river. One whose game starts sinks: its
 // stones lift off as lanterns, the shore floods, the deck goes under and rings
@@ -309,6 +310,10 @@
   // Any size the server lists: it decides which tables exist (BOARD_SIZES there); the islet only writes the number.
   const validLobby = (r) => !!r && typeof r.roomId === "string" && Number.isInteger(r.size) && r.size > 0 && r.size < 100 && Array.isArray(r.seats);
   const codeAt = (seats, i) => (typeof seats[i] === "string" && SEAT_CODE.test(seats[i]) ? seats[i] : null);
+  // How a table counts (tasks/2026-12-05_lobby_modes_finish): one of the server's modes, or null when an
+  // older server doesn't say. An islet is joined by its id, whatever is picked on the lobby board.
+  const SCORING_MODES = ["gocalypse", "japanese", "chinese"];
+  const scoringOf = (r) => (SCORING_MODES.includes(r.scoring) ? r.scoring : null);
 
   function createLobbies() {
     const tables = new Map(); // roomId -> table
@@ -338,7 +343,7 @@
           let tb = tables.get(r.roomId);
           if (tb && tb.sinkAt !== null) continue; // already going under: let it
           if (!tb) {
-            tb = { roomId: r.roomId, size: r.size, seats: [null, null, null, null], phase: seen ? "rise" : "idle", t0: now, sinkAt: null, lanterns: false, slot: -1, mark: r.private === true ? "private" : "open", pace: r.slow === true ? "correspondence" : "live", isle: buildIslet(seedOf(r.roomId), r.size, r.private === true ? "private" : "open", r.slow === true ? "correspondence" : "live") };
+            tb = { roomId: r.roomId, size: r.size, scoring: scoringOf(r), seats: [null, null, null, null], phase: seen ? "rise" : "idle", t0: now, sinkAt: null, lanterns: false, slot: -1, mark: r.private === true ? "private" : "open", pace: r.slow === true ? "correspondence" : "live", isle: buildIslet(seedOf(r.roomId), r.size, r.private === true ? "private" : "open", r.slow === true ? "correspondence" : "live") };
             tables.set(r.roomId, tb);
             setSeats(tb, r.seats, now, seen ? now + RISE : now - LAND); // the opening list: already seated
           } else {
@@ -583,13 +588,16 @@
     for (const s of here) if (s.code !== "p") parts.push(`${botName(s.code)} (bot)`);
     return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
   }
+  /** The lobby board's own words for a table's scoring mode (lobbyBoard.js MODES: GC, JP, CN), or none when it isn't known. */
+  const modeOf = (tb) => (tb.scoring && window.GoLobbyIsland?.modes?.find((m) => m.mode === tb.scoring)) || null;
+  const modeWords = (tb) => (modeOf(tb) ? `, ${modeOf(tb).name} scoring` : "");
   function describe(tb) {
     const free = 4 - seated(tb).length, size = `${tb.size}×${tb.size}`;
-    return `the ${size} lobby: ${whoWaits(tb)} waiting, ${free} seat${free === 1 ? "" : "s"} free`;
+    return `the ${size} lobby: ${whoWaits(tb)} waiting, ${free} seat${free === 1 ? "" : "s"} free${modeWords(tb)}`;
   }
   function captionFor(tb) {
     const size = `${tb.size}×${tb.size}`;
-    if (tb.phase === "rise") return `A lobby just opened at ${size}.`;
+    if (tb.phase === "rise") return `A lobby just opened at ${size}${modeWords(tb)}.`;
     if (tb.sinkAt !== null) return tb.lanterns ? `The ${size} lobby is full: its game is starting.` : `The ${size} lobby closed.`;
     const bots = typeof pickedTotal === "function" && pickedTotal() > 0 ? " Your picked bots don't come along." : "";
     const slow = tb.pace === "correspondence" ? " A correspondence table: no clock, and your seat is kept while you are away." : "";
@@ -641,6 +649,10 @@
         el.addEventListener("pointerenter", () => setHover(tb.roomId));
         el.addEventListener("focus", () => setHover(tb.roomId));
         el.addEventListener("blur", () => setHover(null));
+        // Its parts keep their elements for good, only their words change: a tap's pointerenter
+        // redraws the label (Lobby to Join), and a press whose element is replaced under it gets
+        // no pointerdown and no click.
+        for (const part of ["word", "seats", "mode"]) el.append(Object.assign(document.createElement("span"), { className: part }));
         labelsEl.append(el);
         labelOf.set(tb.roomId, el);
       }
@@ -650,12 +662,16 @@
       if (tb.phase === "rise") { word = "New lobby"; seats = ""; opacity = reduced.matches ? 1 : clamp((e - core.RISE * 0.5) / (core.RISE * 0.5)); }
       else if (tb.sinkAt !== null && !tb.lanterns) { word = "Closed"; seats = ""; opacity = tb.phase === "sink" ? 1 - clamp(e / 0.5) : 1; }
       else if (tb.sinkAt !== null) { word = "Starting"; seats = "4/4"; opacity = tb.phase === "sink" ? 1 - clamp((e - 0.5) / 0.6) : 1; }
-      const key = `${word}|${seats}`;
+      const mode = modeOf(tb)?.label ?? ""; // GC, JP or CN, as the lobby board writes them
+      const key = `${word}|${seats}|${mode}`;
       if (el.dataset.key !== key) {
         el.dataset.key = key;
-        el.replaceChildren(word, ...(seats ? [" ", Object.assign(document.createElement("span"), { className: "seats", textContent: seats })] : []));
+        const [w, s, m] = el.children;
+        w.textContent = word;
+        s.textContent = seats ? ` ${seats}` : "";
+        m.textContent = mode ? ` ${mode}` : "";
       }
-      const name = open ? `Join ${describe(tb)}` : `${word}: the ${tb.size}×${tb.size} lobby`;
+      const name = open ? `Join ${describe(tb)}` : `${word}: the ${tb.size}×${tb.size} lobby${modeWords(tb)}`;
       if (el.getAttribute("aria-label") !== name) el.setAttribute("aria-label", name);
       el.disabled = !open;
       el.classList.toggle("hot", hot);
@@ -804,6 +820,7 @@
         label: labelOf.get(tb.roomId)?.textContent ?? null,
         mark: tb.mark,
         pace: tb.pace,
+        scoring: tb.scoring,
       }));
     },
     /** The caption an islet shows under the pointer (the tests read it without a pointer). */

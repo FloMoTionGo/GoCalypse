@@ -142,7 +142,7 @@ test("correspondence waiting: the river lists a correspondence table by its seat
   const rooms = [listing(), listing({ roomId: "r2", clients: 1, metadata: { seats: ["p", "p", "p", null], size: 9 } })];
   assert.deepEqual(listSlowTables(rooms).map((r: any) => r.roomId), ["r1", "r2"]);
   assert.deepEqual(listSlowTables(rooms)[0].seats, ["p", null, "bot:pure", null]);
-  assert.deepEqual(summarizeSlowTables(rooms), [{ size: 9, waiting: 4, tables: 2 }], "the people seated, connected or not");
+  assert.deepEqual(summarizeSlowTables(rooms), [{ size: 9, scoring: "gocalypse", waiting: 4, tables: 2 }], "the people seated, connected or not");
   assert.deepEqual(listTables([listing()]), [], "a live listing with nobody connected is still nobody to join");
 });
 

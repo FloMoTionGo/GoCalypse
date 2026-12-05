@@ -805,10 +805,11 @@
 
   // For logo.js, which lays the island in its river and sizes it (wrap's --np),
   // and for tests: the island's outline and the board's points in native px.
-  // lobbyIslets.js hands the caption back with refreshCaption once the pointer leaves an islet.
+  // lobbyIslets.js hands the caption back with refreshCaption once the pointer leaves an islet;
+  // main.js says with scoringByHand that a scoring was picked elsewhere (the waiting line), so no board size changes it.
   const solid = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) solid[i] = region[i] !== R_NONE ? 1 : 0;
-  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, startCol: START_COL, freeRow: FREE_ROW, freeCol: FREE_COL, colOf, tengen: grown.tengen, stoneAt, sizes: SIZES, random: RANDOM, table: TABLE, pace: PACE, tableRow: TABLE_ROW, refreshCaption: updateCaption, holdSign: (on) => { held = !!on; refreshSign(); } };
+  window.GoLobbyIsland = { modes: MODES, W, H, solid, wrap, point: (col, row) => ({ x: px(col), y: py(row) }), cols: COLS, rows: ROWS, startRow: START_ROW, startCol: START_COL, freeRow: FREE_ROW, freeCol: FREE_COL, colOf, tengen: grown.tengen, stoneAt, sizes: SIZES, random: RANDOM, table: TABLE, pace: PACE, tableRow: TABLE_ROW, refreshCaption: updateCaption, holdSign: (on) => { held = !!on; refreshSign(); }, scoringByHand: () => { scoringCameWithBoard = false; } };
   updateCaption();
 
   function tick() {

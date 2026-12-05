@@ -187,6 +187,7 @@ let boardSize = (() => {
 })();
 // How the next table counts, picked on the lobby board and remembered here; #scoring=chinese asks for one.
 const SCORING_MODES = ["gocalypse", "japanese", "chinese"];
+const SCORING_NAME = { gocalypse: "GoCalypse", japanese: "Japanese", chinese: "Chinese" };
 const SCORING_STORE = "gocalypse.scoring";
 let scoringMode = (() => {
   const asked = hashParams.get("scoring");
@@ -666,9 +667,12 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) pollTables();
 });
 
-/** The people waiting at the board size and pace picked now, for the Play label. */
+/** A count of the pool picked now: its board size and scoring, as quick join matches them (an older server counts per size only). */
+const atPick = (t) => t.size === boardSize && (!t.scoring || t.scoring === scoringMode);
+
+/** The people a quick join would sit down with: at the board size, scoring and pace picked now, for the Play label. */
 function waitingAtPick() {
-  return (pacePick === "correspondence" ? slowWaiting : tablesWaiting)?.find((t) => t.size === boardSize)?.waiting || 0;
+  return (pacePick === "correspondence" ? slowWaiting : tablesWaiting)?.find(atPick)?.waiting || 0;
 }
 
 function renderPresence() {
@@ -686,10 +690,16 @@ function renderPresence() {
       b.type = "button";
       b.className = "link-button";
       const how = t.pace === "correspondence" ? " by correspondence" : "";
-      b.textContent = `${t.waiting} waiting at ${sizeWords(t.size)}${how}`;
-      b.title = t.size === boardSize && t.pace === pacePick ? `${how ? "Play by correspondence" : "Play online"} joins them` : `Pick ${sizeWords(t.size)}${how} for the next table`;
+      const known = SCORING_MODES.includes(t.scoring); // an older server doesn't say
+      const mode = known ? `, ${SCORING_NAME[t.scoring]} scoring` : "";
+      b.textContent = `${t.waiting} waiting at ${sizeWords(t.size)}${how}${mode}`;
+      b.title = atPick(t) && t.pace === pacePick ? `${how ? "Play by correspondence" : "Play online"} joins them` : `Pick ${sizeWords(t.size)}${how}${mode} for the next table`;
       b.addEventListener("click", () => {
         setPacePick(t.pace);
+        if (known) {
+          setScoringPick(t.scoring);
+          window.GoLobbyIsland?.scoringByHand?.(); // picked with the table, so a later board size never changes it
+        }
         setBoardSize(t.size);
       });
       presenceEl.append(b);
@@ -1997,11 +2007,20 @@ function renderFacts(el, rows) {
   );
 }
 
-const SCORING_NAME = { gocalypse: "GoCalypse", japanese: "Japanese", chinese: "Chinese" };
+/** Each way of counting in a line, for How to play's other two ways (the lobby board's modes say the same, shorter). */
+const SCORING_LINES = {
+  gocalypse: ["prisoners", "Territory plus the prisoners you took, but never more prisoners than territory. Nothing is taken off at the end: whatever stands is alive."],
+  japanese: ["deadStone", "Territory plus every prisoner you took, with no limit. At the end the server takes off dead groups, and they count as prisoners for the colours around them."],
+  chinese: ["territory", "Territory plus your colour's stones still on the board; prisoners don't count. At the end the server takes off dead groups first."],
+};
 
-/** The Scoring chapter for this table's mode. Mirrors finalResults and deadStones in server/src/rules/. */
+/**
+ * The Scoring chapter: this table's way in full and the other two in a line each. On the home
+ * screen (`state` null) the way picked on the lobby board is the one told in full.
+ * Mirrors finalResults and deadStones in server/src/rules/.
+ */
 function scoringFacts(state, yourTwo = "your two totals, one per colour", sharers = "Players who hold the same colour share its territory") {
-  const mode = (state && state.scoring) || "gocalypse";
+  const mode = state ? state.scoring || "gocalypse" : scoringPick();
   const counted = {
     gocalypse: ["prisoners", "Prisoners", "Add the stones you captured yourself with that colour, but never more than its territory: with 4 points of ground, 9 prisoners count as 4."],
     japanese: ["prisoners", "Prisoners", "Add every prisoner you took yourself with that colour, with no limit. Dead stones go to the colours around them, split evenly between the two players who hold each colour, rounded down."],
@@ -2010,8 +2029,12 @@ function scoringFacts(state, yourTwo = "your two totals, one per colour", sharer
   const alive = mode === "gocalypse"
     ? ["otherKill", "Alive groups", "Nothing is taken off at the end: whatever stands is alive, so capture what should go before you pass."]
     : ["otherKill", "Dead groups", "When the game ends the server takes off groups that plainly can't live, in the ground of any other colour that plainly can: a black stone inside transparent's ground goes like one inside white's. They fade on the final board and their points become ground. When in doubt a group stands."];
+  const way = state
+    ? ["territory", `This table counts the ${SCORING_NAME[mode]} way`, "Chosen when the table was made, and the same for everyone."]
+    : ["territory", `The next table counts the ${SCORING_NAME[mode]} way`, "Picked on the lobby board's Scoring row. Every table counts one of three ways, the same for everyone at it; the other two are at the end."];
+  const others = SCORING_MODES.filter((m) => m !== mode).map((m) => [SCORING_LINES[m][0], `${SCORING_NAME[m]} tables`, SCORING_LINES[m][1]]);
   return [
-    ["territory", `This table counts the ${SCORING_NAME[mode]} way`, "Chosen when the table was made, and the same for everyone."],
+    way,
     ["passTally", "Four passes in a row", "That ends the game. A stone or an item played in between starts the count again."],
     ["territory", "Territory", "Counted once over the board: the empty points one colour walls in alone. Walled in by two colours, even your own two, it is no one's. Driftwood and the edge count for no one."],
     counted,
@@ -2019,6 +2042,7 @@ function scoringFacts(state, yourTwo = "your two totals, one per colour", sharer
     ["otherKill", "Your own colours", "Capturing stones of a colour you hold, yours or your partner's, takes them off the board, but they are no prisoners and score nothing."],
     ["lowerScore", "Your score", `The lower of ${yourTwo}. The higher one only breaks ties.`],
     ["allies", "Shared ground", `${sharers}, but prisoners are yours alone, so take the capture rather than leave it to them.`],
+    ...others,
   ];
 }
 
