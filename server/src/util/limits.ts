@@ -36,7 +36,7 @@ export class AddressLimits {
     this.recent.set(ip, times);
     if (times.length >= this.caps.reservations) return "Too many tables asked for from your connection at once: wait a moment.";
     const { rooms, sockets } = this.count(ip);
-    if (sockets >= this.caps.sockets) return `Too many connections from your address (${this.caps.sockets} at most).`;
+    if (sockets >= this.caps.sockets) return `Too many connections from your network (${this.caps.sockets} at most). Close GoCalypse tabs you aren't using, or wait a minute, then try again.`;
     if (opens && rooms >= this.caps.rooms) return `You have ${rooms} tables open already: leave one before starting another.`;
     times.push(t);
     return null;

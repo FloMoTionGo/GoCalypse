@@ -2028,7 +2028,7 @@ function scoringFacts(state, yourTwo = "your two totals, one per colour", sharer
   }[mode];
   const alive = mode === "gocalypse"
     ? ["otherKill", "Alive groups", "Nothing is taken off at the end: whatever stands is alive, so capture what should go before you pass."]
-    : ["otherKill", "Dead groups", "When the game ends the server takes off groups that plainly can't live, in the ground of any other colour that plainly can: a black stone inside transparent's ground goes like one inside white's. They fade on the final board and their points become ground. When in doubt a group stands."];
+    : ["otherKill", "Dead groups", "At the end the server takes off groups that plainly can't live, even in another colour's ground. They fade on the final board; their points become ground. When in doubt, a group stands."];
   const way = state
     ? ["territory", `This table counts the ${SCORING_NAME[mode]} way`, "Chosen when the table was made, and the same for everyone."]
     : ["territory", `The next table counts the ${SCORING_NAME[mode]} way`, "Picked on the lobby board's Scoring row. Every table counts one of three ways, the same for everyone at it; the other two are at the end."];
