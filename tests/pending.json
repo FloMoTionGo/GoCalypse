@@ -1,4 +1,161 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "bot api: a call with no token, a malformed one, an unknown one or a disabled one is refused 401 alike, and reaches no table",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: a token disabled while the server runs is refused on the very next call, and accepted again once enabled",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: GET /me names the bot, its call allowance and how many games it sits at, and says nothing of any token, hash or id",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: GET /games lists only this bot's own games, and awaitingMe=true only those where it is on turn",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: GET /games/:id answers with the seat's view and an ETag; the same ETag sent back is a 304 with no body, a changed game a fresh 200",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: a table the bot has no seat at, no table at all, or a malformed table id is 404 not_found alike, for a look and for a move",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: join seats the token's own bot and answers 201 with its view; the room's refusals keep their code and become the right status",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: a move is handed to the room as the body says and answers with the new view; the room's refusals keep their code, reason and the right status",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: a resign that leaves the bot with no seat answers ok with no game, not a 404",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: a body over 2 KB is 413, malformed JSON 400, a wrong content type 415, a body that is not an object 400",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: an unknown path or a wrong method is a JSON error after the token check, never a page",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: the 61st call inside a minute is 429 with Retry-After, counted per token, and every answer says how many calls are left",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: every call counts against the token, a 304 and a refused move included",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: bad tokens from one address are slowed to twenty a minute, while a good token from that address still gets in",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: no answer lets a browser from another site read it: there are no CORS headers, and a preflight is not granted",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api: a table that throws is a 500 with plain words, the detail stays in the log, and no token is ever logged or sent back",
+      "feature": "bot-api-routes",
+      "tier": "server",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api over HTTP: no token, a wrong token and a disabled one are refused alike, and the API grants no browser from another site anything",
+      "feature": "bot-api-integration",
+      "tier": "integration",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api over HTTP: the bot joins a private correspondence table by its id and sits there as an outside bot; the fourth seat starts the game",
+      "feature": "bot-api-integration",
+      "tier": "integration",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api over HTTP: a public table, a live table, a table already under way and a table that is not there cannot be joined",
+      "feature": "bot-api-integration",
+      "tier": "integration",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api over HTTP: the bot reads its view and the legal stones, an illegal move is refused with its reason and changes nothing, a legal one is seen by the people at the table",
+      "feature": "bot-api-integration",
+      "tier": "integration",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api over HTTP: a game of two people and two outside bots plays to the end by passing, and the bots see their places",
+      "feature": "bot-api-integration",
+      "tier": "integration",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api over HTTP: one bot cannot see or move at another bot's table, and no route lists other people's seats",
+      "feature": "bot-api-integration",
+      "tier": "integration",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api over HTTP: no browser can open an outside bot's seat, by /rejoin, /my-tables or a socket, whatever key it sends",
+      "feature": "bot-api-integration",
+      "tier": "integration",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api over HTTP: a body over 2 KB, a bad token spree and sixty-one calls are held off before they cost anything",
+      "feature": "bot-api-integration",
+      "tier": "integration",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api over HTTP: a restart keeps the bot's seat, and its game goes on where it stood",
+      "feature": "bot-api-integration",
+      "tier": "integration",
+      "since": "2026-12-06"
+    },
+    {
+      "test": "bot api over HTTP: the server's log and the data folder hold no token, and bots.json only hashes",
+      "feature": "bot-api-integration",
+      "tier": "integration",
+      "since": "2026-12-06"
+    }
+  ]
 }
