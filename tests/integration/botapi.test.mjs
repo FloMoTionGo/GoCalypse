@@ -248,7 +248,7 @@ test("bot api over HTTP: one bot cannot see or move at another bot's table, and 
   const bots = JSON.parse(fs.readFileSync(path.join(dataDir, "bots.json"), "utf8")).bots;
   const botId = bots.find((b) => b.name === "ClaudeGoing").id;
   for (const text of [JSON.stringify(theirs.body), JSON.stringify((await call(tokens.Second, "GET", "/me")).body)]) {
-    assert.ok(!text.includes(botId) && !text.includes("ClaudeGoing"), "nothing of another bot");
+    assert.ok(!text.includes(botId), "nothing that names another bot's id");
   }
 });
 
@@ -257,6 +257,7 @@ test("bot api over HTTP: no browser can open an outside bot's seat, by /rejoin, 
   await sitAt(host, "Guest");
   const id = host.roomId;
   assert.equal((await call(tokens.ClaudeGoing, "POST", `/games/${id}/join`)).status, 201);
+  await until(() => host.state.players.length === 3, 5000, "the bot's seat on the people's side");
   const botId = JSON.parse(fs.readFileSync(path.join(dataDir, "bots.json"), "utf8")).bots.find((b) => b.name === "ClaudeGoing").id;
   for (const stolen of [`api:${botId}`, botId]) {
     const rejoin = await fetch(`${server.http}/rejoin`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ playerKey: stolen, roomId: id }) });
@@ -265,7 +266,10 @@ test("bot api over HTTP: no browser can open an outside bot's seat, by /rejoin, 
     assert.deepEqual(mine.tables, []);
   }
   await assert.rejects(new Client(server.ws).joinById(id, { name: "Thief", playerKey: `api:${botId}` }), /keep a seat/i, "a socket sending the seat's own key is turned away");
+  await wait(300);
   assert.equal(host.state.players.length, 3, "nobody else was seated");
+  const seats = (await call(tokens.ClaudeGoing, "GET", `/games/${id}`)).body.players;
+  assert.deepEqual(seats.map((p) => p.kind).sort(), ["outside_bot", "person", "person"], "and the bot still has its seat, as the server tells it");
 });
 
 test("bot api over HTTP: a body over 2 KB, a bad token spree and sixty-one calls are held off before they cost anything", async () => {

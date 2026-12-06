@@ -142,9 +142,10 @@ test("bot api: a call with no token, a malformed one, an unknown one or a disabl
       ["disabled", h.bob.token],
     ];
     const seen = new Set<string>();
+    let address = 0; // a different one each time: twenty failures from one address are slowed (below)
     for (const [method, url, opts] of calls) {
       for (const [what, token] of tokens) {
-        const headers: Record<string, string> = what === "not a bearer" ? { authorization: "Basic abc" } : {};
+        const headers: Record<string, string> = { "x-test-address": `10.2.0.${++address}`, ...(what === "not a bearer" ? { authorization: "Basic abc" } : {}) };
         const res = await h.call(method, url, { ...opts, token: what === "not a bearer" ? null : token, headers });
         assert.equal(res.status, 401, `${method} ${url} with ${what}`);
         failure(res, "unauthorized");
