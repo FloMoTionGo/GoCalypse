@@ -37,6 +37,16 @@ const passButton = document.getElementById("pass-button");
 const resultButton = document.getElementById("result-button");
 const inviteButton = document.getElementById("invite-button"); // a private table's link to pass on (tasks/2026-11-28_lobby_modes)
 const inviteDialogEl = document.getElementById("invite-dialog");
+// Turn notices by e-mail at a correspondence table (tasks/2026-12-06_correspondence_email). `mailOn` is the
+// server's word that it sends any (GET /tables: mail); nothing of this shows while it is false.
+const mailButton = document.getElementById("mail-button");
+const mailDialogEl = document.getElementById("mail-dialog");
+const welcomeSlowEl = document.getElementById("welcome-slow");
+let mailOn = false;
+let mailKnown = false; // the server has answered about it
+let mailAskedAt = 0; // when the page last asked outside the home screen's poll
+let mailRoomId = null; // the table the open dialog is for
+let lastYourTables = []; // the last Your tables answer, drawn again when mailOn becomes known
 const resultEl = document.getElementById("result");
 const resultCloseButton = document.getElementById("result-close");
 const welcomeBotsEl = document.getElementById("welcome-bots");
@@ -503,7 +513,8 @@ function dropInvite() {
   inviteFound = false;
   hashParams.delete("table");
   try {
-    history.replaceState(null, "", `${location.pathname}${location.search}${hashParams.toString() ? `#${hashParams}` : ""}`);
+    // window.history: a top-level `history` of this script is the recall list of boards, not the browser's.
+    window.history.replaceState(null, "", `${location.pathname}${location.search}${hashParams.toString() ? `#${hashParams}` : ""}`);
   } catch (err) {
     console.warn("GoCalypse: could not take the invitation off the address", err); // a reload then asks about it once more
   }
@@ -577,6 +588,7 @@ async function pollTables() {
     const res = await fetch(`${serverEndpoint().replace(/^ws/, "http")}/tables${invite}`);
     if (!res.ok) throw new Error(`the server answered ${res.status}`);
     const body = await res.json();
+    setMailOn(body.mail === true); // an older server says nothing: no e-mail
     tablesWaiting = body.tables || [];
     slowWaiting = (body.slow && Array.isArray(body.slow.tables) && body.slow.tables) || [];
     ({ rooms: lobbies, started } = body); // an older server sends neither: no islets
@@ -627,6 +639,7 @@ async function pollMyTables() {
 }
 const PAGE_TITLE = document.title;
 function renderYourTables(tables) {
+  lastYourTables = tables;
   // The tab's title counts the games that wait for this player's move while the home screen shows.
   const mine = lobbyEl.hidden ? 0 : tables.filter((t) => t.yourTurn).length;
   document.title = (mine ? `(${mine}) ` : "") + PAGE_TITLE;
@@ -646,6 +659,18 @@ function renderYourTables(tables) {
     b.title = t.finished ? "See how this game ended" : t.waiting ? "Sit back down at this table" : "Sit back down at this game";
     b.addEventListener("click", () => backToTable(t.roomId));
     yourTablesEl.append(b);
+    // Turn notices by e-mail, beside a correspondence table that is not over, once the server sends mail.
+    if (mailOn && t.pace === "correspondence" && !t.finished && Number.isInteger(t.size)) {
+      const m = document.createElement("button");
+      m.type = "button";
+      m.className = "link-button";
+      m.dataset.mail = t.roomId;
+      m.textContent = "e-mail";
+      m.title = "E-mail me when it's my turn at this table";
+      m.setAttribute("aria-label", `E-mail me when it's my turn at the ${size} correspondence table`);
+      m.addEventListener("click", () => openMailDialog(t.roomId));
+      yourTablesEl.append(" ", m);
+    }
   });
 }
 /** A Your tables button: that game's seat, through /rejoin with its room id. */
@@ -665,6 +690,160 @@ async function backToTable(roomId) {
 }
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) pollTables();
+});
+
+// ---- turn notices by e-mail (tasks/2026-12-06_correspondence_email) ------------------------
+// The server says in GET /tables whether it sends mail at all (GOCALYPSE_MAIL). While it doesn't, the page is as
+// it always was: no plank, no button in Your tables, "no e-mail yet" in the words.
+
+/** Whether to offer e-mail (lobbyBoard.js words the turtle by it). */
+function mailOffered() {
+  return mailOn;
+}
+
+const slowHintText = () =>
+  mailOn ? "Correspondence table: your seat is kept. Press MAIL to get an e-mail when it is your turn." : "Correspondence table: your seat is kept. No e-mail yet.";
+
+/** The server's word on e-mail: what it changes on the page when it changes. */
+function setMailOn(on) {
+  mailKnown = true;
+  if (on === mailOn) return;
+  mailOn = on;
+  welcomeSlowEl.textContent = slowHintText();
+  renderYourTables(lastYourTables);
+  renderMailPlank(lastState);
+  if (window.GoLobbyIsland) window.GoLobbyIsland.refreshCaption();
+}
+
+/** The MAIL plank: at a correspondence table that isn't over, once the server sends mail. */
+function renderMailPlank(state) {
+  const slow = !!state && state.pace === "correspondence" && state.status !== "finished";
+  if (slow && !mailKnown) learnMail();
+  mailButton.hidden = !(mailOn && slow && myPlayer);
+  if (mailButton.hidden && mailDialogEl.open && room && mailRoomId === room.roomId) mailDialogEl.close();
+}
+
+/** A page opened straight at a table never saw the home screen's poll: asks /tables once (again after 15 s if it failed). */
+async function learnMail() {
+  if (Date.now() - mailAskedAt < 15000) return;
+  mailAskedAt = Date.now();
+  try {
+    const res = await fetch(`${serverEndpoint().replace(/^ws/, "http")}/tables`);
+    if (res.ok) setMailOn((await res.json()).mail === true);
+  } catch {
+    mailAskedAt = Date.now(); // no answer: the plank stays away and the page asks again later
+  }
+}
+
+const mailInput = document.getElementById("mail-input");
+const mailStatusEl = document.getElementById("mail-status");
+const mailSendButton = document.getElementById("mail-send");
+const mailStopButton = document.getElementById("mail-stop");
+const MAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/; // the server's check is stricter; this one only spares a refusal for a typo
+const MAIL_POLL_MS = 3000; // while the confirmation mail's link is awaited
+const MAIL_ASK = "Type the address to send the mails to, then press Send.";
+let mailTimer = 0;
+
+function setMailText(text) {
+  mailStatusEl.textContent = text;
+}
+
+/** A POST to a notice route with this browser's key; throws {status, message} (the server's words) for a refusal. */
+async function mailPost(route, body) {
+  const res = await fetch(`${serverEndpoint().replace(/^ws/, "http")}${route}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerKey: playerKey(), ...body }),
+  });
+  let answer = null;
+  try {
+    answer = await res.json();
+  } catch {
+    answer = null; // not the server's JSON: mailFailed says it in the page's own words
+  }
+  if (!res.ok) throw Object.assign(new Error("the notice request was refused"), { status: res.status, message: answer && typeof answer.error === "string" ? answer.error : "" });
+  return answer || {};
+}
+
+/** What the dialog says for the seat's status; waiting polls until the mail's link has been opened. */
+function showMailStatus(answer, said) {
+  clearTimeout(mailTimer);
+  const status = answer.status;
+  mailStopButton.hidden = status !== "waiting" && status !== "confirmed";
+  if (status === "waiting") {
+    setMailText(`We sent a mail to ${answer.address}. Open the link in it to confirm; nothing more is sent until you do.`);
+    mailTimer = setTimeout(refreshMailStatus, MAIL_POLL_MS);
+  } else if (status === "confirmed") {
+    setMailText(`Confirmed: ${answer.address} gets one short mail when it is your turn here and you are not at the table.`);
+  } else {
+    setMailText(said || MAIL_ASK);
+  }
+}
+
+async function refreshMailStatus() {
+  const roomId = mailRoomId;
+  try {
+    const answer = await mailPost("/notify/status", { roomId });
+    if (mailDialogEl.open && roomId === mailRoomId) showMailStatus(answer);
+  } catch (err) {
+    if (mailDialogEl.open && roomId === mailRoomId) setMailText(GoErrorCopy.mailFailed(err, typedServerHost()));
+  }
+}
+
+/** Opens the dialog for a table: the MAIL plank's (the table on screen) or a Your tables button's. */
+function openMailDialog(roomId) {
+  mailRoomId = roomId;
+  clearTimeout(mailTimer);
+  mailInput.value = "";
+  mailStopButton.hidden = true;
+  setMailText(MAIL_ASK);
+  if (!mailDialogEl.open) mailDialogEl.showModal();
+  mailInput.focus();
+  refreshMailStatus();
+}
+
+async function sendMail() {
+  const address = mailInput.value.trim();
+  if (!MAIL_SHAPE.test(address) || address.length > 254) {
+    setMailText("That doesn't look like an e-mail address. Check it and try again.");
+    return;
+  }
+  const roomId = mailRoomId;
+  mailSendButton.disabled = true;
+  setMailText("Sending...");
+  try {
+    const answer = await mailPost("/notify", { roomId, address });
+    if (mailDialogEl.open && roomId === mailRoomId) showMailStatus(answer);
+  } catch (err) {
+    if (mailDialogEl.open && roomId === mailRoomId) setMailText(GoErrorCopy.mailFailed(err, typedServerHost()));
+  }
+  mailSendButton.disabled = false;
+}
+
+async function stopMail() {
+  const roomId = mailRoomId;
+  mailStopButton.disabled = true;
+  try {
+    await mailPost("/notify/stop", { roomId });
+    if (mailDialogEl.open && roomId === mailRoomId) showMailStatus({ status: "off" }, "Stopped. No more mail will be sent for this table, and your address is deleted from the server.");
+  } catch (err) {
+    if (mailDialogEl.open && roomId === mailRoomId) setMailText(GoErrorCopy.mailFailed(err, typedServerHost(), "Stop the mails"));
+  }
+  mailStopButton.disabled = false;
+}
+
+mailButton.addEventListener("click", () => room && openMailDialog(room.roomId));
+mailSendButton.addEventListener("click", sendMail);
+mailStopButton.addEventListener("click", stopMail);
+mailInput.addEventListener("keydown", (evt) => {
+  if (evt.key !== "Enter") return;
+  evt.preventDefault();
+  sendMail();
+});
+document.getElementById("mail-close").addEventListener("click", () => mailDialogEl.close());
+mailDialogEl.addEventListener("close", () => clearTimeout(mailTimer));
+mailDialogEl.addEventListener("click", (evt) => {
+  if (evt.target === mailDialogEl && isOutside(mailDialogEl, evt)) mailDialogEl.close();
 });
 
 /** A count of the pool picked now: its board size and scoring, as quick join matches them (an older server counts per size only). */
@@ -865,7 +1044,7 @@ function showGame(on) {
   document.documentElement.classList.toggle("in-game", on);
   if (on) document.title = PAGE_TITLE; // at a table the count of waiting games is gone
   if (on) return;
-  document.getElementById("welcome-slow").hidden = true; // How to play on the home screen is about no table in particular
+  welcomeSlowEl.hidden = true; // How to play on the home screen is about no table in particular
   hidePointNotice();
   for (const v of ["--stage-w", "--stage-h", "--scene-w"]) document.documentElement.style.removeProperty(v);
   if (window.GoLogo) window.GoLogo.fit();
@@ -936,10 +1115,20 @@ async function connect(lobbyId) {
 // the table. Panels that autojoin get the same from connect(). Join waits until
 // the answer is in, or a click could open a second room beside the rejoined one.
 // Only this tab's own table: a new tab of the same browser lists the others under Your tables.
+// And the table a link names (#table=<roomId>) when this browser's key holds a seat there: that is the
+// link in a turn mail (tasks/2026-12-06_correspondence_email). Anyone else's answer is the usual 404.
+async function rejoinAtLoad() {
+  for (const id of new Set([inviteId, tabTable()])) {
+    if (!id || !(await rejoin(id))) continue;
+    if (id === inviteId) dropInvite(); // the link is used up
+    return true;
+  }
+  return false;
+}
 if (!hashParams.has("autojoin")) {
   joinButton.disabled = true;
   setLobbyStatus("Looking for your game...", false);
-  (tabTable() ? rejoin(tabTable()) : Promise.resolve(false))
+  rejoinAtLoad()
     .catch(() => false)
     .then((found) => {
       if (!found) {
@@ -1865,7 +2054,8 @@ function onState(state) {
   renderWeather(state);
   setTargetingHint();
   lastEventEl.textContent = P.namePoints(state.lastEvent || "");
-  document.getElementById("welcome-slow").hidden = state.pace !== "correspondence";
+  welcomeSlowEl.hidden = state.pace !== "correspondence";
+  welcomeSlowEl.textContent = slowHintText(); // "No e-mail yet", or where to ask for one once the server sends mail
   if (!caughtUp) {
     caughtUp = true;
     catchUp(state);
@@ -2282,6 +2472,7 @@ function renderBotMenu(state) {
   botsButton.hidden = !botMenuAvailable(state);
   inviteButton.hidden = !(state && state.private && state.status === "waiting" && myPlayer);
   if (inviteButton.hidden && inviteDialogEl.open) inviteDialogEl.close();
+  renderMailPlank(state);
   if (welcomeEl.open) renderWelcomeBots(state);
 }
 
@@ -4125,6 +4316,7 @@ plank(document.getElementById("leave-button"), G.SPRITES.leaveBoat);
 plank(botsButton, "ADD BOTS");
 plank(resultButton, "RESULTS");
 plank(inviteButton, "INVITE");
+plank(mailButton, "MAIL");
 // The invitation link: shown to copy by hand, and put on the clipboard where the browser allows it.
 inviteButton.addEventListener("click", () => {
   if (!room) return;

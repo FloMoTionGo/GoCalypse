@@ -108,6 +108,8 @@
           <button id="result-button" class="plank" type="button" aria-label="Results" hidden></button>
           <!-- A private table's invitation link, while it waits for players (tasks/2026-11-28_lobby_modes). -->
           <button id="invite-button" class="plank" type="button" aria-label="Invitation link" title="The link to pass on" hidden></button>
+          <!-- A correspondence table's turn notices by e-mail, only when the server sends mail (tasks/2026-12-06_correspondence_email). -->
+          <button id="mail-button" class="plank" type="button" title="E-mail me when it's my turn" aria-label="E-mail me when it's my turn" hidden></button>
           <!-- The same in words, for screen readers. -->
           <div id="room-status" class="visually-hidden" aria-live="polite"></div>
           <div id="turn-indicator" class="visually-hidden" aria-live="polite"></div>
@@ -334,6 +336,21 @@
       <div class="leave-actions">
         <span id="invite-copied" class="hint" aria-live="polite"></span>
         <button id="invite-copy" type="button">Copy link</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Turn notices by e-mail at a correspondence table (tasks/2026-12-06_correspondence_email): the address, what is kept, and Stop. -->
+  <dialog id="mail-dialog" aria-labelledby="mail-title" aria-describedby="mail-why">
+    <button id="mail-close" class="welcome-x" type="button" aria-label="Close">&times;</button>
+    <div class="welcome-body">
+      <h2 id="mail-title">E-mail me when it's my turn</h2>
+      <p id="mail-why">You get one short mail when it is your turn at this table and you are not at it, at most one every 6 hours. It says nothing about the game. Your address is kept only on the game's server, nobody else sees it, and it is deleted when you stop, give up the seat, or the game ends.</p>
+      <input id="mail-input" type="email" autocomplete="email" aria-label="E-mail address" maxlength="254" spellcheck="false" placeholder="you@example.com" />
+      <p id="mail-status" class="hint" role="status"></p>
+      <div class="leave-actions">
+        <button id="mail-stop" type="button" hidden>Stop the mails</button>
+        <button id="mail-send" type="button">Send</button>
       </div>
     </div>
   </dialog>

@@ -147,6 +147,9 @@ test("mail gui: the link in a turn mail sits the seat's owner back down at the t
   await b.waitFor(`!!room && room.roomId === ${JSON.stringify(roomId)} && !gameEl.hidden`, 15000, "the link to sit the player down at the table");
   assert.equal(await b.ev("lastState.players.filter((p) => !p.bot).length"), 1, "in the seat that was kept, not a second one");
   assert.doesNotMatch(await b.ev("location.hash"), /table=/, "the link is used up and off the address");
+  // A seat that comes back is shown what it missed, in a dialog that opens by itself: out of the way for what follows.
+  await b.waitFor("document.getElementById('event-log').open", 5000, "the catch-up log to open by itself");
+  await rig.clickEl("#log-close");
 });
 
 test("mail gui: Stop in the dialog ends the notices and says so", async () => {

@@ -4,6 +4,7 @@ import { BOT_SESSION, BoardEffect, CreatureState, GoState, HaikuPoint, LogEntry,
 import { randomGuestName, sanitizeName } from "../util/usernames";
 import { addressLimits, MessageBudget } from "../util/limits";
 import { clientIp } from "../util/net";
+import { notices } from "../mail/notices";
 import { Seat, startedTables } from "./tables";
 import { BOARD_SIZES, RANDOM_SIZE, isPureGo, randomSize } from "./sizes";
 import { deleteSnapshot, restoreState, saveSnapshot, Snapshot, takeRestore } from "../state/persist";
@@ -274,6 +275,16 @@ export function tablesForKey(key: string): KeyTable[] {
     if (seat) out.push(room.tableFor(seat));
   }
   return out;
+}
+
+/**
+ * The table a secret sits at, as the e-mail notice routes need it (mail/routes.ts): the board size and
+ * scoring of a correspondence table that is waiting or under way, or null for anything else.
+ */
+export function mailSeatFor(key: string, roomId: string): { size: number; scoring: string } | null {
+  const room = findRoomForKey(key, roomId);
+  if (!room || room.state.pace !== "correspondence" || room.state.status === "finished") return null;
+  return { size: room.state.size, scoring: room.state.scoring };
 }
 
 /** How many seats' secrets the index holds (the tests). */
@@ -695,6 +706,19 @@ export class GoRoom extends Room<GoState> {
       this.recorder.capture(this.state);
     }
     this.scheduleBotTurn();
+    this.mailTurn();
+  }
+
+  /**
+   * E-mail notices (mail/notices.ts): the turn has passed to the seat on turn of a correspondence table.
+   * The service mails it only if its player asked, confirmed, and has no socket here; nothing else is told.
+   */
+  private mailTurn() {
+    if (!this.slow || this.state.status !== "playing") return;
+    const player = this.state.players[this.state.turnIndex];
+    const key = player && !player.bot ? this.seatKeys.get(player.color) : undefined;
+    if (!key) return;
+    void notices().turnPassed({ key, roomId: this.roomId, size: this.state.size, scoring: this.state.scoring, connected: player.connected });
   }
 
   // ---- haiku points (rules/haiku.ts) --------------------------------------------------
@@ -1058,6 +1082,8 @@ export class GoRoom extends Room<GoState> {
     const playerIndex = this.findPlayerIndex(client.sessionId);
     const player = this.state.players[playerIndex];
     if (!player || player.bot) return;
+    const seatKey = this.seatKeys.get(player.color);
+    if (seatKey) notices().forgetSeat(this.roomId, seatKey); // the address goes with the seat
     if (this.state.status === "playing") {
       this.seatToBot(player, playerIndex, true);
       return;
@@ -1141,6 +1167,7 @@ export class GoRoom extends Room<GoState> {
     const dropped = this.budget.totalDropped();
     if (dropped) console.log(`GoRoom ${this.roomId}: ${dropped} message(s) dropped over budget`);
     if (this.shuttingDown) return; // the game goes on after the restart, record and all
+    notices().forgetRoom(this.roomId); // a table that closes keeps nobody's address
     deleteSnapshot(this.roomId);
     // Everyone left mid-game: still a game played, if anything was played at all.
     if (this.state.status === "playing" && this.state.turnCount > 0) this.saveHistory("abandoned");
@@ -1394,6 +1421,7 @@ export class GoRoom extends Room<GoState> {
     this.recorder?.capture(this.state);
     this.noteEvent(0, this.state.turnCount); // what the turn change brought, if it wrote a line of its own
     this.scheduleBotTurn();
+    this.mailTurn();
   }
 
   // ---- weather ---------------------------------------------------------------
@@ -2192,6 +2220,7 @@ export class GoRoom extends Room<GoState> {
     this.saveHistory("finished");
     if (this.slow) {
       // The table stays, on disk too, so a player who was away finds the result (closeIfIdle ends that).
+      notices().forgetRoom(this.roomId); // no turn is left to mail anyone about: the addresses go now, not with the table
       this.finishedAt = Date.now();
       this.dirty = true;
       this.saveSnapshot();

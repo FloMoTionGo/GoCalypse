@@ -199,7 +199,9 @@ test("pace: with no mail at the server a correspondence table has no MAIL plank 
   await b.waitFor("!!document.querySelector('#your-tables button')", 25000, "the kept seat under Your tables");
   assert.equal(await b.ev("document.querySelectorAll('#your-tables button[data-mail]').length"), 0, "no e-mail button beside it");
   await rig.clickEl("#your-tables button");
-  await b.waitFor("!!room && !gameEl.hidden", 15000, "back at the table");
+  await b.waitFor("!!room && !gameEl.hidden && !!lastState", 15000, "back at the table");
+  // A seat that comes back is shown what it missed, in a dialog that opens by itself: out of the way for what follows.
+  if (await b.ev("document.getElementById('event-log').open")) await rig.clickEl("#log-close");
   await rig.clickEl("#leave-button");
   await b.waitFor("document.getElementById('leave-dialog').open", 3000, "the Leave dialog");
   await rig.clickEl("#leave-giveup");
