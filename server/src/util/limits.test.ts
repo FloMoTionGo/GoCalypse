@@ -48,6 +48,18 @@ test("a counter refuses more sockets than an address may hold, and more reservat
   assert.equal(l.reserve("a"), null);
 });
 
+test("a refused socket says what to do next: close tabs, or wait and try again", () => {
+  const { AddressLimits } = limits();
+  const l = new AddressLimits({ rooms: 10, sockets: 2, reservations: 100 });
+  l.joined("a", "r1");
+  l.joined("a", "r1");
+  const why = l.reserve("a", false);
+  assert.match(why, /\(2 at most\)/, "it names the limit");
+  assert.match(why, /close/i, "it says what to close");
+  assert.match(why, /wait/i, "or to wait");
+  assert.match(why, /try again/i, "and that trying again is the way on");
+});
+
 test("an address list from a proxy counts by its first entry", () => {
   const { clientIp } = net();
   assert.equal(clientIp("203.0.113.9, 10.0.0.1"), "203.0.113.9");

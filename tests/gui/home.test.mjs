@@ -231,6 +231,30 @@ test("home: How to play on the home screen explains the scoring picked on the lo
   rig.assertClean("the home screen");
 });
 
+test("home: with Japanese or Chinese picked, no scoring row of How to play runs past 34 words", async () => {
+  const mode = (m) => b.ev(`window.GoLobbyIsland.modes.find((o) => o.mode === "${m}")`);
+  try {
+    for (const m of ["japanese", "chinese"]) {
+      const o = await mode(m);
+      await rig.clickLobby(o.col, o.row);
+      assert.equal(await b.ev("scoringPick()"), m);
+      await b.ev("document.getElementById('home-help').click(); true");
+      await b.waitFor("welcomeEl.open", 3000, "the welcome dialog");
+      const rows = await b.ev(`Array.from(document.querySelectorAll("#welcome-scoring p")).map((p) => [p.textContent.trim().split(/\\s+/).length, p.textContent.trim().slice(0, 40)])`);
+      assert.ok(rows.length >= 8, `${m}: ${rows.length} rows`);
+      for (const [count, text] of rows) assert.ok(count <= 34, `${m}: ${count} words in "${text}..."`);
+      await b.key("Escape");
+      await b.waitFor("!welcomeEl.open", 3000, "the dialog to close");
+    }
+  } finally {
+    await b.ev("(() => { if (welcomeEl.open) welcomeEl.close(); return true; })()");
+    const gc = await mode("gocalypse");
+    await rig.clickLobby(gc.col, gc.row);
+  }
+  assert.equal(await b.ev("scoringPick()"), "gocalypse");
+  rig.assertClean("the home screen");
+});
+
 // Review D4: a bot's tip on the lobby board, its kind and its powerups a line each.
 test("home: a bot's tip gives its kind and its powerups a line each, no middle dot (D4)", async () => {
   const tips = await b.ev(`Array.from(document.querySelectorAll(".bot-tip")).map((t) => ({ text: t.textContent, kind: t.querySelector(".kind")?.textContent, items: t.querySelector(".items")?.textContent }))`);

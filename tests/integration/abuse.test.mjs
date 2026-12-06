@@ -50,6 +50,15 @@ test("the 4th socket from one address is refused when the cap is 3", async () =>
   assert.match(why, /connections/i, `it says why: ${why}`);
 });
 
+test("the refusal of a 4th socket on the wire says what to do next: close tabs, or wait and try again", async () => {
+  const why = await refusal(joinById(open[1].roomId, "Twoooo"));
+  assert.ok(why, "the socket is still refused");
+  assert.match(why, /\b3 at most\b/, `it names the limit: ${why}`);
+  assert.match(why, /close/i, `it says what to close: ${why}`);
+  assert.match(why, /wait/i, `or to wait: ${why}`);
+  assert.match(why, /try again/i, `and that trying again is the way on: ${why}`);
+});
+
 // Debug tables (go_debug, every item from the first turn) exist for local and
 // staging servers only, unless DEBUG_ROOMS says otherwise (T9).
 for (const [what, env, offered] of [
