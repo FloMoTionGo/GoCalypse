@@ -1,10 +1,12 @@
 import { AuthContext, Client, Delayed, ErrorCode, Room, ServerError } from "colyseus";
 import { ArraySchema, StateView } from "@colyseus/schema";
-import { BOT_SESSION, BoardEffect, CreatureState, GoState, HaikuPoint, LogEntry, MarketItem, PlayerState } from "../state/GoState";
+import { API_SESSION, BOT_SESSION, BoardEffect, CreatureState, GoState, HaikuPoint, LogEntry, MarketItem, outsideSeated, PlayerState } from "../state/GoState";
+import { randomBytes } from "crypto";
 import { randomGuestName, sanitizeName } from "../util/usernames";
 import { addressLimits, MessageBudget } from "../util/limits";
 import { clientIp } from "../util/net";
 import { Seat, startedTables } from "./tables";
+import { Legal, LegalStones, MoveRefusal, OutsideCode, OutsideGame, OutsideRefusal, OutsideResult, outsideView, parseAction, REFUSAL_WORDS } from "./outside";
 import { BOARD_SIZES, RANDOM_SIZE, isPureGo, randomSize } from "./sizes";
 import { deleteSnapshot, restoreState, saveSnapshot, Snapshot, takeRestore } from "../state/persist";
 import { GameRecorder, Outcome } from "../history/recorder";
@@ -259,6 +261,7 @@ export interface KeyTable {
   seated: number; // seats taken, bots included
   turn: string; // the name of the seat on turn; none while waiting
   yourTurn: boolean;
+  turnOutside?: true; // only when the seat on turn is an outside bot's (the HTTP API), which the home screen names as one
   you: string; // the name of this secret's seat
 }
 
@@ -290,8 +293,30 @@ function unindexKey(key: string, room: GoRoom) {
 }
 
 function cleanKey(value: unknown): string {
-  return typeof value === "string" ? value.slice(0, 64) : "";
+  // The keys of outside bots' seats (GoRoom.seatOutside) are never a browser's: whatever a page sends, it opens none of them.
+  return typeof value === "string" && !value.startsWith(API_SESSION) ? value.slice(0, 64) : "";
 }
+
+/** The seat key of an outside bot's seat: kept with the seat, indexed like any key, and never one a browser can send. */
+const outsideKey = (botId: string) => `${API_SESSION}${botId}`;
+
+/** A seat a person holds: not a server bot, a lantern keeper or an outside bot (which is nobody to watch the table). */
+const isPerson = (p: PlayerState) => !p.bot && !outsideSeated(p);
+
+/** Every table this outside bot sits at, waiting, under way or showing its result, in the order it sat down. */
+export function gamesForOutsideBot(botId: string): { room: GoRoom; seat: PlayerState }[] {
+  const out: { room: GoRoom; seat: PlayerState }[] = [];
+  for (const room of roomsByKey.get(outsideKey(botId)) ?? []) {
+    const seat = room.outsideSeatFor(botId);
+    if (seat) out.push({ room, seat });
+  }
+  return out;
+}
+
+/** Why a stone may not go on a point, or what landing it there would do (GoRoom.judgeMove). */
+type MoveJudgement =
+  | { refusal: { reason: MoveRefusal; message: string } }
+  | { refusal?: undefined; idx: number; code: number; rawBoard: number[]; captured: Captured[]; lily: number; seed: BoardEffect | undefined };
 
 // The client appends exactly " (bot)" / " (you)" (main.js renderPlayers); a
 // human choosing a name ending the same way, or a bot's own name, would show
@@ -504,7 +529,7 @@ export class GoRoom extends Room<GoState> {
     if (!key) return undefined;
     const kept = this.state.status === "playing" || this.slow;
     if (!kept) return undefined;
-    return this.state.players.find((p) => !p.bot && this.seatKeys.get(p.color) === key);
+    return this.state.players.find((p) => isPerson(p) && this.seatKeys.get(p.color) === key);
   }
 
   /** This seat's game as "Your tables" shows it (tablesForKey). */
@@ -523,6 +548,7 @@ export class GoRoom extends Room<GoState> {
       seated: this.state.players.length,
       turn: turn?.name ?? "",
       yourTurn: turn === seat,
+      ...(turn && !turn.bot && outsideSeated(turn) ? { turnOutside: true as const } : {}),
       you: seat.name,
     };
   }
@@ -533,7 +559,8 @@ export class GoRoom extends Room<GoState> {
    * while it waits, and seats still unclaimed afterwards are handed to bots.
    */
   private resumeRestored() {
-    for (const player of this.state.players) if (!player.bot) player.connected = false;
+    // An outside bot's seat has no socket to wait for: it is never away.
+    for (const player of this.state.players) if (isPerson(player)) player.connected = false;
     if (this.state.status === "waiting") {
       // A correspondence table that was still gathering its players: open again, seats kept.
       this.publishSeats();
@@ -568,7 +595,7 @@ export class GoRoom extends Room<GoState> {
   private saveSnapshot() {
     // A game under way; or a correspondence table that is still waiting with a person's seat at
     // it, or keeps a finished game's result.
-    const kept = this.state.status === "playing" || (this.slow && (this.state.status === "finished" || this.state.players.some((p) => !p.bot)));
+    const kept = this.state.status === "playing" || (this.slow && (this.state.status === "finished" || this.state.players.some(isPerson)));
     if (this.shuttingDown || !kept || !this.dirty) return;
     this.dirty = false;
     const json = JSON.stringify({
@@ -659,7 +686,8 @@ export class GoRoom extends Room<GoState> {
     return [1, 2, 3, 4].map((color): Seat => {
       const p = this.state.players.find((q) => q.color === color);
       if (!p) return null;
-      return p.bot ? `bot:${this.botIds.get(color) ?? "bot"}` : "p";
+      if (p.bot) return `bot:${this.botIds.get(color) ?? "bot"}`;
+      return outsideSeated(p) ? "bot:outside" : "p";
     });
   }
 
@@ -1054,8 +1082,12 @@ export class GoRoom extends Room<GoState> {
    */
   private handleGiveUpSeat(client: Client) {
     this.dirty = true;
+    this.applyGiveUpSeat(this.findPlayerIndex(client.sessionId));
+  }
+
+  /** The seat-level half of handleGiveUpSeat, which an outside bot's resign reaches too. */
+  private applyGiveUpSeat(playerIndex: number) {
     if (!this.slow || this.state.status === "finished") return;
-    const playerIndex = this.findPlayerIndex(client.sessionId);
     const player = this.state.players[playerIndex];
     if (!player || player.bot) return;
     if (this.state.status === "playing") {
@@ -1067,7 +1099,7 @@ export class GoRoom extends Room<GoState> {
     this.state.players.splice(playerIndex, 1);
     this.state.lastEvent = `${player.name} gave up the seat`;
     this.publishSeats();
-    if (!this.state.players.some((p) => !p.bot)) void this.disconnect();
+    if (!this.state.players.some(isPerson)) void this.disconnect();
   }
 
   /**
@@ -1080,7 +1112,7 @@ export class GoRoom extends Room<GoState> {
     if (!this.slow) return;
     if (this.state.status === "waiting") {
       // Not filled within three days; or opened and never sat down at.
-      const unclaimed = !this.state.players.some((p) => !p.bot) && now - this.openedAt >= UNCLAIMED_TABLE_MS;
+      const unclaimed = !this.state.players.some(isPerson) && now - this.openedAt >= UNCLAIMED_TABLE_MS;
       if (!unclaimed && now - this.openedAt < CORRESPONDENCE_FILL_MS) return;
       console.log(`GoRoom ${this.roomId}: ${unclaimed ? "nobody sat down" : "not filled in three days"}, closing`);
       void this.disconnect();
@@ -1604,6 +1636,146 @@ export class GoRoom extends Room<GoState> {
     storm.level = stormLevel(storm.calm);
   }
 
+  // ---- outside bots (the HTTP API, api/) ---------------------------------------------------
+  //
+  // A program holds a seat by its bot id (data/bots.json): the seat's key is outsideKey(id), saved
+  // with the game, and its session id starts with API_SESSION, so no socket and no key a browser can
+  // send is ever that seat. The API's handlers find the room in this process and come in through
+  // these, which reach the same judge and apply* functions a socket's messages do. Nothing here
+  // waits on the bot: the table's own turn order is all there is (a correspondence table has no clock).
+
+  /** The seat this outside bot holds here: its own, not one a keeper took over after it resigned. */
+  outsideSeatFor(botId: string): PlayerState | undefined {
+    const key = outsideKey(botId);
+    return this.state.players.find((p) => outsideSeated(p) && !p.bot && this.seatKeys.get(p.color) === key);
+  }
+
+  /**
+   * Sits the bot down at this table, as onJoin does a person: null when it sat down, otherwise why
+   * not. Only a private correspondence table still gathering its players, with a person already at it,
+   * takes an outside bot (the owner opens it in the browser and tells the bot its id); a table that
+   * is not that is "not_found", as if it were not here. The fourth seat starts the game as ever.
+   */
+  seatOutside(bot: { id: string; name: string }): { code: OutsideCode; message: string } | null {
+    if (!this.slow || !this.state.private) return { code: "not_found", message: "There is no such table." };
+    if (this.outsideSeatFor(bot.id)) return { code: "already_seated", message: "You already sit at that table." };
+    if (this.state.status !== "waiting" || this.state.players.length >= MAX_PLAYERS) {
+      return { code: "table_closed", message: "That table has started, or is full." };
+    }
+    if (!this.state.players.some(isPerson)) return { code: "table_closed", message: "Nobody has sat down at that table yet." };
+    const open = gamesForOutsideBot(bot.id).filter((g) => g.room.state.status !== "finished").length;
+    if (open >= CORRESPONDENCE_SEATS_PER_KEY) {
+      return { code: "too_many_games", message: `You already sit at ${CORRESPONDENCE_SEATS_PER_KEY} correspondence games. Finish one, or resign a seat, first.` };
+    }
+    this.dirty = true;
+
+    const player = new PlayerState();
+    // Not a session id any socket can hold; and not the bot's id either, which the schema would tell every browser.
+    player.sessionId = `${API_SESSION}${randomBytes(8).toString("hex")}`;
+    const name = sanitizeName(bot.name);
+    player.name = this.freeName(looksLikeBot(name) ? `${name}.bot` : name);
+    player.fireflies = this.startingFireflies;
+    this.dealStoneCard(player);
+    // As onJoin: a colour pairing nobody at the table holds yet.
+    const taken = new Set(this.state.players.map((p) => p.color));
+    const free = [1, 2, 3, 4].filter((c) => !taken.has(c));
+    player.color = free[Math.floor(Math.random() * free.length)];
+    this.state.players.push(player);
+    this.keepKey(player.color, outsideKey(bot.id));
+    this.state.lastEvent = `${player.name} joined as player ${player.color}`;
+    this.publishSeats();
+    if (this.state.players.length === MAX_PLAYERS) this.startGame();
+    return null;
+  }
+
+  /**
+   * What the bot may do at its seat: play a stone, pass, or resign. The body is checked strictly
+   * (outside.ts parseAction); a stone goes through the board's own say (judgeMove) and then
+   * applyMove, a pass through applyPass, a resign through applyGiveUpSeat, so the table cannot tell
+   * it from a socket's message. Items, the market and the Kata are not on offer, and nothing at the
+   * table ever waits for them.
+   */
+  outsideMove(botId: string, raw: unknown): OutsideResult {
+    this.dirty = true;
+    const no = (code: OutsideCode, message: string, reason?: MoveRefusal): OutsideRefusal => ({ ok: false, code, message, ...(reason ? { reason } : {}) });
+    const seat = this.outsideSeatFor(botId);
+    if (!seat) return no("not_found", "You have no seat at that table.");
+    const action = parseAction(raw);
+    if (typeof action === "string") return no("bad_request", action);
+
+    const index = this.state.players.indexOf(seat);
+    const { status } = this.state;
+    if (status === "finished") return no("game_over", "That game is over.");
+    if (action.action === "resign") {
+      // At a waiting table the seat is free again; in a game under way a lantern keeper plays it on.
+      this.applyGiveUpSeat(index);
+      this.dropKey(seat.color);
+      return { ok: true };
+    }
+    if (status !== "playing") return no("not_started", "That table is still waiting for its fourth seat.");
+    if (index !== this.state.turnIndex) return no("not_your_turn", "It is not your turn.");
+
+    if (action.action === "pass") {
+      const refused = this.applyPass(index);
+      if (refused !== null) return no("illegal_move", refused || "That pass was refused.");
+    } else {
+      const judged = this.judgeMove(index, action.x, action.y, action.axis);
+      if (judged.refusal) return no("illegal_move", judged.refusal.message || REFUSAL_WORDS[judged.refusal.reason], judged.refusal.reason);
+      const refused = this.applyMove(index, { x: action.x, y: action.y, axis: action.axis });
+      if (refused !== null) return no("illegal_move", refused || "That stone was refused.");
+    }
+    this.refreshSeen(); // the stone is in `seen` at once, whenever the next patch goes out
+    return { ok: true };
+  }
+
+  /**
+   * The game as the bot's seat is shown it (outside.ts outsideView), with the stones it may play when
+   * `withLegal`. Undefined when the bot has no seat here.
+   */
+  outsideGame(botId: string, withLegal: boolean): OutsideGame | undefined {
+    const seat = this.outsideSeatFor(botId);
+    if (!seat) return undefined;
+    this.refreshSeen(); // asked between patches, as a bot's view is
+    return outsideView(this.state, seat, this.roomId, withLegal ? this.legalFor(seat) : undefined);
+  }
+
+  /**
+   * Every point a stone of the seat's may go on, by the board's own say (judgeMove), for each of its two
+   * colours. Only what a person in the seat could tell is listed: a point under a fog or a rival's mist is
+   * never listed, whether or not a stone lies there; there is no list at all off turn, outside a game
+   * under way, or while the storm's grey hides whose stones are whose (a list worked out on the true board
+   * would give that away).
+   */
+  private legalFor(seat: PlayerState): Legal {
+    const state = this.state;
+    if (state.status !== "playing") return { why: "not_playing" };
+    if (state.players[state.turnIndex] !== seat) return { why: "not_your_turn" };
+    if (state.turnCount < state.storm.until) return { why: "storm_grey" };
+
+    const size = state.size;
+    const fogged = new Set<number>();
+    const mistOwner = new Map<number, number>();
+    for (const e of state.effects) {
+      if (e.until <= state.turnCount) continue;
+      const i = boardIndex(size, e.x, e.y);
+      if (e.kind === "fog") fogged.add(i);
+      else if (e.kind === "mist" && !mistOwner.has(i)) mistOwner.set(i, e.owner);
+    }
+    const playerIndex = state.players.indexOf(seat);
+    const stones: LegalStones = { base: [], pattern: [] };
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = boardIndex(size, x, y);
+        const unseen = fogged.has(i) || (mistOwner.has(i) && mistOwner.get(i) !== seat.color);
+        if (unseen || state.board[i] !== 0) continue;
+        for (const axis of ["base", "pattern"] as const) {
+          if (!this.judgeMove(playerIndex, x, y, axis).refusal) stones[axis].push([x, y]);
+        }
+      }
+    }
+    return { stones };
+  }
+
   // ---- bots ------------------------------------------------------------------
 
   /**
@@ -1728,7 +1900,7 @@ export class GoRoom extends Room<GoState> {
       reading.turn === this.state.turnCount &&
       reading.playerIndex === this.state.turnIndex &&
       this.state.players[reading.playerIndex]?.bot &&
-      this.state.players.some((p) => !p.bot) // with nobody left to watch, the table closes below instead
+      this.state.players.some(isPerson) // with nobody left to watch, the table closes below instead
     ) {
       return;
     }
@@ -1741,7 +1913,7 @@ export class GoRoom extends Room<GoState> {
     // A table of nothing but bots would play on for ever and keep the machine
     // awake -- fly.io only scales to zero while it is idle. Nobody left to
     // watch, so the room closes.
-    if (!this.state.players.some((p) => !p.bot)) {
+    if (!this.state.players.some(isPerson)) {
       void this.disconnect();
       return;
     }
@@ -1928,42 +2100,12 @@ export class GoRoom extends Room<GoState> {
     const { x, y } = message;
     const axis: StoneView = message.axis === "pattern" ? "pattern" : "base";
     const size = this.state.size;
-    if (!isOnBoard(size, x, y)) return "";
+    const judged = this.judgeMove(playerIndex, x, y, axis);
+    if (judged.refusal) return judged.refusal.message;
+    const { idx, code, rawBoard, captured, lily, seed } = judged;
 
     const board = this.state.board;
-    const idx = boardIndex(size, x, y);
-    if (board[idx] !== 0) return "";
-
     const player = this.state.players[playerIndex];
-    if (this.isBurning(idx)) return "That point is still burning after the storm.";
-    if (this.isFogged(idx)) return "That point is lost in fog: no stone can be placed there.";
-    const lily = this.reservedFor(idx);
-    if (lily && lily !== player.color) {
-      return this.effectAt("lily", idx)
-        ? "That point is reserved by someone's lily pad."
-        : "A seed is sprouting there: only its planter may play on it.";
-    }
-    const seed = this.effectAt("seed", idx);
-
-    // Twin Wick: this stone shows both colours, whichever button was pressed.
-    const code = player.twin ? twinCode(player.color) : stoneCode(player.color, axis);
-    const rawBoard = board.toArray();
-
-    rawBoard[idx] = code;
-
-    // Judged on a copy, so a refused move never touches the synced board.
-    const captured = applyCaptures(rawBoard, size, x, y, code, (i) => this.isWarded(i));
-
-    if (captured.length === 0 && isSuicide(rawBoard, size, x, y)) {
-      return "No liberties there -- that stone would be captured at once.";
-    }
-    if (this.positions.repeats(rawBoard)) {
-      return "Ko: that would bring back a board position that has stood before.";
-    }
-    if (this.kos.blocks(idx, captured, this.state.turnCount)) {
-      return "Ko: that stone was only just taken in a ko -- it can't be taken back until its taker has moved again.";
-    }
-
     board[idx] = code;
     captured.forEach(({ point }) => {
       board[boardIndex(size, point.x, point.y)] = 0;
@@ -2002,6 +2144,55 @@ export class GoRoom extends Room<GoState> {
     }
     this.advanceTurn();
     return null;
+  }
+
+  /**
+   * The board's say on a stone of this seat going on (x, y), on a copy, so a refused move never
+   * touches the synced board: whether the point is on the board and free, not burning, fogged or
+   * reserved by someone else's lily pad or seed, and the stone would not be captured at once or
+   * break a ko rule. Whose turn it is, and what the game is doing, are for the caller. The words are
+   * what a socket's player is shown: empty where the page stays silent (off the board, a taken
+   * point). An outside bot is told the reason too (outsideMove).
+   */
+  private judgeMove(playerIndex: number, x: number, y: number, axis: StoneView): MoveJudgement {
+    const refused = (reason: MoveRefusal, message: string): MoveJudgement => ({ refusal: { reason, message } });
+    const size = this.state.size;
+    if (!isOnBoard(size, x, y)) return refused("off_board", "");
+
+    const board = this.state.board;
+    const idx = boardIndex(size, x, y);
+    if (board[idx] !== 0) return refused("occupied", "");
+
+    const player = this.state.players[playerIndex];
+    if (this.isBurning(idx)) return refused("burning", "That point is still burning after the storm.");
+    if (this.isFogged(idx)) return refused("fog", "That point is lost in fog: no stone can be placed there.");
+    const lily = this.reservedFor(idx);
+    if (lily && lily !== player.color) {
+      return refused(
+        "reserved",
+        this.effectAt("lily", idx) ? "That point is reserved by someone's lily pad." : "A seed is sprouting there: only its planter may play on it."
+      );
+    }
+    const seed = this.effectAt("seed", idx);
+
+    // Twin Wick: this stone shows both colours, whichever button was pressed.
+    const code = player.twin ? twinCode(player.color) : stoneCode(player.color, axis);
+    const rawBoard = board.toArray();
+
+    rawBoard[idx] = code;
+
+    const captured = applyCaptures(rawBoard, size, x, y, code, (i) => this.isWarded(i));
+
+    if (captured.length === 0 && isSuicide(rawBoard, size, x, y)) {
+      return refused("suicide", "No liberties there -- that stone would be captured at once.");
+    }
+    if (this.positions.repeats(rawBoard)) {
+      return refused("ko", "Ko: that would bring back a board position that has stood before.");
+    }
+    if (this.kos.blocks(idx, captured, this.state.turnCount)) {
+      return refused("ko", "Ko: that stone was only just taken in a ko -- it can't be taken back until its taker has moved again.");
+    }
+    return { idx, code, rawBoard, captured, lily, seed };
   }
 
   /**
