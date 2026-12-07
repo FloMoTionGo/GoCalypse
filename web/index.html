@@ -128,6 +128,9 @@
             <!-- The players on the landing (renderPlayers() in main.js): one row a seat, in turn
                  order, laid over its island's top left of the deck. -->
             <div id="players"></div>
+            <!-- The storm over the players' rows (pixelScene.js scene.weather): the rows are the page's,
+                 so the canvas's weather would fall under them; this layer carries it over them. -->
+            <canvas id="board-weather" class="px" aria-hidden="true"></canvas>
             <!-- The Night Market (renderMarket() in main.js): the boats are drawn on the canvas, in the
                  water right of the channel; one real button per boat lies over each. -->
             <div id="market">

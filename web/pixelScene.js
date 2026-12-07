@@ -1308,6 +1308,28 @@
     for (let i = 0; i < bayer.length; i++) bayer[i] = (G.BAYER4[((i / W) | 0) & 3][(i % W) & 3] + 0.5) / 16;
     const noLight = base.noLight;
 
+    // The storm over the landing (2026-12-07): the players' rows are the page's, laid over
+    // the islands' tops (main.js renderPlayers), so the weather drawn here fell under them
+    // and the rows stayed bright. What the weather does to those tops (dusk, cloud, rain, a
+    // bolt's flash) also goes onto a layer of its own, the scene's size and clear everywhere
+    // else, which main.js lays over the rows. `changed`: this frame drew or cleared it;
+    // `shown`: something is on it.
+    const islandTops = L.islands.map((isl) => ({
+      x0: isl.x + isl.frame, y0: isl.y + isl.frame, x1: isl.x + isl.w - isl.frame, y1: isl.y + isl.h - isl.frame,
+    }));
+    const topsX0 = Math.min(...islandTops.map((b) => b.x0)), topsY0 = Math.min(...islandTops.map((b) => b.y0));
+    const weatherLayer = {
+      rgba: new Uint8ClampedArray(W * H * 4),
+      rect: {
+        x: topsX0, y: topsY0,
+        w: Math.max(...islandTops.map((b) => b.x1)) - topsX0, h: Math.max(...islandTops.map((b) => b.y1)) - topsY0,
+      },
+      changed: false,
+      shown: false,
+    };
+    const weatherWords = new Uint32Array(weatherLayer.rgba.buffer);
+    const beforeWeather = new Uint8Array(W * H); // the islands' tops just before the weather is drawn
+
     // --- ambient actors -----------------------------------------------------
     const r = rng(99);
     const streamCx = L.streamX0 + (STREAM >> 1);
@@ -2792,6 +2814,12 @@
       // 8b. weather: dusk, cloud cover and rain (both layers, weighed at the
       // top), then the bolts themselves. Both sit under the hover UI, so you
       // can still see where you are about to play.
+      const overRows = weather || !!storm;
+      if (overRows) {
+        for (const b of islandTops) {
+          for (let y = b.y0; y < b.y1; y++) beforeWeather.set(surf.px.subarray(y * W + b.x0, y * W + b.x1), y * W + b.x0);
+        }
+      }
       if (weather) {
         const darkOut = STORM_DARKNESS * outsideW;
         const darkIn = STORM_DARKNESS * boardW;
@@ -2836,6 +2864,21 @@
           }
         });
       }
+      // 8b'. what the weather did to the islands' tops, onto the layer over the players' rows.
+      weatherLayer.changed = overRows || weatherLayer.shown;
+      if (overRows) {
+        for (const b of islandTops) {
+          for (let y = b.y0; y < b.y1; y++) {
+            for (let i = y * W + b.x0, end = y * W + b.x1; i < end; i++) {
+              const c = surf.px[i];
+              weatherWords[i] = c === beforeWeather[i] ? 0 : G.PALETTE_WORDS[c];
+            }
+          }
+        }
+      } else if (weatherLayer.shown) {
+        weatherWords.fill(0);
+      }
+      weatherLayer.shown = overRows;
 
       // 8c. fires burn on top of the weather: they are the one thing the
       // storm doesn't dim, and they keep burning long after it has passed.
@@ -2977,6 +3020,8 @@
       height: H,
       surface: surf,
       rgba,
+      /** The weather over the players' rows: {rgba, rect: {x, y, w, h}, changed, shown}, as the last render left it. */
+      weather: weatherLayer,
       render,
       pointToNative,
       nativeToPoint,

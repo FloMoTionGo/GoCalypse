@@ -624,6 +624,8 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
   touch-action: manipulation;
 }
 #board.my-turn, #board.targeting { cursor: pointer; }
+/* The storm's weather over the players' rows (main.js frame): exactly over the board, no clicks. */
+#board-weather { position: absolute; left: 0; top: 0; border-radius: var(--px); pointer-events: none; }
 
 .panel {
   border: var(--px) solid var(--slate);

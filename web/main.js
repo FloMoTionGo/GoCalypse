@@ -49,6 +49,11 @@ const weatherEl = document.getElementById("weather");
 const skyEl = document.getElementById("sky");
 
 const boardCtx = boardEl.getContext("2d");
+// The storm's weather over the players' rows (pixelScene.js scene.weather), laid over them.
+const boardWeatherEl = document.getElementById("board-weather");
+const boardWeatherCtx = boardWeatherEl.getContext("2d");
+let weatherImage = null;
+let weatherDrawn = false; // something of the scene's weather layer is on the canvas
 const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 const clock = () => performance.now() / 1000;
 
@@ -1020,6 +1025,10 @@ function ensureScene(size) {
   boardEl.height = scene.height;
   // Over the scene's own pixel buffer: render writes it, putImageData reads it, nothing is copied between.
   imageData = new ImageData(scene.rgba, scene.width, scene.height);
+  boardWeatherEl.width = scene.width; // clears it too
+  boardWeatherEl.height = scene.height;
+  weatherImage = new ImageData(scene.weather.rgba, scene.width, scene.height);
+  weatherDrawn = false;
   lastFrameKey = null;
   skyEl.width = scene.width;
   skyEl.height = G.SKY_H;
@@ -1057,6 +1066,8 @@ function sizeCanvas() {
   root.setProperty("--market-w", String(scene.layout.marketX1 - scene.layout.marketX0)); // and end short of the market's water
   boardEl.style.width = `${(scene.width * k) / dpr}px`;
   boardEl.style.height = `${(scene.height * k) / dpr}px`;
+  boardWeatherEl.style.width = boardEl.style.width;
+  boardWeatherEl.style.height = boardEl.style.height;
   hideCardZoom(); // drawn at the old card size
   fitHand();
   fitPlayerNames();
@@ -1153,6 +1164,13 @@ function frame() {
   lastFrameKey = key;
   scene.render(view);
   boardCtx.putImageData(imageData, 0, 0); // imageData is a view over scene.rgba
+  // The weather over the players' rows: uploaded while there is some, and once more to clear it.
+  const weather = scene.weather;
+  if (weather.shown || weatherDrawn) {
+    const r = weather.rect;
+    boardWeatherCtx.putImageData(weatherImage, 0, 0, r.x, r.y, r.w, r.h);
+    weatherDrawn = weather.shown;
+  }
 }
 
 /**

@@ -1,29 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "landing: a storm's dusk and rain fall over the players' islands too, on a weather layer laid above their rows",
-      "feature": "storm-over-islands",
-      "tier": "web",
-      "since": "2026-12-07"
-    },
-    {
-      "test": "landing: with no weather the layer over the islands is clear, and it is only redrawn when that changes",
-      "feature": "storm-over-islands",
-      "tier": "web",
-      "since": "2026-12-07"
-    },
-    {
-      "test": "index.html: the board's weather layer is a canvas after the players' rows, so the rain falls over them",
-      "feature": "storm-over-islands",
-      "tier": "web",
-      "since": "2026-12-07"
-    },
-    {
-      "test": "table: while the storm lasts its weather lies over the players' rows too, on a layer above them that takes no clicks",
-      "feature": "storm-over-islands",
-      "tier": "gui",
-      "since": "2026-12-07"
-    }
-  ]
+  "pending": []
 }

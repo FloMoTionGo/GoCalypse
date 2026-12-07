@@ -2094,6 +2094,7 @@
   return {
     PALETTE,
     PALETTE_RGB,
+    PALETTE_WORDS,
     TRANSPARENT,
     INDEX: { K, C, A, T, S },
     BAYER4,
