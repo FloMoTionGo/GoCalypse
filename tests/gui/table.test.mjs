@@ -68,6 +68,31 @@ test("table: a storm breaks during play and the client shows the cloudburst", as
   assert.equal(await b.ev("stormGreys()"), true, "the grey is still on for the checks below");
 });
 
+// 2026-12-07: the players' rows lay over the canvas's weather, bright through the storm.
+test("table: while the storm lasts its weather lies over the players' rows too, on a layer above them that takes no clicks", async () => {
+  const r = await b.ev(`(() => {
+    const el = document.getElementById("board-weather");
+    if (!el) return { missing: true };
+    const a = el.getBoundingClientRect(), c = boardEl.getBoundingClientRect();
+    const rows = document.getElementById("players");
+    const data = el.getContext("2d").getImageData(0, 0, el.width, el.height).data;
+    const tops = scene.layout.islands.slice(0, lastState.players.length).map((isl) => {
+      let n = 0;
+      for (let y = isl.y + isl.frame; y < isl.y + isl.h - isl.frame; y++)
+        for (let x = isl.x + isl.frame; x < isl.x + isl.w - isl.frame; x++) if (data[(y * el.width + x) * 4 + 3]) n++;
+      return n;
+    });
+    return { missing: false, same: el.width === boardEl.width && el.height === boardEl.height && Math.abs(a.left - c.left) < 1 && Math.abs(a.top - c.top) < 1 && Math.abs(a.width - c.width) < 1,
+      after: !!(rows.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING), clicks: getComputedStyle(el).pointerEvents, tops };
+  })()`);
+  assert.equal(r.missing, false, "the layer is on the page");
+  assert.ok(r.same, "it lies exactly over the board's canvas");
+  assert.ok(r.after, "after the rows, so above them");
+  assert.equal(r.clicks, "none");
+  r.tops.forEach((n, k) => assert.ok(n > 0, `island ${k + 1}: the weather is on its row (${n} px)`));
+  rig.assertClean();
+});
+
 /** In-page tools: turn every stone and owner to the next player's colour, and count changed pixels. */
 const P2 = `window.__p2 = {
   rot(c) { return c >= 1 && c <= 4 ? (c % 4) + 1 : c >= 5 && c <= 8 ? ((c - 4) % 4) + 5 : c >= 10 && c <= 13 ? ((c - 9) % 4) + 10 : c; },

@@ -180,3 +180,50 @@ test("landing: the drifting lanterns are drawn where they float on the scene's a
     assert.ok(lit >= 6, `at ${ambientTime}s: ${lit} lanterns light the water round them`);
   }
 });
+
+// A storm over the landing (2026-12-07): the players' rows are the page's, laid over the
+// islands' tops, so the canvas's dusk and rain fell under them and the rows stayed bright.
+// The scene hands what the weather does there to a layer of its own, laid over the rows.
+/** The islands' tops, inside their frames: where the players' rows lie. */
+function islandTops(L) {
+  return L.islands.map((isl) => [isl.x + isl.frame, isl.y + isl.frame, isl.w - 2 * isl.frame, isl.h - 2 * isl.frame]);
+}
+const inBox = (x, y, [x0, y0, w, h]) => x >= x0 && x < x0 + w && y >= y0 && y < y0 + h;
+const STORM = { time: 5, ambientTime: 5, storm: { start: 0, seq: 1, strikes: [] }, turnCount: 0, stormUntil: 8, roundLength: 4 };
+
+test("landing: a storm's dusk and rain fall over the players' islands too, on a weather layer laid above their rows", () => {
+  for (const n of SIZES) {
+    const scene = P.createScene({ size: n });
+    const L = scene.layout, W = scene.width, H = scene.height;
+    scene.render({ board: [], ...STORM });
+    const layer = scene.weather;
+    assert.ok(layer && layer.rgba && layer.rgba.length === W * H * 4, `${n}x${n}: a layer the scene's size`);
+    assert.equal(layer.changed, true, `${n}x${n}: drawn this frame`);
+    const tops = islandTops(L);
+    const r = layer.rect;
+    for (const t of tops) assert.ok(r.x <= t[0] && r.y <= t[1] && r.x + r.w >= t[0] + t[2] && r.y + r.h >= t[1] + t[3], `${n}x${n}: its rect covers every island's top`);
+    const count = tops.map(() => 0);
+    let outside = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (layer.rgba[(y * W + x) * 4 + 3] === 0) continue;
+      const k = tops.findIndex((t) => inBox(x, y, t));
+      if (k < 0) outside++;
+      else count[k]++;
+    }
+    count.forEach((c, k) => assert.ok(c > 40, `${n}x${n}: island ${k + 1} lies under the weather (${c} px)`));
+    assert.equal(outside, 0, `${n}x${n}: nothing on the layer off the islands' tops`);
+  }
+});
+
+test("landing: with no weather the layer over the islands is clear, and it is only redrawn when that changes", () => {
+  const scene = P.createScene({ size: 13 });
+  scene.render({ board: [], time: 1, ambientTime: 1 });
+  assert.ok(scene.weather.rgba.every((v, i) => i % 4 !== 3 || v === 0), "a calm scene: nothing on it");
+  scene.render({ board: [], ...STORM });
+  assert.ok(scene.weather.rgba.some((v, i) => i % 4 === 3 && v === 255), "a storm: weather on it");
+  scene.render({ board: [], time: 30, ambientTime: 30, turnCount: 8, stormUntil: 8, roundLength: 4 });
+  assert.equal(scene.weather.changed, true, "the storm gone: cleared once");
+  assert.ok(scene.weather.rgba.every((v, i) => i % 4 !== 3 || v === 0), "and clear");
+  scene.render({ board: [], time: 31, ambientTime: 31, turnCount: 9, stormUntil: 8, roundLength: 4 });
+  assert.equal(scene.weather.changed, false, "then left alone");
+});

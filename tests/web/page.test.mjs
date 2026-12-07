@@ -155,3 +155,15 @@ test("welcome: the bots' intro says all six read ahead, and no single bot's line
   assert.equal(options.length, 6);
   for (const o of options) assert.doesNotMatch(o.desc, /reads ahead/i, o.name);
 });
+
+// The storm over the islands (2026-12-07): the scene's weather layer comes after the
+// players' rows, so it draws above them, and it takes no clicks.
+test("index.html: the board's weather layer is a canvas after the players' rows, so the rain falls over them", () => {
+  const page = html();
+  const at = page.indexOf('<div id="players">');
+  const layer = page.match(/<canvas id="board-weather"[^>]*>/);
+  assert.ok(at > 0 && layer, "both are on the page");
+  assert.ok(layer.index > at, "the layer comes after the rows");
+  assert.match(layer[0], /aria-hidden="true"/);
+  assert.match(layer[0], /class="px"/);
+});
