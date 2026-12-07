@@ -56,3 +56,27 @@ only some seats were bots. Same restart note as above.
 whole table (`HISTORY_MIN_TURNS`), is never saved. Games saved before this rule
 are cleared with the same tool and `--short` instead of `--any-bot`, which
 removes those games and nothing else.
+
+## Outside bots
+
+A program can play at a table over plain HTTP (`/api/v1`, bearer token; the
+reference is `tasks/2026-12-01_bot-api/API.md`). Only private correspondence
+tables take one: a person opens the table and gives the bot its room id.
+
+Tokens are made by hand on the machine that holds the data, never over HTTP:
+
+    fly ssh console -a gocalypse
+    cd /app
+    DATA_DIR=/data node build/tools/botToken.js create <name>   # prints the token ONCE
+    DATA_DIR=/data node build/tools/botToken.js list
+    DATA_DIR=/data node build/tools/botToken.js disable <name>  # refused from the next call
+    DATA_DIR=/data node build/tools/botToken.js enable <name>
+    DATA_DIR=/data node build/tools/botToken.js rotate <name>   # new token, old one dead
+
+`/data/bots.json` keeps each bot's name, id and the SHA-256 of its token, never
+the token itself; it goes with the volume like the saved games. The running
+server reads it on every call, so no restart is needed. A disabled bot keeps
+the seats it already holds and cannot move in them, so those tables wait on it
+(no sweep is built; the idle close of correspondence tables still applies).
+Each token gets 60 calls a minute; a bad token gets 401, and twenty of those a
+minute from one address get 429.
