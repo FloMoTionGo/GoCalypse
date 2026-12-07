@@ -571,11 +571,13 @@
 
   /** A seat's code as a bot's initial (main.js BOT_OPTIONS, as on the main island's columns), or null for a person. */
   function initialOf(code) {
+    if (code === "bot:outside") return "O"; // an outside bot, a program over the API (rooms/GoRoom.ts seats())
     if (!code || !code.startsWith("bot:")) return null;
     const o = typeof BOT_OPTIONS !== "undefined" ? BOT_OPTIONS.find((b) => b.id === code.slice(4)) : null;
     return o ? o.name[0] : "?";
   }
   const botName = (code) => {
+    if (code === "bot:outside") return "an outside bot";
     const o = typeof BOT_OPTIONS !== "undefined" ? BOT_OPTIONS.find((b) => b.id === code.slice(4)) : null;
     return o ? o.name : "a bot";
   };
@@ -585,7 +587,7 @@
   function whoWaits(tb) {
     const here = seated(tb), people = here.filter((s) => s.code === "p").length;
     const parts = people ? [`${people} player${people === 1 ? "" : "s"}`] : [];
-    for (const s of here) if (s.code !== "p") parts.push(`${botName(s.code)} (bot)`);
+    for (const s of here) if (s.code !== "p") parts.push(s.code === "bot:outside" ? botName(s.code) : `${botName(s.code)} (bot)`);
     return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
   }
   /** The lobby board's own words for a table's scoring mode (lobbyBoard.js MODES: GC, JP, CN), or none when it isn't known. */

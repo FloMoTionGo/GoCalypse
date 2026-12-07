@@ -1,35 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "outside bot: the lobby islet counts the bot as an outside bot, not as a person or a server bot",
-      "feature": "bot-api-gui",
-      "tier": "gui",
-      "since": "2026-12-06"
-    },
-    {
-      "test": "outside bot: the island's plate names the seat an outside bot, apart from a person and a server bot, and it fits",
-      "feature": "bot-api-gui",
-      "tier": "gui",
-      "since": "2026-12-06"
-    },
-    {
-      "test": "outside bot: Your tables says an outside bot is on turn as one, and counts no move of the viewer's",
-      "feature": "bot-api-gui",
-      "tier": "gui",
-      "since": "2026-12-06"
-    },
-    {
-      "test": "outside bot: the Results name the seat an outside bot once the game is over",
-      "feature": "bot-api-gui",
-      "tier": "gui",
-      "since": "2026-12-06"
-    },
-    {
-      "test": "outside bot: a saved game with an outside bot in it names the seat in its replay",
-      "feature": "bot-api-gui",
-      "tier": "gui",
-      "since": "2026-12-06"
-    }
-  ]
+  "pending": []
 }

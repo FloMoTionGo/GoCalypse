@@ -641,7 +641,7 @@ function renderYourTables(tables) {
     b.type = "button";
     b.className = "link-button";
     const size = Number.isInteger(t.size) ? `${t.size}×${t.size}` : "a table";
-    const what = t.finished ? "finished, see the result" : t.waiting ? `waiting for players (${t.seated} of 4)` : t.yourTurn ? "your move" : `${t.turn} to move`;
+    const what = t.finished ? "finished, see the result" : t.waiting ? `waiting for players (${t.seated} of 4)` : t.yourTurn ? "your move" : `${t.turn}${t.turnOutside ? " (outside bot)" : ""} to move`;
     b.textContent = `${size}${t.private ? " · private" : ""}${t.pace === "correspondence" ? " · correspondence" : ""} · ${what}`;
     b.title = t.finished ? "See how this game ended" : t.waiting ? "Sit back down at this table" : "Sit back down at this game";
     b.addEventListener("click", () => backToTable(t.roomId));
@@ -2247,6 +2247,13 @@ function freeSeats(state) {
   return Math.max(0, BOT_SEATS - state.players.length);
 }
 
+/**
+ * A seat an outside bot holds (a program over the HTTP API, tasks/2026-12-01_bot-api): the server marks its
+ * session id "api:", which no socket can have. Shown for what it is, never as a person. (A seat a lantern
+ * keeper plays after the bot resigned reads as a bot, as for a person who left.)
+ */
+const outsideBot = (p) => !p.bot && typeof p.sessionId === "string" && p.sessionId.startsWith("api:");
+
 /** Bots a table can still take: 3 in all, and never more than the free seats. */
 function botRoom(state) {
   const seated = Array.from(state.players).filter((p) => p.bot).length;
@@ -2591,7 +2598,7 @@ function openResult(state) {
     const name = document.createElement("span");
     name.className = "name";
     name.textContent =
-      player.name + (room && player.sessionId === room.sessionId ? " (you)" : player.bot ? " (bot)" : "");
+      player.name + (room && player.sessionId === room.sessionId ? " (you)" : player.bot ? " (bot)" : outsideBot(player) ? " (outside bot)" : "");
     // Stones of a colour the player holds that it captured: gone, but no prisoners. A
     // server from before that rule sends no count (undefined), and says nothing.
     if (player.smothered > 0) {
@@ -2977,6 +2984,13 @@ function renderPlayers(state) {
         bot.className = "bot";
         bot.title = "Bot";
         bot.textContent = "(B)";
+        plate.append(bot);
+      } else if (outsideBot(player)) {
+        const bot = document.createElement("span");
+        bot.className = "bot outside";
+        bot.title = `Outside bot: ${player.name} plays this seat over the API`;
+        bot.setAttribute("aria-label", "Outside bot");
+        bot.textContent = "(API)";
         plate.append(bot);
       }
       if (me && player.sessionId === me) {

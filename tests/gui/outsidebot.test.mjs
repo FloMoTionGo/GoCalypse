@@ -139,8 +139,11 @@ test("outside bot: the Results name the seat an outside bot once the game is ove
 
 test("outside bot: a saved game with an outside bot in it names the seat in its replay", async () => {
   if (await b.ev("document.getElementById('result').open")) await rig.clickEl("#result-close");
+  // Coming back to the table opened "Since your last move" (the bot had moved); it stays over the home screen until closed.
+  if (await b.ev("document.getElementById('event-log').open")) await rig.clickEl("#log-close");
   await b.ev("leaving = true, room.leave(true), true");
   await b.waitFor("!lobbyEl.hidden", 10000, "back home");
+  await b.waitFor("joinButton.disabled === false", 15000, "the home screen to settle");
   await rig.clickEl("#home-replays");
   await b.waitFor("document.getElementById('replays').open", 5000, "the Replays dialog");
   await b.waitFor(`!!document.querySelector('#replays-list button[data-id="fx-outside-bot"]')`, 5000, "the saved game");

@@ -218,7 +218,7 @@ function renderReplayStep() {
       place.textContent = places[i].place;
       const name = document.createElement("span");
       name.className = "name";
-      name.textContent = p.bot ? `${p.name} (bot)` : p.name;
+      name.textContent = p.outside ? `${p.name} (outside bot)` : p.bot ? `${p.name} (bot)` : p.name;
       const caps = document.createElement("span");
       caps.className = "caps";
       caps.textContent = `${captured.get(p)} captured`;
