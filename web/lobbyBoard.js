@@ -86,7 +86,7 @@
   const stoneAt = (col, row) => grown.grid[row][col];
   const MODES = [
     { mode: "gocalypse", label: "GC", name: "GoCalypse", text: "territory plus the prisoners you took, never more prisoners than territory; whatever stands is alive" },
-    { mode: "japanese", label: "JP", name: "Japanese", text: "territory plus every prisoner you took; dead groups come off at the end" },
+    { mode: "japanese", label: "JP", name: "Japanese", text: "territory plus the prisoners you took, never more prisoners than territory (on 9x9 every one counts); dead groups come off at the end" },
     { mode: "chinese", label: "CN", name: "Chinese", text: "territory plus your side's stones on the board, prisoners don't count; dead groups come off at the end" },
   ].map((m, i) => ({ ...m, col: Math.max(0, Math.min(COLS - 1, START_COL - 1 + i)), row: MODE_ROW }));
   const SIZES = [9, 13, 19, 25].map((size, i) => ({ size, col: Math.max(0, Math.min(COLS - 1, START_COL + [-2, -1, 1, 2][i])), row: SIZE_ROW })); // two on each side of the centre

@@ -14,7 +14,7 @@ import {
   StoneView,
   twinCode,
 } from "../rules/goRules";
-import { COLOUR_BITS, Ground, groundOf, isSettled, Prisoners, prisonersWorth, regionAt, ScoringMode, Side, sidesOf, stoneScore, Territory, territoryScore } from "../rules/endgame";
+import { capsPrisoners, COLOUR_BITS, Ground, groundOf, isSettled, Prisoners, prisonersWorth, regionAt, ScoringMode, Side, sidesOf, stoneScore, Territory, territoryScore } from "../rules/endgame";
 import { koOpenedBy } from "../rules/ko";
 import { Rng } from "./rng";
 import { Style } from "./styles";
@@ -362,8 +362,8 @@ export function leaningFront(view: BotView, prefers: StoneView, area: Territory)
   const mode = view.scoring ?? "gocalypse";
   // Under Chinese scoring the stones on the board count instead of prisoners.
   const stones = mode === "chinese" ? stoneScore(view.board, view.size) : null;
-  const base = area[sides.base] + (stones ? stones[sides.base] : prisonersWorth(mode, view.prisoners.base, area[sides.base]));
-  const pattern = area[sides.pattern] + (stones ? stones[sides.pattern] : prisonersWorth(mode, view.prisoners.pattern, area[sides.pattern]));
+  const base = area[sides.base] + (stones ? stones[sides.base] : prisonersWorth(mode, view.prisoners.base, area[sides.base], view.size));
+  const pattern = area[sides.pattern] + (stones ? stones[sides.pattern] : prisonersWorth(mode, view.prisoners.pattern, area[sides.pattern], view.size));
   if (base === pattern) return prefers;
   return base < pattern ? "base" : "pattern";
 }
@@ -499,7 +499,7 @@ function scoreParts(
     for (const front of AXES) {
       const taken = captured.filter((c) => prisonerAxis(view.color, c) === front).length;
       if (taken === 0) continue;
-      counted += takenThatCount(view.scoring ?? "gocalypse", taken, areaAfter[sides[front]], view.prisoners[front]);
+      counted += takenThatCount(view.scoring ?? "gocalypse", view.size, taken, areaAfter[sides[front]], view.prisoners[front]);
     }
   }
   let score = style.capture * counted;
@@ -693,10 +693,10 @@ const TACTICAL: Style = {
   judgement: false,
 };
 
-/** How many of `taken` new prisoners add to the score under this mode, with `held` already taken on `ground`. */
-function takenThatCount(mode: ScoringMode, taken: number, ground: number, held: number): number {
+/** How many of `taken` new prisoners add to the score under this mode and board size, with `held` already taken on `ground`. */
+function takenThatCount(mode: ScoringMode, size: number, taken: number, ground: number, held: number): number {
   if (mode === "chinese") return 0;
-  return mode === "japanese" ? taken : Math.min(taken, Math.max(0, ground - held));
+  return capsPrisoners(mode, size) ? Math.min(taken, Math.max(0, ground - held)) : taken;
 }
 
 /** What the count pays for on this board: territory, and under Chinese scoring the stones as well. */
@@ -721,8 +721,8 @@ function frontsOf(
 ): { mine: number; other: number } {
   const sides = sidesOf(view.color);
   const mode = view.scoring ?? "gocalypse";
-  const base = territory[sides.base] + prisonersWorth(mode, took.base, territory[sides.base]);
-  const pattern = territory[sides.pattern] + prisonersWorth(mode, took.pattern, territory[sides.pattern]);
+  const base = territory[sides.base] + prisonersWorth(mode, took.base, territory[sides.base], view.size);
+  const pattern = territory[sides.pattern] + prisonersWorth(mode, took.pattern, territory[sides.pattern], view.size);
   return axis === "base" ? { mine: base, other: pattern } : { mine: pattern, other: base };
 }
 

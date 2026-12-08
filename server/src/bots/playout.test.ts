@@ -226,7 +226,7 @@ test("playout: any board is counted as territoryScore and finalResults count it,
     const territory = territoryScore(board, size);
     owned += territory.black + territory.white + territory.gray + territory.transparent;
     for (const scoring of SCORING_MODES) {
-      const want = finalResults(territory, ORDER, prisoners, scoring, stoneScore(board, size)).map((r) => r.score);
+      const want = finalResults(territory, ORDER, prisoners, scoring, stoneScore(board, size), size).map((r) => r.score);
       const out = new Float64Array(4);
       countPosition(preparePlayout(start(board, size, { prisoners, scoring })), out);
       assert.deepEqual(Array.from(out), want, `game ${game}, ${scoring}`);

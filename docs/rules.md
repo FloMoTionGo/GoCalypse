@@ -122,8 +122,9 @@ board with one function, `countGame` in `rules/endgame.ts`.
 A table picks how it counts on the lobby board (GC, JP, CN), default GoCalypse. Every mode
 counts per colour, the lower of your two totals is your score and the higher breaks ties.
 **GoCalypse**: territory plus your prisoners, never more prisoners than
-territory; whatever stands is alive. **Japanese**: territory plus every
-prisoner. **Chinese**: territory plus that colour's stones on the board, no prisoners. Japanese
+territory; whatever stands is alive. **Japanese**: territory plus your
+prisoners, never more prisoners than territory, as GoCalypse; only on 9x9 does
+every prisoner count. **Chinese**: territory plus that colour's stones on the board, no prisoners. Japanese
 and Chinese take dead groups off first (`server/src/rules/deadStones.ts`). Life and
 death are read across **all four colours** at once: an eye is
 an empty region walled only by the group's own stones (and driftwood), so stones of
@@ -147,7 +148,8 @@ Chinese table dead stones count for nothing and their ground opens up.
 
 A 9x9 table starts on Japanese scoring: picking 9x9 on the lobby board picks
 Japanese with it. On so small a board one of the four colours is usually taken
-off, and GoCalypse scoring's cap then leaves its two players on nothing.
+off, and the prisoner cap then leaves its two players on nothing: that is why
+a 9x9 Japanese table counts every prisoner, with no cap.
 GoCalypse can still be picked for it, and a scoring picked by hand is kept when
 the board changes.
 

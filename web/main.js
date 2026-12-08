@@ -2016,13 +2016,20 @@ function renderFacts(el, rows) {
 }
 
 const SCORING_NAME = { gocalypse: "GoCalypse", japanese: "Japanese", chinese: "Chinese" };
+// rules/endgame.ts JAPANESE_UNCAPPED_UP_TO: a Japanese table this size or smaller counts every prisoner.
+const JAPANESE_UNCAPPED_UP_TO = 9;
+/** Whether this table counts prisoners only up to territory (capsPrisoners in server/src/rules/endgame.ts). */
+const capsPrisoners = (mode, size) => mode === "gocalypse" || (mode === "japanese" && !(size <= JAPANESE_UNCAPPED_UP_TO));
 
 /** The Scoring chapter for this table's mode. Mirrors finalResults and deadStones in server/src/rules/. */
 function scoringFacts(state, yourTwo = "your two totals, one per colour", sharers = "Players who hold the same colour share its territory") {
   const mode = (state && state.scoring) || "gocalypse";
+  const deadSplit = "Dead stones go to the colours around them, split evenly between the two players who hold each colour, rounded down.";
   const counted = {
     gocalypse: ["prisoners", "Prisoners", "Add the stones you captured yourself with that colour, but never more than its territory: with 4 points of ground, 9 prisoners count as 4."],
-    japanese: ["prisoners", "Prisoners", "Add every prisoner you took yourself with that colour, with no limit. Dead stones go to the colours around them, split evenly between the two players who hold each colour, rounded down."],
+    japanese: capsPrisoners(mode, state && state.size)
+      ? ["prisoners", "Prisoners", `Add the prisoners you took yourself with that colour, but never more than its territory: with 4 points of ground, 9 prisoners count as 4. Only on 9x9 does every prisoner count. ${deadSplit}`]
+      : ["prisoners", "Prisoners", `Add every prisoner you took yourself with that colour, with no limit: on 9x9 a colour is often taken off, and a cap would leave its players on nothing. ${deadSplit}`],
     chinese: ["prisoners", "Stones on the board", "Add the stones of that colour still on the board. Prisoners don't count."],
   }[mode];
   const alive = mode === "gocalypse"
@@ -2555,7 +2562,7 @@ function openResult(state) {
   document.getElementById("result-scoring").textContent =
     `Counted the ${SCORING_NAME[mode]} way` +
     (mode === "gocalypse" ? ": whatever stood at the end was alive." : `: ${dead} dead stone${dead === 1 ? "" : "s"} taken off.`);
-  renderFacts(document.getElementById("result-hint"), resultFacts(mode, dead));
+  renderFacts(document.getElementById("result-hint"), resultFacts(mode, dead, state.size));
 
   const table = document.getElementById("result-table");
   table.replaceChildren();
@@ -2601,7 +2608,7 @@ function openResult(state) {
     }
 
     // One total: the colour's territory plus the prisoners this player took with it,
-    // but never more prisoners than territory (countedPrisoners in
+    // but never more prisoners than territory, except on a 9x9 Japanese table (countedPrisoners in
     // server/src/rules/endgame.ts). The server sends how many counted; a server
     // from before the cap sends nothing and counted them all, and Pages ships this
     // client before the server is deployed, so its count is the one shown. The
@@ -2657,7 +2664,7 @@ function openResult(state) {
  * How this table counted, under the scores: a picture and a short line per rule (the pictures
  * of How to play's Scoring chapter, whose scoringFacts tells the same rules at length).
  */
-function resultFacts(mode, dead) {
+function resultFacts(mode, dead, size) {
   const taken = dead ? `${dead} taken off, faded on the board.` : "None this game.";
   const own = ["otherKill", "Your own colours", "Stones of a colour you hold that you capture are smothered: off the board, but no prisoners."];
   return [
@@ -2670,7 +2677,9 @@ function resultFacts(mode, dead) {
       ],
       japanese: [
         ["territory", "Territory", "Shared with anyone who also holds that colour."],
-        ["prisoners", "Prisoners", "Yours alone, every one of them."],
+        capsPrisoners(mode, size)
+          ? ["prisoners", "Prisoners", "Yours alone, and never more prisoners than territory: with 4 points of ground, at most 4 count."]
+          : ["prisoners", "Prisoners", "Yours alone, every one of them: on 9x9 there is no cap."],
         ["deadStone", "Dead stones", `${taken} Split evenly between the two players holding the colour around them, rounded down.`],
         own,
       ],

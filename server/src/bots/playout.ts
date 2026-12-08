@@ -29,7 +29,7 @@
 // answers: nothing in them outlives the call that fills them (findings P3).
 
 import { DRIFTWOOD, isPlayerStone, isTwin, Side, stoneCode, StoneView, viewValue } from "../rules/goRules";
-import { Prisoners, ScoringMode } from "../rules/endgame";
+import { capsPrisoners, Prisoners, ScoringMode } from "../rules/endgame";
 import { Rng } from "./rng";
 
 const SIDE_INDEX: Record<Side, number> = { black: 0, white: 1, gray: 2, transparent: 3 };
@@ -352,8 +352,9 @@ function count(s: Scratch): void {
  * two totals. This and `count` are the one place a playout knows how a table
  * counts; when the count changes, it changes here.
  */
-function countPlayout(s: Scratch, scoring: ScoringMode, out: Float64Array): void {
+function countPlayout(s: Scratch, scoring: ScoringMode, size: number, out: Float64Array): void {
   count(s);
+  const capped = capsPrisoners(scoring, size);
   for (let player = 1; player <= 4; player++) {
     let low = Infinity;
     for (let axis = 0; axis < 2; axis++) {
@@ -361,7 +362,7 @@ function countPlayout(s: Scratch, scoring: ScoringMode, out: Float64Array): void
       const ground = s.territory[side];
       const took = s.prisoners[(player - 1) * 2 + axis];
       const total =
-        scoring === "chinese" ? ground + s.stones[side] : scoring === "japanese" ? ground + took : ground + Math.min(took, ground);
+        scoring === "chinese" ? ground + s.stones[side] : capped ? ground + Math.min(took, ground) : ground + took;
       if (total < low) low = total;
     }
     out[player - 1] = low;
@@ -398,7 +399,7 @@ export function playout(position: PlayoutPosition, rng: Rng, out: Float64Array):
   const s = scratchFor(position.size);
   load(s, position);
   run(s, position, rng);
-  countPlayout(s, position.scoring, out);
+  countPlayout(s, position.scoring, position.size, out);
 }
 
 function run(s: Scratch, position: PlayoutPosition, rng: Rng): void {
@@ -452,5 +453,5 @@ export function playStones(
 export function countPosition(position: PlayoutPosition, out: Float64Array): void {
   const s = scratchFor(position.size);
   load(s, position);
-  countPlayout(s, position.scoring, out);
+  countPlayout(s, position.scoring, position.size, out);
 }

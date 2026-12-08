@@ -143,7 +143,7 @@ function playOne(builds, job) {
   const colours = players.map((_, seat) => seat + 1);
   const results = countGame
     ? countGame(board, size, scoring, colours, took).results // as the room counts it: Japanese and Chinese without their dead
-    : finalResults(territoryScore(board, size), colours, took, scoring, stoneScore(board, size));
+    : finalResults(territoryScore(board, size), colours, took, scoring, stoneScore(board, size), size);
 
   // The copy against the original: a table of unchanged bots from one build must
   // end on the very board that build's playMatch ends on.

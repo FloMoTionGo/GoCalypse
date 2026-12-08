@@ -35,8 +35,8 @@
 // That is GoCalypse scoring, the default: nothing is removed first, so the
 // board is scored as it stands -- capture what should go before you pass, and a
 // stone still standing is alive. A table can pick another at creation: Japanese
-// counts every prisoner, with no cap; Chinese counts territory and stones on the
-// board, and no prisoners. Both of those take dead groups off before counting
+// caps prisoners the same way, except on 9x9 (JAPANESE_UNCAPPED_UP_TO), where it
+// counts every one; Chinese counts territory and stones on the board, and no prisoners. Both of those take dead groups off before counting
 // (rules/deadStones.ts), and a Japanese table splits each colour's dead stones
 // between the seats that hold it (countGame, below).
 
@@ -216,10 +216,22 @@ export function countedPrisoners(prisoners: number, territory: number): number {
   return Math.max(0, Math.min(prisoners, territory));
 }
 
-/** What a player's prisoners on one total are worth under a mode: Chinese counts stones instead, so none. */
-export function prisonersWorth(mode: ScoringMode, prisoners: number, territory: number): number {
+/**
+ * The largest board a Japanese table counts every prisoner on. On 9x9 one of the four
+ * colours is usually taken off, and the cap would leave its two players on nothing.
+ */
+export const JAPANESE_UNCAPPED_UP_TO = 9;
+
+/** Whether prisoners count only up to their colour's territory: GoCalypse always, Japanese above 9x9. A board of unknown size is capped. */
+export function capsPrisoners(mode: ScoringMode, size?: number): boolean {
+  if (mode === "japanese") return size === undefined || size > JAPANESE_UNCAPPED_UP_TO;
+  return mode === "gocalypse";
+}
+
+/** What a player's prisoners on one total are worth under a mode on a board of `size`: Chinese counts stones instead, so none. */
+export function prisonersWorth(mode: ScoringMode, prisoners: number, territory: number, size?: number): number {
   if (mode === "chinese") return 0;
-  return mode === "japanese" ? prisoners : countedPrisoners(prisoners, territory);
+  return capsPrisoners(mode, size) ? countedPrisoners(prisoners, territory) : prisoners;
 }
 
 /** Stones on the board per colour: each for the colour it shows, a twin for both, driftwood for neither. */
@@ -244,7 +256,8 @@ export function finalResults(
   colors: number[],
   prisoners: Prisoners[] = [],
   mode: ScoringMode = "gocalypse",
-  stones: Territory = { black: 0, white: 0, gray: 0, transparent: 0 }
+  stones: Territory = { black: 0, white: 0, gray: 0, transparent: 0 },
+  size?: number
 ): PlayerResult[] {
   const results: PlayerResult[] = colors.map((color, i) => {
     const sides = sidesOf(color);
@@ -252,8 +265,8 @@ export function finalResults(
     const baseTerritory = territory[sides.base];
     const patternTerritory = territory[sides.pattern];
     // What goes on top of the ground: prisoners, or under Chinese scoring the stones on the board.
-    const baseCounted = mode === "chinese" ? stones[sides.base] : prisonersWorth(mode, took.base, baseTerritory);
-    const patternCounted = mode === "chinese" ? stones[sides.pattern] : prisonersWorth(mode, took.pattern, patternTerritory);
+    const baseCounted = mode === "chinese" ? stones[sides.base] : prisonersWorth(mode, took.base, baseTerritory, size);
+    const patternCounted = mode === "chinese" ? stones[sides.pattern] : prisonersWorth(mode, took.pattern, patternTerritory, size);
     const base = baseTerritory + baseCounted;
     const pattern = patternTerritory + patternCounted;
     return {
@@ -316,7 +329,7 @@ export function countGame(board: ArrayLike<number>, size: number, mode: ScoringM
     });
   }
   return {
-    results: finalResults(territoryScore(counted, size), colors, took, mode, stoneScore(counted, size)),
+    results: finalResults(territoryScore(counted, size), colors, took, mode, stoneScore(counted, size), size),
     dead: died.map((d) => d.at),
     owners: territoryOwners(counted, size),
     prisoners: took,
