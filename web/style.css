@@ -401,6 +401,9 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
   border: var(--px) solid var(--amber);
   border-radius: calc(3 * var(--px));
 }
+/* Watching a game, the dialog takes nearly the whole window: sizeReplayCanvas fits the board to what is left. */
+#replays.viewing { width: 96vw; max-height: 96vh; }
+#replays.viewing .welcome-body { max-height: calc(96vh - 2 * var(--px)); }
 #replays::backdrop { background: rgba(31, 26, 36, 0.75); }
 #replays section[hidden] { display: none; }
 #replays-filter { display: flex; flex-wrap: wrap; align-items: center; gap: calc(4 * var(--px)) calc(6 * var(--px)); margin: calc(4 * var(--px)) 0 calc(2 * var(--px)); font-size: max(var(--min-font), calc(5.85 * var(--px))); }
@@ -428,8 +431,9 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 #replay-stage { display: flex; flex-direction: row; gap: calc(7 * var(--px)); align-items: flex-start; }
 #replay-board { display: block; flex-shrink: 0; border-radius: var(--px); }
 #replay-board:focus-visible { outline: var(--px) solid var(--amber); outline-offset: var(--px); }
-#replay-side { min-width: calc(72 * var(--px)); flex: 1; }
-#replay-side h3 { margin-top: 0; }
+/* Beside the board: when, the standings, the controls and the event line (the board has the full height). */
+#replay-side { min-width: max(calc(72 * var(--px)), 15em); flex: 1; }
+#replay-title { margin-top: 0; }
 #replay-players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(2 * var(--px)); font-size: max(var(--min-font), calc(5.85 * var(--px))); }
 #replay-players li { display: flex; flex-wrap: wrap; gap: 0 calc(3 * var(--px)); align-items: baseline; }
 #replay-players li.winner { color: var(--amber); font-weight: 700; }

@@ -21,7 +21,6 @@ const REPLAY_LIST_LIMIT = 200;
 // Buttons shown at once; "Show N more" at the end adds the next ones (review U7: 200 at a time was heavy).
 const REPLAY_PAGE = 50;
 const REPLAY_FPS = 15; // the scene's water and lanterns still move; the stones only on a step
-const REPLAY_CHROME_H = 149; // art px of the dialog around the board: margins, title, controls, event line
 
 const replaysEl = document.getElementById("replays");
 const replayListPaneEl = document.getElementById("replays-list-pane");
@@ -55,6 +54,7 @@ function openReplays() {
 
 function showReplayList() {
   replays.player.pause();
+  replaysEl.classList.remove("viewing");
   replayViewerEl.hidden = true;
   replayListPaneEl.hidden = false;
 }
@@ -158,6 +158,7 @@ function showReplay(record) {
   document.getElementById("replay-title").textContent = `${words.when} · ${words.detail}`;
   replaySliderEl.max = String(Math.max(0, replays.steps.length - 1));
   replayListPaneEl.hidden = true;
+  replaysEl.classList.add("viewing");
   replayViewerEl.hidden = false;
   sizeReplayCanvas();
   renderReplayStep();
@@ -175,10 +176,14 @@ function sizeReplayCanvas() {
   const dpr = window.devicePixelRatio || 1;
   const stage = document.getElementById("replay-stage");
   const side = document.getElementById("replay-side");
-  const wide = getComputedStyle(stage).flexDirection === "row";
+  const body = replaysEl.querySelector(".welcome-body");
+  const stageStyle = getComputedStyle(stage);
+  const wide = stageStyle.flexDirection === "row";
   // The standings take what the board leaves (flex: 1), so count only their min-width.
-  const availW = Math.max(120, stage.clientWidth - (wide ? parseFloat(getComputedStyle(side).minWidth) + 16 : 0));
-  const availH = Math.max(120, window.innerHeight - REPLAY_CHROME_H * artPx());
+  const availW = Math.max(120, stage.clientWidth - (wide ? parseFloat(getComputedStyle(side).minWidth) + parseFloat(stageStyle.columnGap) : 0));
+  // Everything in the dialog but the board (title, controls, event line, margins), as it stands now.
+  const chrome = body.scrollHeight - (wide ? stage.offsetHeight : replayBoardEl.offsetHeight);
+  const availH = Math.max(120, parseFloat(getComputedStyle(body).maxHeight) - chrome);
   let scale = 1;
   for (let s = 8; s > 1; s--) {
     if ((scene.width * s) / dpr <= availW && (scene.height * s) / dpr <= availH) {

@@ -374,34 +374,35 @@
         <ul id="replays-list"></ul>
       </section>
       <section id="replays-viewer" hidden>
-        <p id="replay-title" class="welcome-tagline"></p>
+        <!-- The board takes the dialog's whole height; everything else stands in the column beside it. -->
         <div id="replay-stage">
           <canvas id="replay-board" class="px" tabindex="0"
             aria-label="Replay board. Left and right arrows step, Space plays or pauses, Home and End jump to the start and the end."></canvas>
           <div id="replay-side">
+            <p id="replay-title" class="welcome-tagline"></p>
             <h3>Standings</h3>
             <ol id="replay-players"></ol>
+            <div id="replay-controls">
+              <button id="replay-first" class="link-button" type="button" aria-label="First step" title="First step (Home)">&#9198;</button>
+              <button id="replay-back" class="link-button" type="button" aria-label="One step back" title="One step back (left arrow)">&#9664;</button>
+              <button id="replay-play" class="link-button" type="button" aria-label="Play" title="Play or pause (Space)">&#9654;</button>
+              <button id="replay-fwd" class="link-button" type="button" aria-label="One step forward" title="One step forward (right arrow)">&#9654;&#9654;</button>
+              <button id="replay-last" class="link-button" type="button" aria-label="Last step" title="Last step (End)">&#9197;</button>
+              <input id="replay-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Step" />
+              <label class="replay-speed">Speed
+                <select id="replay-speed">
+                  <option value="1">1 step/s</option>
+                  <option value="2" selected>2 steps/s</option>
+                  <option value="4">4 steps/s</option>
+                  <option value="8">8 steps/s</option>
+                </select>
+              </label>
+            </div>
+            <p id="replay-step" class="hint"></p>
+            <p id="replay-event" class="status" aria-live="polite"></p>
+            <button id="replay-back-list" class="link-button" type="button">All games</button>
           </div>
         </div>
-        <div id="replay-controls">
-          <button id="replay-first" class="link-button" type="button" aria-label="First step" title="First step (Home)">&#9198;</button>
-          <button id="replay-back" class="link-button" type="button" aria-label="One step back" title="One step back (left arrow)">&#9664;</button>
-          <button id="replay-play" class="link-button" type="button" aria-label="Play" title="Play or pause (Space)">&#9654;</button>
-          <button id="replay-fwd" class="link-button" type="button" aria-label="One step forward" title="One step forward (right arrow)">&#9654;&#9654;</button>
-          <button id="replay-last" class="link-button" type="button" aria-label="Last step" title="Last step (End)">&#9197;</button>
-          <input id="replay-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Step" />
-          <label class="replay-speed">Speed
-            <select id="replay-speed">
-              <option value="1">1 step/s</option>
-              <option value="2" selected>2 steps/s</option>
-              <option value="4">4 steps/s</option>
-              <option value="8">8 steps/s</option>
-            </select>
-          </label>
-        </div>
-        <p id="replay-step" class="hint"></p>
-        <p id="replay-event" class="status" aria-live="polite"></p>
-        <button id="replay-back-list" class="link-button" type="button">All games</button>
       </section>
     </div>
   </dialog>
