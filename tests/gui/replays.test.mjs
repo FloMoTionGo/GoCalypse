@@ -124,6 +124,23 @@ test("replays: picking a game opens it at its first step, the empty board, drawn
   rig.assertClean();
 });
 
+test("replays: the viewer fills most of the window, the whole board and the standings in view, nothing to scroll", async () => {
+  const m = await b.ev(`(() => {
+    const r = (id) => { const { left, right, width, height } = document.getElementById(id).getBoundingClientRect(); return { left, right, width, height }; };
+    const body = document.querySelector("#replays .welcome-body");
+    return {
+      winW: innerWidth, winH: innerHeight, dialog: r("replays"), board: r("replay-board"), side: r("replay-side"),
+      scrollX: body.scrollWidth - body.clientWidth, scrollY: body.scrollHeight - body.clientHeight,
+    };
+  })()`);
+  const info = JSON.stringify(m);
+  assert.ok(m.dialog.width >= 0.9 * m.winW, `the dialog takes most of the window's width: ${info}`);
+  assert.ok(m.board.height >= 0.5 * m.winH, `the board is at least half the window high: ${info}`);
+  assert.ok(m.board.right <= m.dialog.right && m.side.right <= m.dialog.right, `board and standings inside the dialog: ${info}`);
+  assert.ok(m.side.left >= m.board.right, `the standings beside the board: ${info}`);
+  assert.ok(m.scrollX <= 0 && m.scrollY <= 0, `nothing to scroll: ${info}`);
+});
+
 test("replays: the step buttons and the arrow keys move through the game, and the board follows", async () => {
   const first = (await canvasPrint()).hash;
   for (let i = 0; i < 4; i++) await rig.clickEl("#replay-fwd");
