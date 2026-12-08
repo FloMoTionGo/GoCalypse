@@ -71,6 +71,21 @@ test("scoring: a Chinese table takes the dead stone off, and counts ground and s
   assert.equal(seat(2).baseCounted, 0, "white has none left");
 });
 
+test("scoring: a 13x13 Japanese table counts a seat's prisoners only up to its colour's ground, and shows all it took", () => {
+  const room: any = makeRoom({ scoring: "japanese" } as any);
+  seatHumans(room);
+  const black = stoneCode(1, "base");
+  for (let y = 0; y < 4; y++) put(room, 4, y, black);
+  for (let x = 0; x <= 4; x++) put(room, x, 4, black);
+  const seat = (color: number) => room.state.players.find((p: any) => p.color === color);
+  seat(1).basePrisoners = 500;
+  for (let i = 0; i < 4; i++) room.applyPass(room.state.turnIndex);
+  assert.equal(room.state.status, "finished");
+  assert.equal(seat(1).baseTerritory, 160, "the open side and the corner");
+  assert.equal(seat(1).basePrisoners, 500, "every prisoner taken is still shown");
+  assert.equal(seat(1).baseCounted, 160, "no more of them count than black's ground");
+});
+
 test("scoring: the dead stone stays on the board for all to see, and its point is ground on the final map", () => {
   const { room } = finished("japanese");
   assert.equal(room.state.board[at(1, 1)], stoneCode(2, "base"));

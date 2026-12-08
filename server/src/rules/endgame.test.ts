@@ -248,9 +248,25 @@ test("scoring modes: GoCalypse is the default and caps prisoners at the ground, 
   assert.deepEqual([mine.baseCounted, mine.base, mine.patternCounted, mine.pattern, mine.score], [10, 20, 1, 9, 9]);
 });
 
-test("scoring modes: Japanese counts ground and every prisoner, with no cap", () => {
-  const [mine] = modes().finalResults(GROUND, [1, 2, 3, 4], TOOK, "japanese", STONES);
+test("scoring modes: Japanese above 9x9 caps prisoners at the ground, as GoCalypse does", () => {
+  for (const size of [13, 19, 25, undefined]) {
+    const [mine] = modes().finalResults(GROUND, [1, 2, 3, 4], TOOK, "japanese", STONES, size);
+    assert.deepEqual([mine.baseCounted, mine.base, mine.patternCounted, mine.pattern, mine.score], [10, 20, 1, 9, 9], String(size));
+  }
+});
+
+test("scoring modes: a 9x9 Japanese table counts every prisoner, with no cap", () => {
+  const [mine] = modes().finalResults(GROUND, [1, 2, 3, 4], TOOK, "japanese", STONES, 9);
   assert.deepEqual([mine.baseCounted, mine.base, mine.patternCounted, mine.pattern, mine.score], [30, 40, 1, 9, 9]);
+  const [capped] = modes().finalResults(GROUND, [1, 2, 3, 4], TOOK, "gocalypse", STONES, 9);
+  assert.equal(capped.baseCounted, 10, "GoCalypse keeps its cap on 9x9");
+});
+
+test("scoring modes: prisonersWorth caps on GoCalypse always, on Japanese only above 9x9, and Chinese pays none", () => {
+  const worth = modes().prisonersWorth;
+  assert.deepEqual([worth("gocalypse", 9, 4, 9), worth("gocalypse", 9, 4, 13)], [4, 4]);
+  assert.deepEqual([worth("japanese", 9, 4, 9), worth("japanese", 9, 4, 13), worth("japanese", 9, 4, 19)], [9, 4, 4]);
+  assert.deepEqual([worth("chinese", 9, 4, 9), worth("chinese", 9, 4, 13)], [0, 0]);
 });
 
 test("scoring modes: Chinese counts ground and stones, and no prisoners", () => {

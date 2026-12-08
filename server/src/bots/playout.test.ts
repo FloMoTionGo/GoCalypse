@@ -192,6 +192,23 @@ test("playout: a seat's score is the lower of its two totals, prisoners counted 
   assert.equal(count([undefined, undefined, { base: 9, pattern: 9 }], "gocalypse")[2], 0);
 });
 
+test("playout: above 9x9 a Japanese count caps prisoners at the ground, as GoCalypse does", () => {
+  // Black walls off 4 points top left on 13x13, gray 4 bottom right. Player 1 is black and gray.
+  const size = 13;
+  const board = new Array(size * size).fill(0);
+  for (const [x, y] of [[2, 0], [2, 1], [0, 2], [1, 2], [2, 2]]) board[y * size + x] = 1;
+  for (const [x, y] of [[10, 12], [10, 11], [10, 10], [11, 10], [12, 10]]) board[y * size + x] = 5; // gray walls off 4 bottom right
+  const count = (scoring: ScoringMode) => {
+    const out = new Float64Array(4);
+    countPosition(preparePlayout(start(board, size, { prisoners: [{ base: 999, pattern: 999 }], scoring, cap: 0 })), out);
+    return Array.from(out);
+  };
+  const ground = territoryScore(board, size);
+  assert.deepEqual([ground.black, ground.gray], [4, 4], "the open middle touches both: no one's");
+  assert.equal(count("gocalypse")[0], 8, "each colour: 4 ground + 4 of 999 prisoners");
+  assert.equal(count("japanese")[0], 8, "the same on a Japanese table above 9x9");
+});
+
 test("playout: any board is counted as territoryScore and finalResults count it, in every mode", () => {
   const rng = new Rng(99);
   let boards = 0, owned = 0;

@@ -80,3 +80,24 @@ test("scoring modes: a GoCalypse table says that whatever stands is alive", asyn
   assert.match(facts, /stands is alive/i);
   assert.match(facts, /never more/i);
 });
+
+test("scoring modes: How to play caps a Japanese table's prisoners above 9x9, and counts every one on 9x9", async () => {
+  const facts = await b.ev(`(() => {
+    const of = (size) => {
+      const fake = Object.create(lastState);
+      Object.defineProperty(fake, "scoring", { value: "japanese" });
+      Object.defineProperty(fake, "size", { value: size });
+      return scoringFacts(fake).map((f) => f[2]).join(" ");
+    };
+    return { big: of(13), small: of(9) };
+  })()`);
+  assert.match(facts.big, /never more than its territory/i, "13x13: the cap");
+  assert.doesNotMatch(facts.small, /never more than its territory/i, "9x9: no cap");
+  assert.match(facts.small, /no limit/i);
+});
+
+test("scoring modes: the lobby board says Japanese caps prisoners, but not on 9x9", async () => {
+  const text = await b.ev(`window.GoLobbyIsland.modes.find((m) => m.mode === "japanese").text`);
+  assert.match(text, /never more prisoners than territory/);
+  assert.match(text, /9x9/);
+});

@@ -239,18 +239,20 @@ test("table: Results shows prisoners past the cap as captured but not counted", 
   rig.assertClean("the table");
 });
 
-test("table: the hint under Results explains the way this table counted", async () => {
+test("table: the hint under Results tells how this table counted: Japanese capped above 9x9, every prisoner on 9x9", async () => {
   const hints = await b.ev(`(() => {
-    const hintOf = (scoring) => {
-      openResult({ players: Array.from(lastState.players), size: lastState.size, scoring });
+    const hintOf = (scoring, size) => {
+      openResult({ players: Array.from(lastState.players), size, scoring });
       return document.querySelector("#result .hint").textContent;
     };
-    const out = { japanese: hintOf("japanese"), chinese: hintOf("chinese") };
+    const out = { japanese: hintOf("japanese", 13), japanese19: hintOf("japanese", 19), japanese9: hintOf("japanese", 9), chinese: hintOf("chinese", 13) };
     openResult(lastState);
     return out;
   })()`);
-  assert.doesNotMatch(hints.japanese, /never more prisoners/, "Japanese has no cap");
-  assert.match(hints.japanese, /every one/);
+  assert.match(hints.japanese, /never more prisoners than territory/, "Japanese on 13x13 has the cap");
+  assert.match(hints.japanese19, /never more prisoners than territory/, "and on 19x19");
+  assert.doesNotMatch(hints.japanese9, /never more prisoners/, "a 9x9 Japanese table has no cap");
+  assert.match(hints.japanese9, /every one/);
   assert.doesNotMatch(hints.chinese, /never more prisoners/, "Chinese counts no prisoners");
   assert.match(hints.chinese, /prisoners don't count/);
   rig.assertClean("the table");

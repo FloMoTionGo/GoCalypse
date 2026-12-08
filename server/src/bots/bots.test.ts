@@ -800,3 +800,15 @@ test("scoring modes: a capture past the cap still pays under Japanese, and pays 
   assert.ok(pay("japanese") > pay("gocalypse"), `${pay("japanese")} against ${pay("gocalypse")}`);
   assert.ok(pay("chinese") <= pay("gocalypse"));
 });
+
+test("scoring modes: above 9x9 a capture past the cap pays no more under Japanese than under GoCalypse", () => {
+  const size = 13;
+  const make = (scoring: string) => {
+    const v = view(size, 1, { prisoners: { base: 999, pattern: 0 }, scoring } as any);
+    v.board[boardIndex(size, 2, 2)] = stoneCode(2, "base");
+    for (const [x, y] of [[1, 2], [3, 2], [2, 1]]) v.board[boardIndex(size, x, y)] = stoneCode(1, "base");
+    return v;
+  };
+  const pay = (scoring: string) => scoreMove(make(scoring), 2, 3, "base", tanuki())!;
+  assert.equal(pay("japanese"), pay("gocalypse"));
+});
