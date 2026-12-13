@@ -3125,6 +3125,31 @@ const ISLAND_GRID = { cols: [8, 26, 44, 62, 80, 98, 116], rows: [7, 26] };
 const NAME_PLATE_MAX = 117; // art px: the name's plate, across the island's first line
 const NAME_PLATE_KATA = 92; // and where the seat's Kata stands at the line's end: up to a pixel before it
 
+/** A word in the small pixel font, cream (it sits on ink): the letters of a last-turn chip or tag. */
+function lastWord(text) {
+  const img = spriteImg(`chip_C_${text}`, G.textSprite(G.FONT_SMALL, text, G.INDEX.C), 2);
+  img.alt = "";
+  return img;
+}
+
+/**
+ * A seat's last turn as a note on its island (P.lastTurn): its word, and after a move whose stone's colour is
+ * not shown the ring with the stones it took. A chip rides at the end of the name plate; a tag hangs under the island.
+ */
+function lastNote(player, last) {
+  const el = document.createElement("span");
+  el.className = last.place === "under" ? "last-tag under" : "last";
+  el.dataset.text = last.text;
+  el.title = `${player.name} ${last.speak}`;
+  el.setAttribute("aria-label", el.title);
+  el.append(lastWord(last.text));
+  if (last.took) {
+    const ring = G.SPRITES.capturedIcon;
+    el.append(artImg("capturedIcon_cream", { ...ring, px: ring.px.map((v) => (v === G.INDEX.K ? G.INDEX.C : v)) }), lastWord(String(last.took)));
+  }
+  return el;
+}
+
 /** A line of an island's grid: down at `pos` art px from its left, or across at `pos` from its top. */
 function playerGridLine(dir, pos) {
   const line = document.createElement("i");
@@ -3149,10 +3174,11 @@ function renderPlayers(state) {
   const me = room ? room.sessionId : null;
   const layout = scene ? scene.layout : P.computeLayout(state.size || 13);
   const sig = JSON.stringify([
-    state.turnIndex, state.status, me, layout.size,
+    state.turnIndex, state.status, me, layout.size, state.size,
     players.map((p) => [p.sessionId, p.name, p.color, p.connected, p.bot, p.passed, p.score, p.finalScore, p.place, hasStoneCard(p), Array.from(p.card).join(""),
-      p.captures ? Array.from(p.captures).join() : null]),
+      p.captures ? Array.from(p.captures).join() : null, p.lastKind, p.lastX, p.lastY, p.lastTook, p.lastStone, p.lastItem]),
   ]);
+  const marketNames = new Map(Array.from(state.market || [], (m) => [m.id, m.name]));
   const rebuilt = rebuild(playersEl, sig, () => {
     const finished = state.status === "finished";
 
@@ -3187,10 +3213,31 @@ function renderPlayers(state) {
       const stones = document.createElement("span");
       stones.className = "stones";
       stones.title = `Left click: ${baseName}\nRight click: ${otherName}`;
-      const base = stoneImg(player.color), other = stoneImg(player.color + 4);
+      let base = stoneImg(player.color), other = stoneImg(player.color + 4);
       base.alt = `${baseName} stone`;
       other.alt = `${otherName} stone`;
+      // What the seat did on its latest turn (P.lastTurn): a stone's point is written inside the stone it was
+      // played with, and the stones it took ride on that stone's corner; a pass or an item are words (below).
+      const last = finished ? null : P.lastTurn(player, state.size || 13, (id) => marketNames.get(id));
+      if (last && last.place === "stone") {
+        const second = last.stone === "pattern";
+        const code = second ? player.color + 4 : player.color;
+        const marked = spriteImg(`stone_text_${code}_${last.text}`, G.stoneWithText(code, last.text), 2);
+        marked.alt = `${second ? otherName : baseName} stone, ${player.name} ${last.speak}`;
+        marked.dataset.last = last.text;
+        if (second) other = marked;
+        else base = marked;
+      }
       stones.append(base, other);
+      if (last && last.place === "stone" && last.took) {
+        const badge = document.createElement("span");
+        badge.className = "cap-badge";
+        badge.dataset.took = String(last.took);
+        badge.title = `captured ${last.took}`;
+        badge.style.left = `calc(${(last.stone === "pattern" ? 18 : 0) + 10} * var(--px))`;
+        badge.append(lastWord(String(last.took)));
+        stones.append(badge);
+      }
 
       const plate = document.createElement("span");
       plate.className = "plate";
@@ -3227,6 +3274,8 @@ function renderPlayers(state) {
         stamp.append(word);
         plate.append(stamp);
       }
+      const word = last && last.place !== "stone" ? lastNote(player, last) : null;
+      if (word && last.place === "chip") plate.append(word);
       row.append(coordPlate, stones, plate);
 
       if (!finished) {
@@ -3265,6 +3314,7 @@ function renderPlayers(state) {
         row.append(kata);
         row.classList.add("has-kata");
       }
+      if (word && last.place === "under") row.append(word);
       playersEl.appendChild(row);
     });
   });

@@ -1289,6 +1289,45 @@
     return text.replace(/\((\d+), (\d+)\)/g, (whole, x, y) => (+x < ROW_LETTERS.length && +y < ROW_LETTERS.length ? pointLabel(+x, +y) : whole));
   }
 
+  // The items' names the small pixel font can draw, short: the players panel's chip on a 9x9 table (lastTurn).
+  const ITEM_SHORT = {
+    driftwood: "DRIFT", lily_pad: "LILY", lantern_ward: "WARD", turn_lantern: "TURN", firefly_jar: "JAR", seedling: "SEED",
+    mist: "MIST", fog: "FOG", bait: "BAIT", kite: "KITE", ferry: "FERRY", skiff: "SKIFF", twin_wick: "TWIN", echo_chime: "ECHO",
+    stepping_stones: "STEPS", stone_card: "KATA", haiku_moon: "MOON", haiku_river: "RIVER", haiku_tree: "TREE",
+  };
+  const titleCase = (id) => id.split("_").map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(" ");
+
+  /** An item's name for the panel: the market's (`nameOf`), else made from its id; the Kata and the haiku are named here. */
+  function itemLabel(id, nameOf) {
+    if (id === "stone_card") return "Kata";
+    if (id.startsWith("haiku_")) return `${titleCase(id.slice(6))} haiku`; // the card's own name has a kanji the pixel font lacks
+    return (nameOf && nameOf(id)) || titleCase(id);
+  }
+
+  /**
+   * What the players panel says of a seat's latest turn (the server's PlayerState.last*), or null before its first turn
+   * (and from a server that does not send it). `place` is where it is drawn: "stone" (a stone's point, written inside
+   * the stone it was played with: `stone` says which), "chip" (a word on the name plate) or "under" (a tag under the
+   * island, for an item's full name: it has room from 13x13 up, where the islands are far enough apart; a 9x9 table gets
+   * the short word on the plate). `text` is what the pixel font draws, `speak` the same in words.
+   */
+  function lastTurn(p, size, nameOf) {
+    const kind = p && p.lastKind;
+    if (kind === "pass") return { kind, place: "chip", stone: null, text: "PASS", took: 0, speak: "passed" };
+    if (kind === "move" && p.lastX >= 0 && p.lastY >= 0) {
+      const text = pointLabel(p.lastX, p.lastY), took = p.lastTook || 0;
+      const stone = p.lastStone === "base" || p.lastStone === "pattern" ? p.lastStone : null;
+      return { kind, place: stone ? "stone" : "chip", stone, text, took, speak: `played ${text}${took ? `, captured ${took}` : ""}` };
+    }
+    if (kind === "item" && p.lastItem) {
+      const name = itemLabel(p.lastItem, nameOf);
+      const roomy = size >= 13;
+      const short = ITEM_SHORT[p.lastItem] || name.split(" ")[0].slice(0, 5).toUpperCase();
+      return { kind, place: roomy ? "under" : "chip", stone: null, text: roomy ? name.toUpperCase() : short, took: 0, speak: `used ${name}` };
+    }
+    return null;
+  }
+
   function createScene(options) {
     const opts = options || {};
     const size = opts.size || 13;
@@ -3128,6 +3167,7 @@
     PASS_SIGN_SECONDS,
     pointLabel,
     namePoints,
+    lastTurn,
     LANDING_LOOP,
     STAGE,
     stageSize,

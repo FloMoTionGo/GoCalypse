@@ -59,6 +59,16 @@ export class PlayerState extends Schema {
   // This player's own stones that GoState.seen leaves out (under their Mist):
   // pairs of board index and the code they see there, [i0, c0, i1, c1, ...].
   @view() @type(["number"]) misted = new ArraySchema<number>();
+  // What this seat did on its latest turn, for the players panel (ideas.md section 13). Open to
+  // everyone, so never more than the board shows: a stone keeps its point and the stones it took,
+  // and which of the seat's two stones it was ("base" | "pattern") unless that is a secret (a stone
+  // played in a Mist: "") or both (a Twin Wick: "both"); an item keeps its id; a pass is just a pass.
+  @type("string") lastKind: string = ""; // "" before the seat's first turn, then "move" | "pass" | "item"
+  @type("number") lastX: number = -1; // a move's point; -1 for a pass or an item
+  @type("number") lastY: number = -1;
+  @type("number") lastTook: number = 0; // stones that move captured
+  @type("string") lastStone: string = "";
+  @type("string") lastItem: string = ""; // an item's id (the Kata's too)
 }
 
 /** One item the Night Market sells. Filled from the powerup registry on room creation. */

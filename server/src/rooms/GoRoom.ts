@@ -1257,7 +1257,7 @@ export class GoRoom extends Room<GoState> {
     client.send("notice", text);
   }
 
-  private recordAction(kind: string, id: string, x: number, y: number, player: number) {
+  private recordAction(kind: string, id: string, x: number, y: number, player: number, move?: { took: number; stone: string }) {
     const action = this.state.action;
     action.seq += 1;
     action.kind = kind;
@@ -1265,6 +1265,20 @@ export class GoRoom extends Room<GoState> {
     action.x = x;
     action.y = y;
     action.player = player;
+    const seat = this.state.players.find((p) => p.color === player);
+    if (!seat) return;
+    if (kind === "move") this.noteLast(seat, "move", { x, y, took: move?.took ?? 0, stone: move?.stone ?? "" });
+    else this.noteLast(seat, "item", { item: id });
+  }
+
+  /** What a seat did on its latest turn, kept on the seat for the players panel (PlayerState.lastKind). */
+  private noteLast(seat: PlayerState, kind: "move" | "pass" | "item", what: { x?: number; y?: number; took?: number; stone?: string; item?: string } = {}) {
+    seat.lastKind = kind;
+    seat.lastX = what.x ?? -1;
+    seat.lastY = what.y ?? -1;
+    seat.lastTook = what.took ?? 0;
+    seat.lastStone = what.stone ?? "";
+    seat.lastItem = what.item ?? "";
   }
 
   // ---- timed board effects ---------------------------------------------------
@@ -2148,6 +2162,8 @@ export class GoRoom extends Room<GoState> {
     player.fireflies += FIREFLIES_PER_MOVE + this.captureFireflies(player, captured.length);
     this.clearPasses();
 
+    // Which of its two stones the seat played is public, except under a Mist (the colour is the secret), and a Twin Wick stone is both.
+    const stoneSeen = player.mist ? "" : code >= 10 ? "both" : code > 4 ? "pattern" : "base";
     if (player.twin) player.twin = false;
     if (player.mist) {
       player.mist = false;
@@ -2156,7 +2172,7 @@ export class GoRoom extends Room<GoState> {
 
     const turn = this.state.turnCount;
     this.kos.open(rawBoard, idx, captured, turn, turn + this.state.players.length);
-    this.recordAction("move", "", x, y, player.color);
+    this.recordAction("move", "", x, y, player.color, { took: captured.length, stone: stoneSeen });
     const planter = seed && seed.owner !== player.color ? this.state.players.find((p) => p.color === seed.owner) : undefined;
     this.state.lastEvent = `${player.name} played (${x}, ${y})${
       captured.length ? `, captured ${captured.length}` : ""
@@ -2350,6 +2366,7 @@ export class GoRoom extends Room<GoState> {
     const player = state.players[playerIndex];
     state.passes += 1;
     player.passed = true;
+    this.noteLast(player, "pass");
     if (state.passes >= state.players.length) {
       this.finishGame();
       return null;
@@ -2561,6 +2578,7 @@ export class GoRoom extends Room<GoState> {
       // -- unless a stone crossed the board (the 川 haiku at level 3), which the clients
       // animate from the action.
       if (moved) this.recordAction("powerup", definition.id, target2!.x, target2!.y, player.color);
+      this.noteLast(player, "item", { item: definition.id }); // the table's event line names it too
       this.state.lastEvent = `${player.name} used ${definition.name}${crossing}`;
       this.flushRiverNews(); // a Bait's creature going back
       return null;
