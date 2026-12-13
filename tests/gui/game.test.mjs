@@ -190,12 +190,17 @@ test("game: recall steps back with the arrow keys, blocks clicks, and Escape goe
   assert.equal(await b.ev("recallEl.hidden"), false);
   assert.equal(await b.ev("recallStepsEl.textContent"), "-1");
   assert.equal(await b.ev("boardEl.classList.contains('recalling')"), true);
+  // the players' cards and names get the board's recalled look, and lose it again on Live
+  assert.equal(await b.ev("playersEl.classList.contains('recalling')"), true);
+  assert.equal(await b.ev("getComputedStyle(playersEl).filter === getComputedStyle(boardEl).filter"), true);
+  assert.notEqual(await b.ev("getComputedStyle(playersEl).filter"), "none");
   const p = await rig.freePoint(5);
   await rig.clickBoard(p.x, p.y);
   await b.waitFor("/looking back/.test(noticeEl.textContent)", 3000, "the recall notice");
   await b.key("Escape");
   assert.equal(await b.ev("viewId"), null);
   assert.equal(await b.ev("recallStepsEl.textContent"), "0");
+  assert.equal(await b.ev("playersEl.classList.contains('recalling')"), false);
 });
 
 test("game: How to play tells of the river crab and the river spirit, their D6 and the Bait", async () => {

@@ -904,7 +904,9 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 #recall { display: flex; align-items: center; gap: calc(2 * var(--px)); }
 #recall[hidden] { display: none; }
 #recall-count { display: block; box-sizing: content-box; padding: 0 calc(3 * var(--px)); }
-#board.recalling { cursor: not-allowed; filter: sepia(.35) saturate(.8); }
+#board.recalling { cursor: not-allowed; }
+/* Looking back: the whole board, the players' cards and names on it too, get the same recalled look. */
+#board.recalling, #players.recalling { filter: sepia(.35) saturate(.8); }
 
 .item .tier { color: var(--muted); font-size: max(var(--min-font), calc(4.5 * var(--px))); font-weight: 400; }
 

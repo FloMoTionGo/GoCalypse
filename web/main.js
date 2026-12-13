@@ -1684,6 +1684,7 @@ function renderRecall() {
   document.getElementById("recall-live").classList.toggle("on", off === 0); // lit while the live board is on show
   recallEl.classList.toggle("looking", off > 0);
   boardEl.classList.toggle("recalling", off > 0);
+  playersEl.classList.toggle("recalling", off > 0); // the cards and names get the board's recalled look
 }
 
 // ---- the header (ideas.md §11.8) ------------------------------------------------------
