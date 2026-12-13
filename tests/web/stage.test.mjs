@@ -9,12 +9,12 @@ const { G, P } = loadWeb();
 const RGB = new Set(G.PALETTE_RGB.map(([r, g, b]) => `${r},${g},${b}`));
 const inPalette = (spr) => Array.from(spr.px).every((i) => i === 255 || RGB.has(G.PALETTE_RGB[i].join()));
 
-test("stage: k is the largest whole scale that fills the window's physical pixels with the hand under the board, uncapped, never 0", () => {
+test("stage: k is the largest scale that fills the window's physical pixels with the hand under the board, uncapped, never 0", () => {
   assert.equal(P.pickScale(1920, 950, 1, 13).k, 2);
   assert.equal(P.pickScale(1536, 760, 1.25, 13).k, 2, "the same physical pixels give the same k");
   assert.equal(P.pickScale(2560, 1310, 1, 13).k, 3, "1440p: a step more than 1080p");
   assert.equal(P.pickScale(3840, 2175, 1, 13).k, 5, "a 4K window: no cap");
-  assert.equal(P.pickScale(3840, 2100, 1.5, 13).k, 7, "physical pixels, whatever the display scaling");
+  assert.equal(P.pickScale(3840, 2100, 1.5, 13).k, 7.5, "physical pixels, whatever the display scaling (a half step past 7: 7.5 fits 3150 px)");
   assert.equal(P.pickScale(300, 200, 1, 13).k, 1, "never 0");
   assert.equal(P.pickScale(2560, 1300, 1, 25).k, 2, "25x25 in 1440p, with the hand row");
 });
@@ -88,11 +88,39 @@ test("stage: under k = 2 the scale takes half steps, so a 1366x660 laptop plays 
   assert.equal(P.pickScale(1366, 660, 1, 13).k, 1.5, "a 1366x768 laptop at 100%");
   assert.equal(P.pickScale(1280, 720, 1, 13).k, 1.5, "a 720p window");
   assert.equal(P.pickScale(1024, 700, 1, 13).k, 1.5);
-  assert.equal(P.pickScale(1920, 950, 1, 13).k, 2, "from 2 up, whole steps as before");
+  assert.equal(P.pickScale(1920, 950, 1, 13).k, 2, "a whole step where no half step fits");
   assert.equal(P.pickScale(2560, 1310, 1, 13).k, 3);
   assert.equal(P.pickScale(300, 200, 1, 13).k, 1, "never under 1");
   assert.equal(P.pickScale(1366, 660, 1, 19).k, 1, "a 19x19 stage is 515 art px tall: 1.5 does not fit a 660 px window");
   assert.equal(P.pickScale(1920, 950, 1, 19).k, 1.5, "19x19 in a 1080p window: 1.5, where it used to get 1");
+});
+
+// Whole steps from 2 up left a 19x19 table in a 1604x1312 window at k = 2, a fifth of
+// the window's height empty (one more whole step needs 1545 px): the half step
+// is there from 2 up too (tasks/2026-12-13_scaling).
+test("stage: from 2 up the scale takes half steps too, so a 19x19 table fills a 1604x1312 window's height at 2.5, not 2", () => {
+  assert.equal(P.pickScale(1604, 1312, 1, 19).k, 2.5, "19x19 in the window of the report");
+  assert.equal(P.pickScale(2560, 1310, 1, 19).k, 2.5, "19x19 in a maximised 1440p window");
+  assert.equal(P.pickScale(3840, 2100, 1.5, 13).k, 7.5, "13x13 on a scaled 4K screen");
+  assert.equal(P.pickScale(1920, 950, 1, 13).k, 2, "where the half step does not fit, the whole one stays");
+  assert.equal(P.pickScale(2560, 1310, 1, 13).k, 3);
+});
+
+test("stage: k is always the largest half step that fits, on every board size and window", () => {
+  for (const size of [9, 13, 19, 25]) {
+    const s = P.stageSize(size);
+    // As in pickScale: the art, and the three lines under the hand at their text floor.
+    const need = (k) => (s.h - P.STAGE.status) * k + Math.max(P.STAGE.status * k, 3 * (11 * 1.2 + k));
+    for (const [w, h, dpr] of [[1280, 720, 1], [1366, 660, 1], [1604, 1312, 1], [1920, 950, 1], [1920, 1200, 2], [2560, 1310, 1], [3440, 1310, 1], [3840, 2175, 1], [3840, 2100, 1.5]]) {
+      const { k } = P.pickScale(w, h, dpr, size);
+      const where = `${size}x${size} in ${w}x${h} at ${dpr}`;
+      assert.equal(k * 2, Math.round(k * 2), `${where}: k = ${k} is a multiple of a half`);
+      assert.ok(k >= 1, `${where}: never under 1`);
+      if (k === 1) continue; // the floor: nothing fits, and 1 is what it gets
+      assert.ok(s.w * k <= w * dpr && need(k) <= h * dpr, `${where}: k = ${k} fits`);
+      assert.ok(s.w * (k + 0.5) > w * dpr || need(k + 0.5) > h * dpr, `${where}: k = ${k} + 0.5 does not`);
+    }
+  }
 });
 
 test("stage: the lines under the hand get their room at the text floor, so a window that fits the art but not the words steps down", () => {

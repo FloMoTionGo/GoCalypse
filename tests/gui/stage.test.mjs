@@ -59,8 +59,11 @@ test("stage: a 1366x660 laptop plays at k = 1.5: a bigger board than at 1, no sc
   assert.equal(m.lastLineInside, true, "the last line is on the stage");
 });
 
-test("stage: 1536x864 at 125% is the same picture in device px as 1400x1000 at 100%", async () => {
-  const one = await at(1400, 1000, 1);
+// 1536x864 at 125% is 1920x1080 device px: the window to compare it with is
+// 1920x1080 at 100%. (It used to be 1400x1000, which only agreed while whole
+// steps gave both k = 2; with halves, 1080 px of height fits 2.5 and 1000 doesn't.)
+test("stage: 1536x864 at 125% is the same picture in device px as 1920x1080 at 100%", async () => {
+  const one = await at(1920, 1080, 1);
   const scaled = await at(1536, 864, 1.25);
   assert.equal(scaled.scrolls, false);
   assert.equal(scaled.w, one.w, "the stage is as wide in device px");

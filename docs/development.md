@@ -73,10 +73,12 @@ the public replays or teaches the haiku where the board is quiet.
 A 5-colour pixel scene (a wooden pier standing in a lantern river,
 water on all four sides) rendered in software from sprites defined in code:
 `web/sprites.js` (palette, sprites, icons) and `web/pixelScene.js` (scene,
-animations, weather). The board is drawn at the largest whole pixel scale
-that still fits the window, so it fills the screen without ever blurring; on
-a laptop screen where 2 doesn't fit it takes the half step, 1.5, rather than
-leave most of the window empty.
+animations, weather). The board is drawn at the largest pixel scale, in steps
+of a half, that still fits the window, so it fills the screen without ever
+blurring: at 2.5 each art pixel is two or three device pixels wide, in turn.
+Whole steps alone left a 19x19 table in a 1604x1312 window a fifth of its
+height short (k = 2, where 3 needs 1545 px); the step is `K_STEP` in
+`web/pixelScene.js` (the home screen keeps whole steps).
 `web/pixel-preview.html` shows every sprite and animation without a server,
 and can fire a thunderstorm on demand. The one exception is the Lantern Festival's night: a smooth half-dark layer with soft glows, laid over the finished frame.
 

@@ -1040,8 +1040,9 @@ function attachRoom(joined) {
 }
 
 /**
- * The table or the home screen. Each is a stage in whole device pixels: at the
- * table sizeCanvas sets --px, back home logo.js does (GoLogo.fit).
+ * The table or the home screen. Each is a stage at k device pixels per art
+ * pixel (a half step at the table, a whole one at home): at the table
+ * sizeCanvas sets --px, back home logo.js does (GoLogo.fit).
  */
 function showGame(on) {
   gameEl.hidden = !on;
@@ -1239,10 +1240,9 @@ function ensureScene(size) {
 /**
  * Lays the game screen out as one stage (ideas.md §11.9): the whole of it in art
  * pixels -- one art pixel is one scene pixel -- each drawn as k device pixels, k
- * the largest whole number that fits the window (P.pickScale; a half step, 1.5,
- * on a laptop screen where 2 doesn't fit). Whole device pixels keep every
- * sprite crisp on any display, and the same physical window gives the same
- * picture whatever Windows' scaling.
+ * the largest whole or half number that fits the window (P.pickScale; at a half,
+ * the art pixels are alternately one device pixel wider). The same physical
+ * window gives the same picture whatever Windows' scaling.
  * Everything in style.css is sized in --px, one art pixel in CSS px; the hand
  * stays under the board on every board size.
  */
@@ -1883,6 +1883,7 @@ function renderRecall() {
   document.getElementById("recall-live").classList.toggle("on", off === 0); // lit while the live board is on show
   recallEl.classList.toggle("looking", off > 0);
   boardEl.classList.toggle("recalling", off > 0);
+  playersEl.classList.toggle("recalling", off > 0); // the cards and names get the board's recalled look
 }
 
 // ---- the header (ideas.md §11.8) ------------------------------------------------------
