@@ -95,6 +95,34 @@ test("stage: under k = 2 the scale takes half steps, so a 1366x660 laptop plays 
   assert.equal(P.pickScale(1920, 950, 1, 19).k, 1.5, "19x19 in a 1080p window: 1.5, where it used to get 1");
 });
 
+// Whole steps from 2 up left a 19x19 table in a 1604x1312 window at k = 2, a fifth of
+// the window's height empty (one more whole step needs 1545 px): the half step
+// is there from 2 up too (tasks/2026-12-13_scaling).
+test("stage: from 2 up the scale takes half steps too, so a 19x19 table fills a 1604x1312 window's height at 2.5, not 2", () => {
+  assert.equal(P.pickScale(1604, 1312, 1, 19).k, 2.5, "19x19 in the window of the report");
+  assert.equal(P.pickScale(2560, 1310, 1, 19).k, 2.5, "19x19 in a maximised 1440p window");
+  assert.equal(P.pickScale(3840, 2100, 1.5, 13).k, 7.5, "13x13 on a scaled 4K screen");
+  assert.equal(P.pickScale(1920, 950, 1, 13).k, 2, "where the half step does not fit, the whole one stays");
+  assert.equal(P.pickScale(2560, 1310, 1, 13).k, 3);
+});
+
+test("stage: k is always the largest half step that fits, on every board size and window", () => {
+  for (const size of [9, 13, 19, 25]) {
+    const s = P.stageSize(size);
+    // As in pickScale: the art, and the three lines under the hand at their text floor.
+    const need = (k) => (s.h - P.STAGE.status) * k + Math.max(P.STAGE.status * k, 3 * (11 * 1.2 + k));
+    for (const [w, h, dpr] of [[1280, 720, 1], [1366, 660, 1], [1604, 1312, 1], [1920, 950, 1], [1920, 1200, 2], [2560, 1310, 1], [3440, 1310, 1], [3840, 2175, 1], [3840, 2100, 1.5]]) {
+      const { k } = P.pickScale(w, h, dpr, size);
+      const where = `${size}x${size} in ${w}x${h} at ${dpr}`;
+      assert.equal(k * 2, Math.round(k * 2), `${where}: k = ${k} is a multiple of a half`);
+      assert.ok(k >= 1, `${where}: never under 1`);
+      if (k === 1) continue; // the floor: nothing fits, and 1 is what it gets
+      assert.ok(s.w * k <= w * dpr && need(k) <= h * dpr, `${where}: k = ${k} fits`);
+      assert.ok(s.w * (k + 0.5) > w * dpr || need(k + 0.5) > h * dpr, `${where}: k = ${k} + 0.5 does not`);
+    }
+  }
+});
+
 test("stage: the lines under the hand get their room at the text floor, so a window that fits the art but not the words steps down", () => {
   // Three lines of text never under 11 device px (style.css --min-font), 1.2 line height, a margin of one art px each.
   const words = 3 * 11 * 1.2 + 3 * 1.5;

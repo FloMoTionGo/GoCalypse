@@ -68,3 +68,26 @@ test("table: on a 19x19 table in a 1080p window the hand stays under the board",
   assert.equal(m.scrolls, false, "and the stage still fits the window");
   rig.assertClean("the hand on a 19x19 table");
 });
+
+test("table: a 19x19 table in a 1604x1312 window plays at k = 2.5 and fills 95% of the window's height", async () => {
+  await b.cdp("Emulation.setDeviceMetricsOverride", { width: 1604, height: 1312, deviceScaleFactor: 1, mobile: false });
+  await wait(400);
+  const m = await b.ev(`(() => {
+    const g = gameEl.getBoundingClientRect(), foot = document.getElementById("game-foot");
+    return {
+      k: artPx() * devicePixelRatio,
+      fill: g.height / innerHeight,
+      scrolls: document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight,
+      inside: g.left >= 0 && g.top >= 0 && g.right <= innerWidth + 0.5 && g.bottom <= innerHeight + 0.5,
+      footOver: foot.scrollHeight - foot.clientHeight,
+    };
+  })()`);
+  await b.cdp("Emulation.clearDeviceMetricsOverride", {});
+  await wait(300);
+  assert.equal(m.k, 2.5, "the half step above 2");
+  assert.ok(m.fill >= 0.95, `the stage is ${(m.fill * 100).toFixed(0)}% of the window's height`);
+  assert.equal(m.scrolls, false, "no scrollbars");
+  assert.equal(m.inside, true, "the stage is all on screen");
+  assert.ok(m.footOver <= 0, `the lines under the hand overflow their room by ${m.footOver} px`);
+  rig.assertClean("the 19x19 table at k = 2.5");
+});
