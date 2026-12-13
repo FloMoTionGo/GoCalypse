@@ -114,7 +114,10 @@
   const TURTLE = ["...#####....", "..#######...", ".##.##.##.##", ".###########", "#.#######...", "..##...##..."];
   const PACE = [
     { key: "live", pace: "live", icon: HARE, name: "Live table", text: "everyone sits down now and plays it through; leave, and a lantern keeper takes your seat" },
-    { key: "correspondence", pace: "correspondence", icon: TURTLE, name: "Correspondence table", text: "no clock, and your seat is kept while you are away. No e-mail is sent yet: look under Your tables to see when it is your move" },
+    // text is a function here: what it says about e-mail depends on whether the server sends any (main.js mailOffered).
+    { key: "correspondence", pace: "correspondence", icon: TURTLE, name: "Correspondence table", text: () => (typeof mailOffered === "function" && mailOffered()
+      ? "no clock, and your seat is kept while you are away. Ask for an e-mail when it is your move, at the table or under Your tables"
+      : "no clock, and your seat is kept while you are away. No e-mail is sent yet: look under Your tables to see when it is your move") },
   ].map((t, i) => ({ ...t, col: START_COL - 2 + i, row: TABLE_ROW }));
   const TABLE_LINE = [...PACE, ...TABLE]; // every point of the Table line, left to right
   const tableAt = (col) => TABLE_LINE.find((t) => t.col === col);
@@ -536,7 +539,8 @@
   }
   function tableText(tb) {
     const picked = tablePicked(tb) ? " (picked)" : ": play a black stone here to pick it";
-    return `${tb.name}${picked}. ${tb.text[0].toUpperCase()}${tb.text.slice(1)}.`;
+    const text = typeof tb.text === "function" ? tb.text() : tb.text;
+    return `${tb.name}${picked}. ${text[0].toUpperCase()}${text.slice(1)}.`;
   }
   function modeText(m) {
     const picked = m.mode === scoringPick() ? " (picked)" : ": play a black stone here to pick it";

@@ -102,5 +102,24 @@
     return "That game couldn't be loaded just now. Wait a moment, then pick it again.";
   }
 
-  return { joinFailed, serverRestarted, lostInLobby, tableTrouble, reconnectGaveUp, listFailed, gameFailed };
+  /**
+   * An e-mail notice request failed (the mail dialog's Send, or its Stop: `button` names the one pressed). `err`
+   * is what fetch threw, or {status, message} built from the server's answer. The server's refusals of an
+   * address or of too many mails are written for people (mail/notices.ts) and are shown as they are; anything
+   * else is said here, in words.
+   */
+  function mailFailed(err, host, button = "Send") {
+    if (unreachable(err)) {
+      return host
+        ? `Can't reach ${server(host)}. Check the Server field at the bottom of the page, then press ${button} again.`
+        : `Can't reach the server. Check your internet connection, then press ${button} again.`;
+    }
+    const message = String(err.message || "").trim();
+    if ((err.status === 400 || err.status === 429) && message) return message;
+    if (err.status === 429) return `Too many tries. Wait a minute, then press ${button} again.`;
+    if (err.status === 404) return "That seat or table isn't there any more. Look under Your tables on the home screen.";
+    return `That didn't work just now. Wait a moment, then press ${button} again.`;
+  }
+
+  return { joinFailed, serverRestarted, lostInLobby, tableTrouble, reconnectGaveUp, listFailed, gameFailed, mailFailed };
 });

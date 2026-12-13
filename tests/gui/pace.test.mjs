@@ -183,3 +183,29 @@ test("pace: back at a correspondence game, the event log opens on what happened 
   await b.ev("setPacePick('live'), true");
   rig.assertClean("the catch-up log");
 });
+
+test("pace: with no mail at the server a correspondence table has no MAIL plank and Your tables offers no e-mail, and the hint stays as it was", async () => {
+  assert.equal(await b.ev("mailOn"), false, "this server's mail is off, and says so in /tables");
+  await b.ev("setPacePick('correspondence'), true");
+  await rig.joinWithBots([0, 1, 2]);
+  await b.waitFor("lastState.status === 'playing'", 10000, "the game to start");
+  assert.equal(await b.ev("document.getElementById('mail-button').hidden"), true, "no plank");
+  assert.match(await b.ev("document.getElementById('welcome-slow').textContent"), /no e-mail/i, "the hint says none is sent");
+  await rig.clickEl("#leave-button");
+  await b.waitFor("document.getElementById('leave-dialog').open", 3000, "the Leave dialog");
+  await rig.clickEl("#leave-confirm");
+  await home();
+  await b.ev("pollMyTables(), true");
+  await b.waitFor("!!document.querySelector('#your-tables button')", 25000, "the kept seat under Your tables");
+  assert.equal(await b.ev("document.querySelectorAll('#your-tables button[data-mail]').length"), 0, "no e-mail button beside it");
+  await rig.clickEl("#your-tables button");
+  await b.waitFor("!!room && !gameEl.hidden && !!lastState", 15000, "back at the table");
+  // A seat that comes back is shown what it missed, in a dialog that opens by itself: out of the way for what follows.
+  if (await b.ev("document.getElementById('event-log').open")) await rig.clickEl("#log-close");
+  await rig.clickEl("#leave-button");
+  await b.waitFor("document.getElementById('leave-dialog').open", 3000, "the Leave dialog");
+  await rig.clickEl("#leave-giveup");
+  await home();
+  await b.ev("setPacePick('live'), true");
+  rig.assertClean("the table without mail");
+});

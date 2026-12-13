@@ -315,10 +315,11 @@ const KEYCODES = { Enter: 13, Escape: 27, " ": 32, ArrowLeft: 37, ArrowUp: 38, A
 /**
  * The usual GUI test set-up: a server, web/ served, a browser. `page(hash)`
  * opens index.html with these hash parameters against this server. A
- * `dataDir` starts the server on a data folder prepared beforehand.
+ * `dataDir` starts the server on a data folder prepared beforehand, and
+ * `env` gives it extra variables (the e-mail notices' GOCALYPSE_MAIL).
  */
-export async function gameRig({ dataDir } = {}) {
-  const server = await startServer({ dataDir });
+export async function gameRig({ dataDir, env } = {}) {
+  const server = await startServer({ dataDir, env });
   let web, browser;
   try {
     web = await startWeb();

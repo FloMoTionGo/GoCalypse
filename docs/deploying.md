@@ -18,6 +18,27 @@ calls a minute per address (429 with `Retry-After` beyond that) and finds a
 seat by an index the rooms keep, not by a scan. Behind Fly the address is
 `Fly-Client-IP`, the one header a client cannot write (`src/util/net.ts`).
 
+**E-mail turn notices** (`src/mail/`) are off unless the server's environment
+turns them on. They tell the player of a correspondence table, by e-mail, that
+it is their turn, when they asked for it (double opt-in, one short mail at most
+every 6 hours per seat and table, a stop link in every mail) and have no page
+open at that table. The address is kept only in `DATA_DIR/notices.json`
+(owner-only), never in snapshots or replays, and is deleted when the player
+stops, gives up the seat, the game ends, or the table closes.
+
+| variable | meaning |
+|---|---|
+| `GOCALYPSE_MAIL` | `off` (default), `outbox` (one JSON line per mail in `DATA_DIR/outbox.jsonl`: for trying it out) or `resend` |
+| `GOCALYPSE_MAIL_KEY` | the Resend API key (resend) |
+| `GOCALYPSE_MAIL_FROM` | the sender, `GoCalypse <noreply@a-domain-you-own>`: the domain needs SPF and DKIM records at the provider, which `fly.dev` and `github.io` cannot have (resend) |
+| `GOCALYPSE_PUBLIC_URL` | where the game page lives; the mail's table link is this plus `#table=<id>` (resend: required) |
+| `GOCALYPSE_SERVER_URL` | where the server is reached from outside, for the confirm and stop links; default `https://$FLY_APP_NAME.fly.dev` |
+| `GOCALYPSE_MAIL_DAILY_CAP` | mails a day over everybody, default 100 |
+
+A resend setup missing its key, sender or public URL stays off and the start-up
+log says which. Put the key in `fly secrets set`, not in `fly.toml`. Nothing
+is sent unless a player asks for it at a table.
+
 The image is `node:24-alpine`, installed with `npm ci` from the lockfile. It
 starts as root only to make the data volume the `node` user's, then the
 server drops to `node` before it opens a port (`RUN_AS=node` in the

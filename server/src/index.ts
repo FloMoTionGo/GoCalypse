@@ -3,7 +3,9 @@ import path from "path";
 import express from "express";
 import { matchMaker, Server } from "colyseus";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { CORRESPONDENCE_ROOM, findRoomForKey, GoDebugRoom, GoRoom, tablesForKey } from "./rooms/GoRoom";
+import { CORRESPONDENCE_ROOM, findRoomForKey, GoDebugRoom, GoRoom, mailSeatFor, tablesForKey } from "./rooms/GoRoom";
+import { mailRoutes } from "./mail/routes";
+import { notices } from "./mail/notices";
 import { inviteListing, listSlowTables, listTables, startedTables, summarizeSlowTables, summarizeTables } from "./rooms/tables";
 import { deleteSnapshot, loadSnapshots, queueRestore } from "./state/persist";
 import { historyRoutes } from "./history/routes";
@@ -79,6 +81,7 @@ app.get("/tables", async (req, res) => {
       rooms: [...listTables(rooms), ...invite],
       started: startedTables.list(),
       slow: { tables: summarizeSlowTables(slowRooms), rooms: listSlowTables(slowRooms) },
+      mail: notices().enabled, // whether "e-mail me when it's my turn" is offered (mail/notices.ts)
     });
   } catch (err) {
     console.error("/tables: could not list the rooms:", err);
@@ -88,6 +91,12 @@ app.get("/tables", async (req, res) => {
 
 // Finished games, for the home screen's Replays (history/routes.ts).
 app.use(historyRoutes(historyStore));
+
+// "Your turn" notices by e-mail for correspondence tables, off unless GOCALYPSE_MAIL says otherwise (mail/).
+app.use(mailRoutes({ notices: notices(), addressOf, seatAt: mailSeatFor }));
+const mailProblems = notices().config.problems;
+for (const problem of mailProblems) console.warn(`E-mail notices: ${problem}`);
+console.log(`E-mail notices: ${notices().enabled ? notices().config.mode : "off"}`);
 
 // A player whose connection dropped (or whose server restarted) asks for the seat
 // its tab's secret belongs to. The answer is a seat reservation, which the
@@ -153,6 +162,8 @@ console.log(`Debug tables (go_debug): ${debugRooms ? "on" : "off"}`);
 
 /** Games that were under way when the server last stopped come back as rooms of their own. */
 async function restoreGames() {
+  const restoreBegan = Date.now();
+  const restored: string[] = [];
   for (const { roomId, snapshot } of loadSnapshots()) {
     try {
       // The pool the table was opened in goes back on its listing, so a correspondence table that
@@ -163,11 +174,14 @@ async function restoreGames() {
       // The room took its old id and has written its snapshot over the old file; only if it
       // could not (an id it would not take) is the old file a leftover.
       if (made.roomId !== roomId) deleteSnapshot(roomId);
+      restored.push(made.roomId);
       console.log(`Restored game ${roomId} (${snapshot.room})`);
     } catch (err) {
       console.error(`Could not restore game ${roomId}:`, err);
     }
   }
+  // An e-mail address belongs to a table that is still there: those of tables that did not come back go too.
+  notices().sweep(restored, restoreBegan);
 }
 
 gameServer.listen(port).then(restoreGames);

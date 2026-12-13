@@ -167,3 +167,26 @@ test("index.html: the board's weather layer is a canvas after the players' rows,
   assert.match(layer[0], /aria-hidden="true"/);
   assert.match(layer[0], /class="px"/);
 });
+
+// E-mail notices (tasks/2026-12-06_correspondence_email): a plank at a correspondence table opens a dialog
+// to give an address. Every control in it has a name a screen reader reads, and the plank begins hidden:
+// main.js shows it only when the server says it sends mail.
+test("index.html's mail dialog names itself, its address field and its status line, and the MAIL plank begins hidden with a name of its own", () => {
+  const h = html();
+  const dialog = h.match(/<dialog id="mail-dialog"[\s\S]*?<\/dialog>/);
+  assert.ok(dialog, "a dialog#mail-dialog");
+  assert.match(dialog[0], /aria-labelledby="mail-title"/);
+  assert.match(dialog[0], /<h2 id="mail-title">[^<]+<\/h2>/);
+  const input = dialog[0].match(/<input id="mail-input"[^>]*>/);
+  assert.ok(input, "the address field");
+  assert.match(input[0], /type="email"/);
+  assert.match(input[0], /autocomplete="email"/);
+  assert.match(input[0], /aria-label="E-mail address"/);
+  assert.match(input[0], /maxlength="254"/);
+  assert.match(input[0], /spellcheck="false"/);
+  assert.match(dialog[0], /<button id="mail-send"[^>]*>Send<\/button>/);
+  assert.match(dialog[0], /<button id="mail-stop"[^>]*hidden[^>]*>[^<]+<\/button>/, "Stop starts hidden");
+  assert.match(dialog[0], /<button id="mail-close"[^>]*aria-label="Close"/);
+  assert.match(dialog[0], /<p id="mail-status"[^>]*role="status"/);
+  assert.match(h, /<button id="mail-button" class="plank"[^>]*aria-label="E-mail me when it's my turn"[^>]*hidden/);
+});

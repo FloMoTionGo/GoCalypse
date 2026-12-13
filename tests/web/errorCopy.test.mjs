@@ -128,3 +128,31 @@ test("error copy: a lobby island that filled or closed before the join says so a
   }
   assert.match(c.joinFailed(unreachable[1], null, { lobby: true }), /Can't reach the server/, "an unreachable server is told as always");
 });
+
+// E-mail notices (tasks/2026-12-06_correspondence_email): the mail dialog's own failures. The server's
+// refusals of an address or of too many tries are written for people and shown as they are.
+test("error copy: the mail dialog says what happened and what to do, shows the server's own refusals as written, and names a typed server", () => {
+  const c = C();
+  for (const err of unreachable) {
+    const usual = c.mailFailed(err, null);
+    assert.match(usual, /^Can't reach the server\./, usual);
+    assert.match(usual, /press Send/i, usual);
+    const typed = c.mailFailed(err, "localhost:2567");
+    assert.match(typed, /^Can't reach the server at localhost:2567\./, typed);
+    assert.match(typed, /Server field/, typed);
+  }
+  const refusal = "That doesn't look like an e-mail address. Check it and try again.";
+  assert.equal(c.mailFailed({ status: 400, message: refusal }, null), refusal, "a refusal in the server's words");
+  const limit = "That address has had its mails for today. Try again tomorrow.";
+  assert.equal(c.mailFailed({ status: 429, message: limit }, null), limit);
+  assert.match(c.mailFailed({ status: 429, message: "" }, null), /wait a minute, then press Send/i, "too many tries, said by the page when the server said nothing");
+  assert.match(c.mailFailed({ status: 404, message: "" }, null), /Your tables/, "a seat or a table that is gone points back to Your tables");
+  const down = c.mailFailed({ status: 502, message: "The mail could not be sent just now." }, null);
+  assert.match(down, /press Send/i, down);
+  assert.match(c.mailFailed({ status: 500, message: "" }, null), /press Send/i);
+  for (const err of [{ status: 500, message: "TypeError: x is undefined" }, { status: 502, message: "provider said 422" }, { status: 404, message: "" }]) {
+    const text = c.mailFailed(err, null);
+    assert.doesNotMatch(text, RAW, text);
+    assert.ok(!err.message || !text.includes(err.message), `"${err.message}" must not show: ${text}`);
+  }
+});
