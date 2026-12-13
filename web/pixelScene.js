@@ -3041,8 +3041,8 @@
 
   // ---------------------------------------------------------------------------
   // The stage (ideas.md §11.9): the whole game screen in art pixels -- one art
-  // pixel is one scene pixel -- and the whole number k of device pixels each one
-  // takes. The scene; above it the sky row, the header's planks in it; under it the
+  // pixel is one scene pixel -- and the number k (a multiple of a half) of device
+  // pixels each one takes. The scene; above it the sky row, the header's planks in it; under it the
   // hand of cards, on every board size, and the hint, notice and
   // last-event lines. The header's art is drawn smaller and the hand's larger
   // than the rest (HEADER_SCALE, HAND_SCALE). main.js lays the page out to these
@@ -3077,21 +3077,23 @@
     return (s.h - STAGE.status) * k + Math.max(STAGE.status * k, words);
   }
 
+  /** The steps of k, in device px per art px: halves (2.5 draws art pixels 2-3-2-3 device px wide). */
+  const K_STEP = 0.5;
+
   /**
    * The largest k for which the stage fits the window in device pixels, so it
    * fills the window on any screen and Windows' display scaling doesn't
-   * matter: a whole number from 2 up, so every art pixel is k device pixels;
-   * under 2 a whole k would leave most of a laptop's screen empty, so there the
-   * steps are halves (1.5 draws art pixels 1-2-1-2 device px wide). At least 1.
+   * matter. The steps are halves all the way: whole steps left a 19x19 table in
+   * a 1604x1312 window at k = 2, a fifth of its height empty, where one more
+   * whole step needs 1545 px and 2.5 needs 1288. At least 1.
    */
   function pickScale(innerW, innerH, dpr, size) {
     const W = innerW * dpr, H = innerH * dpr;
     const s = stageSize(size);
     const fits = (k) => s.w * k <= W && stageHeightAt(s, k) <= H;
-    let k = Math.floor(Math.min(W / s.w, H / s.h));
-    while (k > 1 && !fits(k)) k -= 1;
-    if (k >= 2) return { k };
-    return { k: fits(1.5) ? 1.5 : 1 };
+    let k = Math.floor(Math.min(W / s.w, H / s.h) / K_STEP) * K_STEP;
+    while (k > 1 && !fits(k)) k -= K_STEP;
+    return { k: Math.max(1, k) };
   }
 
   // The home screen is a stage too (logo.js): the logo's river scene, the word

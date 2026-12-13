@@ -77,8 +77,9 @@ test("landing: four islands, one a seat, each centred on an eighth of the deck's
 });
 
 test("landing: the stage is wider by the landing alone, and a maximised window keeps the board's scale on every size", () => {
-  // k per size [13, 19, 25] before the landing (tasks/2026-11-07_turn_landing/stage-k-table.cjs): width is free.
-  const want = [[3840, 2260, [5, 4, 3]], [3840, 2030, [4, 3, 3]], [2560, 1310, [3, 2, 2]], [1920, 1070, [2, 2, 1.5]], [1920, 950, [2, 1.5, 1.5]], [1366, 650, [1.5, 1, 1]]];
+  // k per size [13, 19, 25]: width is free, the height decides (tasks/2026-11-07_turn_landing/stage-k-table.cjs
+  // had whole steps from 2 up; the half steps of tasks/2026-12-13_scaling are the largest k that fits, checked by hand).
+  const want = [[3840, 2260, [5, 4, 3.5]], [3840, 2030, [4.5, 3.5, 3]], [2560, 1310, [3, 2.5, 2]], [1920, 1070, [2.5, 2, 1.5]], [1920, 950, [2, 1.5, 1.5]], [1366, 650, [1.5, 1, 1]]];
   SIZES.forEach((n, i) => {
     assert.equal(P.stageSize(n).w, OLD_WIDTH[n] + LANDING + 72, `${n}: across: the old scene, the landing and the market's water`);
     for (const [w, h, ks] of want) assert.equal(P.pickScale(w, h, 1, n).k, ks[i], `${n}x${n} in ${w}x${h}`);

@@ -9,12 +9,12 @@ const { G, P } = loadWeb();
 const RGB = new Set(G.PALETTE_RGB.map(([r, g, b]) => `${r},${g},${b}`));
 const inPalette = (spr) => Array.from(spr.px).every((i) => i === 255 || RGB.has(G.PALETTE_RGB[i].join()));
 
-test("stage: k is the largest whole scale that fills the window's physical pixels with the hand under the board, uncapped, never 0", () => {
+test("stage: k is the largest scale that fills the window's physical pixels with the hand under the board, uncapped, never 0", () => {
   assert.equal(P.pickScale(1920, 950, 1, 13).k, 2);
   assert.equal(P.pickScale(1536, 760, 1.25, 13).k, 2, "the same physical pixels give the same k");
   assert.equal(P.pickScale(2560, 1310, 1, 13).k, 3, "1440p: a step more than 1080p");
   assert.equal(P.pickScale(3840, 2175, 1, 13).k, 5, "a 4K window: no cap");
-  assert.equal(P.pickScale(3840, 2100, 1.5, 13).k, 7, "physical pixels, whatever the display scaling");
+  assert.equal(P.pickScale(3840, 2100, 1.5, 13).k, 7.5, "physical pixels, whatever the display scaling (a half step past 7: 7.5 fits 3150 px)");
   assert.equal(P.pickScale(300, 200, 1, 13).k, 1, "never 0");
   assert.equal(P.pickScale(2560, 1300, 1, 25).k, 2, "25x25 in 1440p, with the hand row");
 });
@@ -88,7 +88,7 @@ test("stage: under k = 2 the scale takes half steps, so a 1366x660 laptop plays 
   assert.equal(P.pickScale(1366, 660, 1, 13).k, 1.5, "a 1366x768 laptop at 100%");
   assert.equal(P.pickScale(1280, 720, 1, 13).k, 1.5, "a 720p window");
   assert.equal(P.pickScale(1024, 700, 1, 13).k, 1.5);
-  assert.equal(P.pickScale(1920, 950, 1, 13).k, 2, "from 2 up, whole steps as before");
+  assert.equal(P.pickScale(1920, 950, 1, 13).k, 2, "a whole step where no half step fits");
   assert.equal(P.pickScale(2560, 1310, 1, 13).k, 3);
   assert.equal(P.pickScale(300, 200, 1, 13).k, 1, "never under 1");
   assert.equal(P.pickScale(1366, 660, 1, 19).k, 1, "a 19x19 stage is 515 art px tall: 1.5 does not fit a 660 px window");

@@ -1,8 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    { "test": "stage: from 2 up the scale takes half steps too, so a 19x19 table fills a 1604x1312 window's height at 2.5, not 2", "feature": "scale-halves", "tier": "web", "since": "2026-12-13" },
-    { "test": "stage: k is always the largest half step that fits, on every board size and window", "feature": "scale-halves", "tier": "web", "since": "2026-12-13" },
-    { "test": "table: a 19x19 table in a 1604x1312 window plays at k = 2.5 and fills 95% of the window's height", "feature": "scale-halves", "tier": "gui", "since": "2026-12-13" }
-  ]
+  "pending": []
 }
