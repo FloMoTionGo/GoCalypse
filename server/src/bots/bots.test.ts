@@ -267,9 +267,16 @@ test("a match by a frozen style still comes out move for move the same", () => {
   // are paid for the distance to the nearest stone of any other colour, so the
   // four colours start apart (tasks/2026-11-11_four_colours, the 9x9 bot work).
   // The match is longer again: 357 turns, 353 stones.
+  //
+  // 2026-12-13, 8d95afdc -> f13e1d33: a group's liberties are counted as points
+  // (rules/goRules.ts findGroup), no longer once for every stone of the group
+  // that touches one. The bots read atari and two liberties off that count, so a
+  // big group on its last liberty read as safe and a bot filled its own
+  // second-to-last one (a replay, 19x19, turn 414: 27 stones lost). The match is
+  // longer, 405 turns and 400 stones, where it was 357 and 353.
   const match = playMatch(20260922, [PINNED, PINNED, PINNED, PINNED]);
-  assert.equal(digest(match.board), "8d95afdc");
-  assert.deepEqual([match.turns, match.stones, match.finished], [357, 353, true]);
+  assert.equal(digest(match.board), "f13e1d33");
+  assert.deepEqual([match.turns, match.stones, match.finished], [405, 400, true]);
 });
 
 test("the drifter still only offers legal points", () => {
@@ -811,4 +818,69 @@ test("scoring modes: above 9x9 a capture past the cap pays no more under Japanes
   };
   const pay = (scoring: string) => scoreMove(make(scoring), 2, 3, "base", tanuki())!;
   assert.equal(pay("japanese"), pay("gocalypse"));
+});
+
+// ---- liberties are points, and a group's own liberties are not spent for nothing -------------
+
+// A black base group of 22 stones across the whole 5x5 board, with driftwood at (1,0) so that
+// the hole at (1,1) is not an eye (a neighbour that is not black keeps it a point worth
+// weighing). HOLES_ONE has that hole alone, HOLES_TWO adds (3,3), which touches four of its stones.
+const HOLES_ONE = ["19111", "1.111", "11111", "11111", "11111"];
+const HOLES_TWO = ["19111", "1.111", "11111", "11.11", "11111"];
+
+test("a stone on a big group's second-to-last liberty is charged as the self-atari it is, however many stones the last one touches", () => {
+  const s = TAKES_ONLY;
+  const none = scoreMove(view(5, 1, { board: board(HOLES_TWO) }), 1, 1, "base", { ...s, selfAtari: 0 });
+  assert.equal(none, 0, "the position itself is neutral under a style that charges nothing");
+  assert.equal(scoreMove(view(5, 1, { board: board(HOLES_TWO) }), 1, 1, "base", s), -s.selfAtari * 6);
+});
+
+test("a stone that leaves a big group on two liberties pays the thin charge, however many stones each of them touches", () => {
+  const s: Style = { ...TAKES_ONLY, thin: 700 };
+  const three = ["19111", "1.111", "11111", "1.1.1", "11111"]; // three holes: filling (1,1) leaves (1,3) and (3,3)
+  assert.equal(scoreMove(view(5, 1, { board: board(three) }), 1, 1, "base", s), -s.thin * 6);
+  assert.equal(scoreMove(view(5, 1, { board: board(HOLES_ONE) }), 1, 1, "base", s), null, "its only liberty is not a move: it is suicide");
+});
+
+test("a stone that saves a group whose single liberty touches two of its stones still pays the save", () => {
+  const s: Style = { ...TAKES_ONLY, save: 500 };
+  // Black's three stones in the corner breathe through (1,1) alone, and (1,1) touches two of them.
+  const corner = ["112..", "1....", "2....", ".....", "....."];
+  assert.equal(scoreMove(view(5, 1, { board: board(corner) }), 1, 1, "base", s), s.save * 3);
+});
+
+// Step 479 of a game on the live table (a replay, 19x19, turn 414): Ko, who holds black and
+// transparent, played M13 with its transparent stone. Point (12,11) was one of the last two
+// liberties of a transparent group of 26 stones (ten of Ko's, sixteen of Honte's). The move
+// left 27 stones on one liberty, nothing taken, and two turns later all of them were captured.
+// The board is the position before that move; "." is empty and a digit is a stone code.
+const M13_REPLAY = [
+  "8.78311.3.12242.2..",
+  ".8878833.314.242...",
+  "738183.31124.42.4..",
+  "313.3.1.312424.222.",
+  ".3.3.18111124.2.4.4",
+  "3.3318873842...2424",
+  "633.3783182.2.2.42.",
+  "663118887784222222.",
+  "5.56117858872.2....",
+  "56553655557.82.42..",
+  ".55.56.588782224.42",
+  "5.756.546667.4.224.",
+  ".886444465672444.24",
+  "67764.2.65314.4.2.4",
+  "686.624.63112412222",
+  "686555.665311233211",
+  "6666.6656113221313.",
+  "...5665.53.1121.1.3",
+  "6.56.6..61.1.1.333.",
+];
+
+test("Ko does not fill the second-to-last liberty of a 26-stone group at M13 of the replay", () => {
+  const v = view(19, 3, { board: board(M13_REPLAY) });
+  const ko = magpie();
+  assert.ok((scoreMove(v, 12, 11, "pattern", ko) ?? 0) < 0, "the move is a loss");
+  const move = rankMoves(v, ko).find((c) => c.x === 12 && c.y === 11 && c.axis === "pattern");
+  assert.ok(move, "the point is still a legal one");
+  assert.equal(isPointless(v, move!), true);
 });

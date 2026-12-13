@@ -370,3 +370,26 @@ test("driftwood: a point needs at least one empty neighbour, however many it has
   assert.equal(canPlaceNeutral(wall(empty(), [[0, 1], [2, 1], [1, 0]]), size, 1, 1), true, "one empty neighbour is enough");
   assert.equal(canPlaceNeutral(wall(empty(), [[1, 0]]), size, 0, 0), true, "a corner with one side open");
 });
+
+// A liberty is a point, not a side of a stone: an empty point that touches four stones of a
+// group is one liberty of it, however many of its stones it touches. The bots read atari
+// (one liberty) and two liberties off this count.
+test("an empty point touching four stones of a group is one liberty of it, not four", () => {
+  const size = 3;
+  const board = new Array(size * size).fill(0);
+  for (let i = 0; i < board.length; i++) board[i] = stoneCode(1, "base");
+  board[boardIndex(size, 1, 1)] = 0; // the hole in a ring of eight
+  const { group, liberties } = findGroup(board, size, 0, 0, "base");
+  assert.equal(group.length, 8);
+  assert.equal(liberties, 1);
+});
+
+test("two holes in a big group are two liberties, whatever number of its stones each touches", () => {
+  const size = 5;
+  const board = new Array(size * size).fill(stoneCode(1, "base"));
+  board[boardIndex(size, 1, 1)] = 0; // touches four stones
+  board[boardIndex(size, 0, 4)] = 0; // a corner: touches two
+  const { group, liberties } = findGroup(board, size, 2, 2, "base");
+  assert.equal(group.length, 23);
+  assert.equal(liberties, 2);
+});

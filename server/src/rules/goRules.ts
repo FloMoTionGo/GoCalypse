@@ -142,6 +142,12 @@ export function neighbors(size: number, x: number, y: number): Point[] {
  * joins the group if it shows that anchor's colour on this view. Stones of
  * any other colour never join, but being non-empty they still block -- they
  * just don't add a liberty either.
+ *
+ * A liberty is an empty point, counted once however many stones of the group
+ * touch it: a hole walled in by four of them is one liberty, the group's last
+ * if it is the only one. (It used to be counted once per touching stone, which
+ * the rules never noticed, they only ask for zero, but the bots read atari
+ * and two liberties off it and took a big group's last liberty for three.)
  */
 export function findGroup(
   board: ArrayLike<number>,
@@ -153,7 +159,7 @@ export function findGroup(
   const anchorCode = board[index(size, x, y)];
   const seen = new Set<number>();
   const group: Point[] = [];
-  let liberties = 0;
+  const liberties = new Set<number>();
   const stack: Point[] = [{ x, y }];
 
   while (stack.length > 0) {
@@ -167,14 +173,14 @@ export function findGroup(
       const nIdx = index(size, n.x, n.y);
       const nCode = board[nIdx];
       if (nCode === 0) {
-        liberties += 1;
+        liberties.add(nIdx);
       } else if (sameView(view, nCode, anchorCode) && !seen.has(nIdx)) {
         stack.push(n);
       }
     }
   }
 
-  return { group, liberties };
+  return { group, liberties: liberties.size };
 }
 
 /** One stone lifted off the board, the axis its group was judged on, and the stone that took it. */
