@@ -267,9 +267,16 @@ test("a match by a frozen style still comes out move for move the same", () => {
   // are paid for the distance to the nearest stone of any other colour, so the
   // four colours start apart (tasks/2026-11-11_four_colours, the 9x9 bot work).
   // The match is longer again: 357 turns, 353 stones.
+  //
+  // 2026-12-13, 8d95afdc -> f13e1d33: a group's liberties are counted as points
+  // (rules/goRules.ts findGroup), no longer once for every stone of the group
+  // that touches one. The bots read atari and two liberties off that count, so a
+  // big group on its last liberty read as safe and a bot filled its own
+  // second-to-last one (a replay, 19x19, turn 414: 27 stones lost). The match is
+  // longer, 405 turns and 400 stones, where it was 357 and 353.
   const match = playMatch(20260922, [PINNED, PINNED, PINNED, PINNED]);
-  assert.equal(digest(match.board), "8d95afdc");
-  assert.deepEqual([match.turns, match.stones, match.finished], [357, 353, true]);
+  assert.equal(digest(match.board), "f13e1d33");
+  assert.deepEqual([match.turns, match.stones, match.finished], [405, 400, true]);
 });
 
 test("the drifter still only offers legal points", () => {
@@ -817,7 +824,7 @@ test("scoring modes: above 9x9 a capture past the cap pays no more under Japanes
 
 // A black base group of 22 stones across the whole 5x5 board, with driftwood at (1,0) so that
 // the hole at (1,1) is not an eye (a neighbour that is not black keeps it a point worth
-// weighing), and either one or two further holes: (3,3) touches four of its stones.
+// weighing). HOLES_ONE has that hole alone, HOLES_TWO adds (3,3), which touches four of its stones.
 const HOLES_ONE = ["19111", "1.111", "11111", "11111", "11111"];
 const HOLES_TWO = ["19111", "1.111", "11111", "11.11", "11111"];
 
@@ -832,7 +839,7 @@ test("a stone that leaves a big group on two liberties pays the thin charge, how
   const s: Style = { ...TAKES_ONLY, thin: 700 };
   const three = ["19111", "1.111", "11111", "1.1.1", "11111"]; // three holes: filling (1,1) leaves (1,3) and (3,3)
   assert.equal(scoreMove(view(5, 1, { board: board(three) }), 1, 1, "base", s), -s.thin * 6);
-  assert.equal(scoreMove(view(5, 1, { board: board(HOLES_ONE) }), 1, 1, "base", s), -s.selfAtari * 6, "the last-but-none is a self-atari instead");
+  assert.equal(scoreMove(view(5, 1, { board: board(HOLES_ONE) }), 1, 1, "base", s), null, "its only liberty is not a move: it is suicide");
 });
 
 test("a stone that saves a group whose single liberty touches two of its stones still pays the save", () => {

@@ -1,41 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "an empty point touching four stones of a group is one liberty of it, not four",
-      "feature": "liberty-points",
-      "tier": "server",
-      "since": "2026-12-13"
-    },
-    {
-      "test": "two holes in a big group are two liberties, whatever number of its stones each touches",
-      "feature": "liberty-points",
-      "tier": "server",
-      "since": "2026-12-13"
-    },
-    {
-      "test": "a stone on a big group's second-to-last liberty is charged as the self-atari it is, however many stones the last one touches",
-      "feature": "liberty-points",
-      "tier": "server",
-      "since": "2026-12-13"
-    },
-    {
-      "test": "a stone that leaves a big group on two liberties pays the thin charge, however many stones each of them touches",
-      "feature": "liberty-points",
-      "tier": "server",
-      "since": "2026-12-13"
-    },
-    {
-      "test": "a stone that saves a group whose single liberty touches two of its stones still pays the save",
-      "feature": "liberty-points",
-      "tier": "server",
-      "since": "2026-12-13"
-    },
-    {
-      "test": "Ko does not fill the second-to-last liberty of a 26-stone group at M13 of the replay",
-      "feature": "liberty-points",
-      "tier": "server",
-      "since": "2026-12-13"
-    }
-  ]
+  "pending": []
 }
