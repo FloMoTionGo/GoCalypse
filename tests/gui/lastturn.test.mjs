@@ -143,10 +143,23 @@ test("lastturn: a Kata card and a 24-letter name still leave a whole name and a 
   const r = m.rows[0];
   assert.ok(r.kata, "the seat's Kata is drawn");
   assert.ok(!r.nameClipped, "the long name is not cut");
-  assert.ok(r.plate.w <= 92 * m.px + 1, `the plate stays before the Kata (${r.plate.w} of ${92 * m.px})`);
-  assert.ok(r.chip.box.r <= r.plate.r + 1, "the chip is inside it");
+  // The longest name beside a chip cannot shrink to the 92 art px before a Kata (the font has a floor):
+  // it takes the whole line, over the Kata's corner, as a name beside an AWAY stamp does (main.js fitPlayerNames).
+  assert.ok(r.plate.w <= 117 * m.px + 1, `the plate stays on the island's first line (${r.plate.w} of ${117 * m.px})`);
+  assert.ok(r.chip.box.l >= r.plate.l && r.chip.box.r <= r.plate.r + 1, "the chip is inside it");
   assert.equal(m.rows[1].tag.text, "TURN THE LANTERN", "an item's full name goes under the island, not on the crowded plate");
-  assert.ok(m.rows[1].plate.w <= 92 * m.px + 1, "so the plate is as short as without it");
+  assert.ok(m.rows[1].plate.w <= 92 * m.px + 1, "so its plate is as short as without it");
+  // An ordinary name beside a pass chip and a Kata does stay before the Kata.
+  const plain = await b.ev(madeUp([
+    { name: "Florian", lastKind: "pass", card, powerups: ["stone_card"] },
+    { name: "SwiftFalcon165", lastKind: "pass", card, powerups: ["stone_card"] },
+    NONE, NONE,
+  ]));
+  for (const row of plain.rows.slice(0, 2)) {
+    assert.ok(!row.nameClipped, "the name is whole");
+    assert.ok(row.plate.w <= 92 * plain.px + 1, `the plate stays before the Kata (${row.plate.w} of ${92 * plain.px})`);
+    assert.ok(row.chip.box.r <= row.plate.r + 1, "the chip is inside it");
+  }
 });
 
 test("lastturn: the draw follows a seat's last turn when it changes", async () => {

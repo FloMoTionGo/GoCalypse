@@ -244,6 +244,38 @@
   }
 
   /**
+   * A stone with a point written in it, in the small font (3x5) and centred: where a seat's last stone went,
+   * on the players panel's island, written in the stone it was played with. Cream on a black stone, ink on a
+   * white one. A gray stone has its shine and a see-through one the island's lines running through its glass,
+   * neither a steady ground for letters, so their point sits on a small cream label.
+   */
+  function stoneWithText(code, text) {
+    const base = stoneSprite(code);
+    const look = lookForCode(code);
+    if (!base || !look) return null;
+    const label = look === "gray" || look === "transparent";
+    const t = textSprite(FONT_SMALL, text, look === "black" ? C : K);
+    const px = base.px.slice();
+    const ox = Math.floor((base.w - t.w) / 2), oy = Math.floor((base.h - t.h) / 2);
+    if (label) {
+      const cx = (base.w - 1) / 2, cy = (base.h - 1) / 2;
+      for (let y = -1; y <= t.h; y++) {
+        for (let x = -1; x <= t.w; x++) {
+          const gx = x + ox, gy = y + oy;
+          if (Math.hypot(gx - cx, gy - cy) <= base.w / 2 - 1) px[gy * base.w + gx] = C;
+        }
+      }
+    }
+    for (let y = 0; y < t.h; y++) {
+      for (let x = 0; x < t.w; x++) {
+        const v = t.px[y * t.w + x];
+        if (v !== TRANSPARENT) px[(y + oy) * base.w + x + ox] = v;
+      }
+    }
+    return makeSprite(`stone_${look}_text_${text}`, base.w, base.h, px);
+  }
+
+  /**
    * Hover preview: left half = the player's solid (base-axis) stone, right
    * half = their gray or transparent stone, with an ink divider down the middle.
    */
@@ -1071,7 +1103,8 @@
     7: ["###", "..#", ".#.", ".#.", ".#."],
     8: ["###", "#.#", "###", "#.#", "###"],
     9: ["###", "#.#", "###", "..#", "##."],
-    // A to Z without I, as on a Go board: one letter for each row of the largest table, 25x25.
+    // A to Z: the board's row letters skip I, as on a Go board (one letter for each row of the largest table, 25x25);
+    // the I is for words, the items' names on an island (stoneWithText, the players panel's chips).
     A: [".#.", "#.#", "###", "#.#", "#.#"],
     B: ["##.", "#.#", "##.", "#.#", "##."],
     C: [".##", "#..", "#..", "#..", ".##"],
@@ -1080,6 +1113,7 @@
     F: ["###", "#..", "##.", "#..", "#.."],
     G: [".##", "#..", "#.#", "#.#", ".##"],
     H: ["#.#", "#.#", "###", "#.#", "#.#"],
+    I: ["###", ".#.", ".#.", ".#.", "###"],
     J: ["..#", "..#", "..#", "#.#", ".#."],
     K: ["#.#", "#.#", "##.", "#.#", "#.#"],
     L: ["#..", "#..", "#..", "#..", "###"],
@@ -2113,6 +2147,7 @@
     lookForCode,
     patternCode,
     stoneSprite,
+    stoneWithText,
     lobbyStoneCode,
     lobbyStoneLooks,
     LOBBY_STONE_CODES,

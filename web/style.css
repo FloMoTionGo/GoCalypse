@@ -698,6 +698,13 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 .player-row.has-kata .plate { max-width: calc(92 * var(--px)); } /* NAME_PLATE_KATA in main.js: the name ends a pixel before the Kata */
 .player-row.has-kata.wide-name .plate { max-width: calc(117 * var(--px)); z-index: 1; } /* unless it cannot shrink that far (fitPlayerNames): then over the Kata's corner */
 .player-row .card-mini { box-sizing: content-box; border: var(--px) solid var(--ink); } /* the frame round its 21 px, not in them */
+/* A seat's last turn (main.js lastNote, P.lastTurn): a chip at the end of the name plate (a pass; an item at 9x9; a stone whose
+   colour is a secret), a tag hanging under the island (an item's full name), and on the stone that carried a stone's point the
+   stones it took, as a badge on its corner. Cream pixel letters on ink; the island's fading leaves them whole. */
+.player-row .plate .last { gap: calc(2 * var(--px)); flex: none; height: calc(9 * var(--px)); padding: 0 calc(2 * var(--px)); background: var(--ink); margin-left: var(--px); }
+.player-row > .last-tag { gap: calc(2 * var(--px)); height: calc(9 * var(--px)); padding: 0 calc(2 * var(--px)); background: var(--ink); }
+.player-row > .last-tag.under { left: calc(5 * var(--px)); top: calc(41 * var(--px)); }
+.player-row .stones .cap-badge { position: absolute; top: calc(-3 * var(--px)); display: flex; padding: var(--px); background: var(--ink); line-height: 0; }
 /* A seat that passed, or whose player is away, fades its ink; the plates stay solid over the lines. */
 .player-row.faded .stones img, .player-row.faded .name, .player-row.faded .bot, .player-row.faded .card-mini { opacity: 0.45; }
 .player-row.faded .capt img, .player-row.faded .count img { opacity: 0.5; }
