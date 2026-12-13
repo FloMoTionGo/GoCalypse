@@ -2232,18 +2232,18 @@ const SCORING_LINES = {
  * Mirrors finalResults and deadStones in server/src/rules/.
  */
 function scoringFacts(state, yourTwo = "your two totals, one per colour", sharers = "Players who hold the same colour share its territory") {
-  const deadSplit = "Dead stones go to the colours around them, split evenly between the two players who hold each colour, rounded down.";
+  const deadSplit = "Dead stones go to the colours around them, split evenly between two players, rounded down.";
   const mode = state ? state.scoring || "gocalypse" : scoringPick();
   const counted = {
     gocalypse: ["prisoners", "Prisoners", "Add the stones you captured yourself with that colour, but never more than its territory: with 4 points of ground, 9 prisoners count as 4."],
     japanese: capsPrisoners(mode, state && state.size)
-      ? ["prisoners", "Prisoners", `Add the prisoners you took yourself with that colour, but never more than its territory: with 4 points of ground, 9 prisoners count as 4. Only on 9x9 does every prisoner count. ${deadSplit}`]
-      : ["prisoners", "Prisoners", `Add every prisoner you took yourself with that colour, with no limit: on 9x9 a colour is often taken off, and a cap would leave its players on nothing. ${deadSplit}`],
+      ? ["prisoners", "Prisoners", `Add your prisoners, never more than its territory (4 points: 9 prisoners count 4); on 9x9 every prisoner counts. Dead stones go to the colours around them, split evenly, rounded down.`]
+      : ["prisoners", "Prisoners", `Add every prisoner you took, with no limit: on 9x9 a cap would leave a colour's players on nothing. ${deadSplit}`],
     chinese: ["prisoners", "Stones on the board", "Add the stones of that colour still on the board. Prisoners don't count."],
   }[mode];
   const alive = mode === "gocalypse"
     ? ["otherKill", "Alive groups", "Nothing is taken off at the end: whatever stands is alive, so capture what should go before you pass."]
-    : ["otherKill", "Dead groups", "When the game ends the server takes off groups that plainly can't live, in the ground of any other colour that plainly can: a black stone inside transparent's ground goes like one inside white's. They fade on the final board and their points become ground. When in doubt a group stands."];
+    : ["otherKill", "Dead groups", "At the end the server takes off groups that plainly can't live, even in another colour's ground. They fade on the final board; their points become ground. When in doubt, a group stands."];
   const way = state
     ? ["territory", `This table counts the ${SCORING_NAME[mode]} way`, "Chosen when the table was made, and the same for everyone."]
     : ["territory", `The next table counts the ${SCORING_NAME[mode]} way`, "Picked on the lobby board's Scoring row. Every table counts one of three ways, the same for everyone at it; the other two are at the end."];
