@@ -92,6 +92,12 @@ export class TokenBucket {
     this.tokens -= 1;
     return true;
   }
+
+  /** Whole calls left to take right now (the API's X-RateLimit-Remaining). */
+  remaining(): number {
+    const t = this.now();
+    return Math.floor(Math.min(this.burst, this.tokens + ((t - this.last) * this.rate) / 1000));
+  }
 }
 
 export const MESSAGES_PER_SECOND = 20;

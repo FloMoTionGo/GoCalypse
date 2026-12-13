@@ -13,6 +13,7 @@ import { historyStore } from "./history/store";
 import { dropPrivileges, system } from "./util/privileges";
 import { addressLimits, TokenBucket } from "./util/limits";
 import { clientIp } from "./util/net";
+import { liveBotApi } from "./api/live";
 
 // Before any file or port is opened: in the container (RUN_AS=node, the
 // Dockerfile) the server makes the data volume the node user's and becomes
@@ -25,6 +26,9 @@ if (dropPrivileges({ user: process.env.RUN_AS, dataDir }, system) === "dropped")
 const port = Number(process.env.PORT) || 2567;
 const app = express();
 app.disable("x-powered-by"); // no need to name the framework on every response
+// The outside bots' API (api/routes.ts) comes before the page's CORS headers and JSON parser below:
+// it is for programs, and has neither (a bot's token is not a browser's to hold; the body limit is its own).
+app.use("/api/v1", liveBotApi(addressOf));
 app.use(express.json());
 
 // The web client is served from elsewhere, so /rejoin and /history need CORS

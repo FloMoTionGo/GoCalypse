@@ -237,3 +237,12 @@ export const BOT_SESSION = "bot:";
  * and the game stays theirs: history/recorder.ts records the seat as a person's.
  */
 export const serverSeated = (p: { sessionId: string }) => p.sessionId.startsWith(BOT_SESSION);
+
+/**
+ * Session ids of the seats an outside bot holds over the HTTP API (api/, GoRoom.seatOutside): no
+ * socket can hold one either, and the mark of such a seat for good, whoever plays it later.
+ */
+export const API_SESSION = "api:";
+
+/** Whether an outside bot took this seat: it is a bot to the table, and never a person. */
+export const outsideSeated = (p: { sessionId: string }) => p.sessionId.startsWith(API_SESSION);
