@@ -153,3 +153,19 @@ test("islets: a lobby at a board size this page has never heard of still shows",
   L.sync([{ roomId: "x", size: 9, seats: ["p", null, null, null] }], [], 0);
   assert.equal(L.get("x")?.size, 9);
 });
+
+// Lobby modes, finished (tasks/2026-12-05_lobby_modes_finish): every islet says how its table counts.
+test("islets: a lobby keeps the scoring its server listed; none listed, or one this page doesn't know, is no mode", () => {
+  const L = islets().createLobbies();
+  const seats = ["p", null, null, null];
+  L.sync([
+    { roomId: "j", size: 13, scoring: "japanese", seats },
+    { roomId: "c", size: 13, scoring: "chinese", seats },
+    { roomId: "old", size: 13, seats },
+    { roomId: "odd", size: 13, scoring: "<b>korean</b>", seats },
+  ], [], 0);
+  assert.equal(L.get("j").scoring, "japanese");
+  assert.equal(L.get("c").scoring, "chinese");
+  assert.equal(L.get("old").scoring, null, "an older server names no mode");
+  assert.equal(L.get("odd").scoring, null, "a mode this page doesn't know is never shown");
+});

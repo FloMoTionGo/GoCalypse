@@ -53,5 +53,5 @@ test("sizes over the wire: two joins for the random size sit down at one table o
     body = await (await fetch(`${server.http}/tables`)).json();
     return body.rooms.some((t) => t.roomId === first.roomId && t.size === n);
   }, 5000, "the random table to be listed with its size");
-  assert.deepEqual(body.tables.find((t) => t.size === 0), { size: 0, waiting: 2, tables: 1 });
+  assert.deepEqual(body.tables.find((t) => t.size === 0), { size: 0, scoring: "gocalypse", waiting: 2, tables: 1 });
 });

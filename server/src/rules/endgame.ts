@@ -46,6 +46,14 @@ import { deadStonesBy } from "./deadStones";
 export const SCORING_MODES = ["gocalypse", "japanese", "chinese"] as const;
 export type ScoringMode = (typeof SCORING_MODES)[number];
 
+/**
+ * The scoring mode a table was asked for, if it is one; anything else is GoCalypse (never trust
+ * client input). The room plays by it, and GET /tables tells it (rooms/tables.ts), so both agree.
+ */
+export function scoringModeOf(asked: unknown): ScoringMode {
+  return SCORING_MODES.includes(asked as ScoringMode) ? (asked as ScoringMode) : "gocalypse";
+}
+
 export type { Side };
 export type Territory = Record<Side, number>;
 

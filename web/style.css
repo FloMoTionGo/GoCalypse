@@ -86,6 +86,8 @@ h1 { margin: 0 0 calc(2 * var(--px)); color: var(--amber); }
   pointer-events: auto;
 }
 #lobby-islets-labels .islet-label .seats { color: var(--cream); font-weight: 600; }
+/* How the table counts, in the lobby board's own short words (GC, JP, CN). */
+#lobby-islets-labels .islet-label .mode { color: var(--amber); font-weight: 600; letter-spacing: 0.04em; }
 #lobby-islets-labels .islet-label.hot,
 #lobby-islets-labels .islet-label:hover:not(:disabled) { background: none; color: var(--cream); }
 #lobby-islets-labels .islet-label:disabled { background: none; color: var(--amber); cursor: default; pointer-events: none; }

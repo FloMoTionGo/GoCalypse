@@ -184,6 +184,53 @@ test("home: someone waiting at another board size is shown, and picking them set
   rig.assertClean("the home screen");
 });
 
+// Lobby modes, finished (tasks/2026-12-05_lobby_modes_finish): quick join meets only the tables of
+// the picked size and scoring, so the waiting line names each table's scoring, and Play counts
+// only the people it would sit down with.
+test("home: the waiting line names each table's scoring, and Play counts only the people at the picked size and scoring", async () => {
+  await b.ev("setPacePick('live'); setScoringPick('gocalypse'); setBoardSize(13); true");
+  const { Client } = colyseus();
+  const waiting = await new Client(rig.server.ws).create("go_custom", { name: "Kansai", playerKey: `kansai-${Date.now()}`, size: 13, scoring: "japanese" });
+  try {
+    await b.waitFor("/1 waiting at 13.13/.test(document.getElementById('lobby-presence').textContent)", 12000, "the presence line to name the table");
+    assert.match(await b.ev("document.getElementById('lobby-presence').textContent"), /1 waiting at 13.13, Japanese scoring/);
+    assert.doesNotMatch(await b.ev("joinButton.textContent"), /waiting/, "Play online at a GoCalypse 13x13 would not meet them");
+    await rig.clickEl("#lobby-presence button");
+    assert.equal(await b.ev("scoringPick()"), "japanese", "picking the table picks its scoring");
+    assert.equal(await b.ev("boardSize"), 13);
+    assert.match(await b.ev("joinButton.textContent"), /1 waiting/, "now Play would sit down with them");
+  } finally {
+    await leaveQuietly(waiting);
+    await b.ev("setScoringPick('gocalypse'); renderLobbyBots(); true");
+  }
+  await b.waitFor("/Nobody is waiting/.test(document.getElementById('lobby-presence').textContent)", 12000, "the line to say nobody waits once they left");
+  rig.assertClean("the home screen");
+});
+
+test("home: How to play on the home screen explains the scoring picked on the lobby board, and the other two ways in a line each", async () => {
+  const mode = (m) => b.ev(`window.GoLobbyIsland.modes.find((o) => o.mode === "${m}")`);
+  const cn = await mode("chinese");
+  await rig.clickLobby(cn.col, cn.row);
+  assert.equal(await b.ev("scoringPick()"), "chinese");
+  try {
+    await b.ev("document.getElementById('home-help').click(); true");
+    await b.waitFor("welcomeEl.open", 3000, "the welcome dialog");
+    const text = await b.ev("document.getElementById('welcome-scoring').textContent");
+    assert.match(text, /next table counts the Chinese way/i);
+    assert.match(text, /Japanese tables/);
+    assert.match(text, /GoCalypse tables/);
+    assert.doesNotMatch(text, /Chinese tables/, "the picked way is told in full, not twice");
+    await b.key("Escape");
+    await b.waitFor("!welcomeEl.open", 3000, "the dialog to close");
+  } finally {
+    await b.ev("(() => { if (welcomeEl.open) welcomeEl.close(); return true; })()");
+    const gc = await mode("gocalypse");
+    await rig.clickLobby(gc.col, gc.row);
+  }
+  assert.equal(await b.ev("scoringPick()"), "gocalypse");
+  rig.assertClean("the home screen");
+});
+
 // Review D4: a bot's tip on the lobby board, its kind and its powerups a line each.
 test("home: a bot's tip gives its kind and its powerups a line each, no middle dot (D4)", async () => {
   const tips = await b.ev(`Array.from(document.querySelectorAll(".bot-tip")).map((t) => ({ text: t.textContent, kind: t.querySelector(".kind")?.textContent, items: t.querySelector(".items")?.textContent }))`);

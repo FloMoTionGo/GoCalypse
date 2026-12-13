@@ -33,7 +33,7 @@ test("correspondence over the wire: a waiting correspondence table is listed und
   }, 5000, "the table under slow");
   assert.ok(!body.rooms.some((r) => r.roomId === host.roomId), "not among the live islets");
   assert.ok(!body.tables.some((t) => t.size === 9), "nor counted with the live tables");
-  assert.deepEqual(body.slow.tables, [{ size: 9, waiting: 1, tables: 1 }]);
+  assert.deepEqual(body.slow.tables, [{ size: 9, scoring: "gocalypse", waiting: 1, tables: 1 }]);
   const hare = await keep(new Client(server.ws).joinOrCreate("go_custom", { name: "Hare", playerKey: key(), size: 9 }));
   assert.notEqual(hare.roomId, host.roomId);
   assert.equal(hare.state.pace, "live");

@@ -33,7 +33,7 @@ import {
   viewValue,
   prisonerAxis,
 } from "../rules/goRules";
-import { countGame, SCORING_MODES, ScoringMode } from "../rules/endgame";
+import { countGame, ScoringMode, scoringModeOf } from "../rules/endgame";
 import {
   CARD_BASE,
   CARD_CELLS,
@@ -146,11 +146,6 @@ interface AddBotsMessage {
 
 const BOARD_SIZE = 13; // the default table
 export { BOARD_SIZES }; // the tables one may ask for (rooms/sizes.ts)
-
-/** The scoring mode a create asked for, if it is one; anything else is GoCalypse (never trust client input). */
-function scoringOf(asked: unknown): ScoringMode {
-  return SCORING_MODES.includes(asked as ScoringMode) ? (asked as ScoringMode) : "gocalypse";
-}
 
 /**
  * The board size a create asked for, if it is one of BOARD_SIZES; RANDOM_SIZE (the lobby's "?") draws one of
@@ -402,7 +397,7 @@ export class GoRoom extends Room<GoState> {
     const size = boardSizeOf(options?.size);
     state.size = size;
     this.kos = new KoWatch(size);
-    state.scoring = scoringOf(options?.scoring);
+    state.scoring = scoringModeOf(options?.scoring);
     state.pace = this.roomName === CORRESPONDENCE_ROOM ? "correspondence" : "live";
     this.pool = { size: options?.size === RANDOM_SIZE ? RANDOM_SIZE : size, scoring: state.scoring };
     if (state.pace === "correspondence") {

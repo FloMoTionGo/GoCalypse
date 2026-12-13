@@ -99,7 +99,7 @@ test("GET /tables counts the people waiting at each board size, and a table is g
   const debug = await sit("go_debug", { name: "Debugging", size: 13 });
   try {
     await until(async () => (await tablesNow()).length === 1, 5000, "the table to be listed");
-    assert.deepEqual(await tablesNow(), [{ size: 19, waiting: 1, tables: 1 }], "one person at 19x19; the debug table is not offered");
+    assert.deepEqual(await tablesNow(), [{ size: 19, scoring: "gocalypse", waiting: 1, tables: 1 }], "one person at 19x19; the debug table is not offered");
     const second = await new Client(server.ws).joinById(first.roomId, { playerKey: `tables-${Date.now()}`, name: "Second" });
     try {
       await until(async () => (await tablesNow())[0]?.waiting === 2, 5000, "the second person to be counted");
@@ -138,7 +138,7 @@ test("GET /tables lists each lobby with its seats, and a game that starts moves 
     assert.equal(lobby.seats[me.color - 1], "p", "the host at their colour");
     assert.equal(lobby.seats[bot.color - 1], "bot:shark", "the bot by its kind");
     assert.ok(!JSON.stringify(body).includes("Hostname"), "nobody's name is listed");
-    assert.deepEqual(body.tables, [{ size: 19, waiting: 1, tables: 1 }], "the counts are still there for older pages");
+    assert.deepEqual(body.tables, [{ size: 19, scoring: "gocalypse", waiting: 1, tables: 1 }], "the counts are still there for older pages");
 
     host.send("addBots", { ids: ["pure", "pure"] });
     await until(() => host.state.status === "playing", 5000, "the game to start");
@@ -150,5 +150,25 @@ test("GET /tables lists each lobby with its seats, and a game that starts moves 
     assert.equal(typeof started.at, "number");
   } finally {
     await leaveQuietly(host);
+  }
+});
+
+// Lobby modes, finished (tasks/2026-12-05_lobby_modes_finish): quick join pools tables by size
+// and scoring, so GET /tables counts each pool apart and says how every lobby counts.
+test("GET /tables counts a Japanese and a GoCalypse table at 13x13 apart, and lists each lobby with its scoring", async () => {
+  const jp = await sit("go_custom", { name: "Kansai", size: 13, scoring: "japanese" });
+  const gc = await sit("go_custom", { name: "Calypso", size: 13 });
+  try {
+    await until(async () => (await tablesNow()).reduce((n, t) => n + t.waiting, 0) === 2, 5000, "both people counted");
+    assert.deepEqual(await tablesNow(), [
+      { size: 13, scoring: "gocalypse", waiting: 1, tables: 1 },
+      { size: 13, scoring: "japanese", waiting: 1, tables: 1 },
+    ]);
+    const rooms = (await tablesBody()).rooms;
+    assert.equal(rooms.find((t) => t.roomId === jp.roomId)?.scoring, "japanese");
+    assert.equal(rooms.find((t) => t.roomId === gc.roomId)?.scoring, "gocalypse", "a table asked for without a mode counts the GoCalypse way");
+  } finally {
+    await leaveQuietly(jp);
+    await leaveQuietly(gc);
   }
 });
