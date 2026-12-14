@@ -33,6 +33,8 @@ const helpButton = document.getElementById("help-button");
 const welcomeEl = document.getElementById("welcome");
 const welcomeCloseButton = document.getElementById("welcome-close");
 const botsButton = document.getElementById("bots-button");
+const startButton = document.getElementById("start-button");
+const startNoteEl = document.getElementById("start-note");
 const passButton = document.getElementById("pass-button");
 const resultButton = document.getElementById("result-button");
 const inviteButton = document.getElementById("invite-button"); // a private table's link to pass on (tasks/2026-11-28_lobby_modes)
@@ -1095,6 +1097,9 @@ async function connect(lobbyId) {
     // whoever is already waiting, or sit down at the lobby island you picked.
     // The turtle on the lobby board asks for a correspondence table (the debug room has none).
     const roomName = ROOM_NAME === "go_custom" && pacePick === "correspondence" ? CORRESPONDENCE_ROOM : ROOM_NAME;
+    // A live table this page opens has a host: the first person seated starts it (inbox P6a). Only the table's creation
+    // reads this; a correspondence table and the debug room start as they fill, and the server never hosts them.
+    if (roomName === "go_custom") options.host = true;
     attachRoom(lobbyId ? await client.joinById(lobbyId, options)
       : bots.length || opensPrivate ? await client.create(roomName, options) : await client.joinOrCreate(roomName, options));
     if (lobbyId && lobbyId === inviteId) {
@@ -2089,7 +2094,7 @@ function onState(state) {
 
   // Bots that filled the table start the game at once: the player only opened
   // the welcome screen to seat them, so put the board back in front of them.
-  if (closeWelcomeOnStart && state.status === "playing") {
+  if (closeWelcomeOnStart && (state.status === "playing" || (state.hasHost && state.players.length === BOT_SEATS))) {
     closeWelcomeOnStart = false;
     if (welcomeEl.open) welcomeEl.close();
   }
@@ -2533,7 +2538,9 @@ function pickedIds() {
 
 /** Bots can be added by someone at the table, before the game starts, while there is room. */
 function botMenuAvailable(state) {
-  return !!state && !!myPlayer && state.status === "waiting" && botRoom(state) > 0;
+  if (!state || !myPlayer || state.status !== "waiting" || botRoom(state) === 0) return false;
+  const hosted = P.waitingRoom(state, room && room.sessionId);
+  return !hosted.hosted || hosted.iAmHost; // at a hosted table only its host seats the bots
 }
 
 function renderBotMenu(state) {
@@ -2541,7 +2548,19 @@ function renderBotMenu(state) {
   inviteButton.hidden = !(state && state.private && state.status === "waiting" && myPlayer);
   if (inviteButton.hidden && inviteDialogEl.open) inviteDialogEl.close();
   renderMailPlank(state);
+  renderWaitingRoom(state);
   if (welcomeEl.open) renderWelcomeBots(state);
+}
+
+/**
+ * A hosted table waiting for its fourth seat or for its host (P.waitingRoom): the host's START plank shows once all
+ * four seats are taken, and a note in the header says what is left to do (the host) or whom the table waits for (a guest).
+ */
+function renderWaitingRoom(state) {
+  const waiting = P.waitingRoom(state, room && room.sessionId);
+  startButton.hidden = !(waiting.canStart && myPlayer);
+  startNoteEl.hidden = !(waiting.hosted && waiting.note && myPlayer);
+  startNoteEl.textContent = startNoteEl.hidden ? "" : waiting.note;
 }
 
 /** One row per bot, built once and then updated in place so a click never loses keyboard focus. */
@@ -2684,7 +2703,7 @@ function renderWelcomeBots(state) {
   const left = freeSeats(state) - n;
   welcomeBotsNoteEl.textContent =
     n === 0 ? "" :
-    left === 0 ? "The game starts as soon as they sit down." :
+    left === 0 ? (state.hasHost ? "Then press Start, in the header, when you are ready." : "The game starts as soon as they sit down.") :
     `${left === 1 ? "1 seat stays" : `${left} seats stay`} open for other players.`;
 }
 
@@ -2724,7 +2743,7 @@ function startStorm(state) {
 
 function renderStatus(state, players) {
   const statusLabel = {
-    waiting: `Waiting for players (${players.length}/4)...`,
+    waiting: P.waitingRoom(state, room && room.sessionId).note || `Waiting for players (${players.length}/4)...`,
     playing: state.passes > 0 ? `Game in progress · ${state.passes}/${players.length} passed` : "Game in progress",
     finished: "Game finished",
   }[state.status] || state.status;
@@ -4451,6 +4470,8 @@ plank(passButton, "PASS");
 plank(helpButton, "?");
 plank(document.getElementById("leave-button"), G.SPRITES.leaveBoat);
 plank(botsButton, "ADD BOTS");
+plank(startButton, "START");
+startButton.addEventListener("click", () => room && room.send("start"));
 plank(resultButton, "RESULTS");
 plank(inviteButton, "INVITE");
 plank(mailButton, "MAIL");

@@ -75,7 +75,7 @@ test("waiting room: a guest's page has no START and no ADD BOTS, and says whom t
   host.send("addBots", { ids: ["pure", "pure"] });
   await until(() => host.state && host.state.players && host.state.players.length === 3, 5000, "the host's table with two bots");
   await b.ev(`joinLobby(${JSON.stringify(host.roomId)}); true`);
-  await b.waitFor("lastState && lastState.players.length === 4 && !!myPlayer", 10000, "the guest's seat");
+  await b.waitFor(`room && room.roomId === ${JSON.stringify(host.roomId)} && lastState.players.length === 4 && !!myPlayer`, 10000, "the guest's seat at Hosty's table");
   assert.equal(await b.ev("lastState.status"), "waiting", "the table waits for Hosty");
   assert.equal(await startShown(), false, "a guest has no START");
   assert.equal(await b.ev("botsButton.hidden"), true, "and does not seat bots");

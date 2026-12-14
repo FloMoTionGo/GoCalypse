@@ -335,6 +335,9 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 /* A guest's name can hold any character, so it stays in the system font; the fixed words are pixel art. */
 #hdr-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 700; font-size: max(var(--min-font), calc(6 * var(--px))); }
 #hdr-turn.my-turn #hdr-name { color: var(--amber); }
+/* A hosted table's note under the hand: what the host has left to do, or whom the table waits for (renderWaitingRoom in main.js). */
+.start-note { color: var(--amber); font-weight: 700; }
+.start-note[hidden] { display: none; }
 #hdr-turn img { flex-shrink: 0; }
 
 /* A plank button (sprites.js plankLabel): a real <button> holding its faces as images. */

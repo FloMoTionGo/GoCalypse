@@ -396,6 +396,13 @@ each kind**, but **no more than three bots in all** (the server enforces this
 too). Two of a kind are numbered ("Honte", "Honte 2"). The lanterns beside each
 name show how much of the Night Market it uses.
 
+A live table opened from the page has a **host**: the first person to sit down
+(when they leave, the next one to have sat down). The fourth seat does not start
+the game. The host presses **Start** in the header once all four seats are taken,
+people and bots alike; until then a guest reads "Waiting for <host> to start" under
+the hand. Only the host seats bots. A correspondence table and the debug table have
+no host: they start as soon as the fourth seat fills.
+
 Every bot move takes the same **ten seconds**, whichever bot and whichever turn, so
 the game can be followed: with three bots at a table that is about half a minute
 between your turns. There is no setting and no sign that a bot is "thinking". A bot

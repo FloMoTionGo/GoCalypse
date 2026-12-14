@@ -87,13 +87,15 @@ test("index.html has an empty, hidden \"This table\" box above How to play, outs
 
 // Inbox P6a: a hosted table's host starts the game from a START plank in the header, beside ADD BOTS, and a
 // guest reads whom the table waits for in a note there. Both stay hidden until the page has a hosted, waiting table.
-test("index.html has a hidden START plank and a hidden note in the header's turn area (P6a)", () => {
+test("index.html has a hidden START plank in the header's turn area and a hidden note under the hand (P6a)", () => {
   const h = html();
   const start = h.indexOf('<div id="hdr-turn"');
   const turn = h.slice(start, h.indexOf("</header>", start));
   assert.match(turn, /<button[^>]*id="start-button"[^>]*class="plank"[^>]*hidden|<button[^>]*class="plank"[^>]*id="start-button"[^>]*hidden/, "a hidden plank#start-button");
-  assert.match(turn, /id="start-note"[^>]*hidden/, "a hidden #start-note");
   assert.ok(turn.indexOf('id="start-button"') < turn.indexOf('id="result-button"') && turn.indexOf('id="bots-button"') < turn.indexOf('id="start-button"'), "after ADD BOTS, before RESULTS");
+  const foot = h.slice(h.indexOf('<div id="game-foot"'));
+  assert.match(foot, /<p[^>]*id="start-note"[^>]*hidden/, "a hidden #start-note in the foot, under the hand");
+  assert.ok(foot.indexOf('id="start-note"') < foot.indexOf('id="board-hint"'), "above the click hint");
 });
 
 // Review U4: the error sentences live in web/errorCopy.js, which main.js and

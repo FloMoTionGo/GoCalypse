@@ -105,6 +105,8 @@
           <span id="hdr-name" hidden></span>
           <img id="hdr-label" class="px" alt="" />
           <button id="bots-button" class="plank" type="button" aria-label="Add bots" hidden></button>
+          <!-- A hosted table's host starts the game here once all four seats are taken (renderWaitingRoom() in main.js). -->
+          <button id="start-button" class="plank" type="button" aria-label="Start the game" title="Everyone is here: start the game" hidden></button>
           <button id="result-button" class="plank" type="button" aria-label="Results" hidden></button>
           <!-- A private table's invitation link, while it waits for players (tasks/2026-11-28_lobby_modes). -->
           <button id="invite-button" class="plank" type="button" aria-label="Invitation link" title="The link to pass on" hidden></button>
@@ -148,6 +150,8 @@
             <div id="board-foot">
               <div id="hand" role="group" aria-label="Hand"></div>
             </div>
+            <!-- A hosted table's note: what the host has left to do, or whom a guest waits for (renderWaitingRoom() in main.js). -->
+            <p id="start-note" class="status start-note" role="status" hidden></p>
             <p id="board-hint" class="hint">Left click: your black or white stone &middot; Right click: your gray or transparent stone</p>
             <p id="notice" class="status notice" role="status"></p>
             <p id="last-event" class="status" title="Click for the last ten events"></p>

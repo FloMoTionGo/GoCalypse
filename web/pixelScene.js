@@ -1289,6 +1289,34 @@
     return text.replace(/\((\d+), (\d+)\)/g, (whole, x, y) => (+x < ROW_LETTERS.length && +y < ROW_LETTERS.length ? pointLabel(+x, +y) : whole));
   }
 
+  // ---- The waiting room's host and Start (inbox 2026-12-13, P6a) -------------------------------------------------
+
+  const TABLE_SEATS = 4; // MAX_PLAYERS in server/src/rooms/GoRoom.ts
+
+  /**
+   * A live table a person opened has a host (GoState.hasHost): the first person seated, the same one the server's
+   * hostOf finds, since the synced array is join order. While the table waits, the host starts the game once all
+   * four seats are taken, and seats the bots; a guest only waits. From the synced state alone, so every page agrees.
+   * An outside bot's seat (session "api:") and a bot's are no one's host. A state from an older server has no
+   * `hasHost`, which reads as no host: the table starts as it fills.
+   *   { hosted, host, iAmHost, full, canStart, note }: `host` is the player (or null), `note` what to tell this
+   *   player ("" when there is nothing to say).
+   */
+  function waitingRoom(state, sessionId) {
+    const none = { hosted: false, host: null, iAmHost: false, full: false, canStart: false, note: "" };
+    if (!state || state.hasHost !== true || state.status !== "waiting") return none;
+    const players = Array.from(state.players);
+    const host = players.find((p) => !p.bot && !(typeof p.sessionId === "string" && p.sessionId.startsWith("api:"))) || null;
+    const iAmHost = !!host && host.sessionId === sessionId;
+    const full = players.length >= TABLE_SEATS;
+    const open = Math.max(0, TABLE_SEATS - players.length);
+    let note;
+    if (!host) note = "";
+    else if (iAmHost) note = full ? "All four seats are taken: press Start." : `${open === 1 ? "1 seat is" : `${open} seats are`} still open: add bots, or wait for players.`;
+    else note = full ? `Waiting for ${host.name} to start.` : `${host.name} starts the game once all four seats are taken.`;
+    return { hosted: true, host, iAmHost, full, canStart: iAmHost && full, note };
+  }
+
   // ---- "This table": the box at the top of How to play (inbox 2026-12-13, P4) ------------------------------------
 
   /** rules/endgame.ts JAPANESE_UNCAPPED_UP_TO: a Japanese table this size or smaller counts every prisoner. */
@@ -3215,6 +3243,7 @@
     lastTurn,
     tableFacts,
     capsPrisoners,
+    waitingRoom,
     LANDING_LOOP,
     STAGE,
     stageSize,
