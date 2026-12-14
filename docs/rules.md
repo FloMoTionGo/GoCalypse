@@ -396,6 +396,13 @@ each kind**, but **no more than three bots in all** (the server enforces this
 too). Two of a kind are numbered ("Honte", "Honte 2"). The lanterns beside each
 name show how much of the Night Market it uses.
 
+Every bot move takes the same **ten seconds**, whichever bot and whichever turn, so
+the game can be followed: with three bots at a table that is about half a minute
+between your turns. There is no setting and no sign that a bot is "thinking". A bot
+that takes over a seat from someone who left waits the same ten seconds. (The debug
+table's bots stay quick, at 0.7 to 1.4 seconds, and a test server sets the wait with
+`BOT_THINK_MS`.)
+
 | Bot | Plays | Night Market |
 |---|---|---|
 | Honte | Pure Go: stones only | Never buys, never uses an item |

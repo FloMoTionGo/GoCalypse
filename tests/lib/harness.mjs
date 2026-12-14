@@ -76,7 +76,8 @@ async function startServerOnce(dataDir, port, env) {
   let log = "";
   const child = spawn(process.execPath, [entry], {
     cwd: path.dirname(SERVER_BUILD),
-    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, HISTORY_MIN_TURNS: "0", ...env }, // test games last a few turns
+    // Test games last a few turns, and their bots answer after 0.7 s (a live table's are 10 s: BOT_THINK_MS).
+    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, HISTORY_MIN_TURNS: "0", BOT_THINK_MS: "700", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout.on("data", (d) => (log += d));

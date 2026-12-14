@@ -1,29 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "bot pace: a bot at a live table answers after exactly ten seconds, every time, and a debug table stays quick",
-      "feature": "bot-pace",
-      "tier": "server",
-      "since": "2026-12-14"
-    },
-    {
-      "test": "bot pace: the bot plays when that wait is over, and not before the room's clock says so",
-      "feature": "bot-pace",
-      "tier": "server",
-      "since": "2026-12-14"
-    },
-    {
-      "test": "bot pace: BOT_THINK_MS sets the wait for a test server, and a value that is no number is ignored",
-      "feature": "bot-pace",
-      "tier": "server",
-      "since": "2026-12-14"
-    },
-    {
-      "test": "bot pace: a bot that takes over a leaver's seat waits the same ten seconds",
-      "feature": "bot-pace",
-      "tier": "server",
-      "since": "2026-12-14"
-    }
-  ]
+  "pending": []
 }

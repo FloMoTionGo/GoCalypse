@@ -186,8 +186,20 @@ const DEBUG_STORM_EVERY_TURNS = 6; // debug rooms roll far more often, so storms
 const DEBUG_RIVER_EVERY_TURNS = 2; // and the river's D6 too, so the crab, the spirit and the Bait can be tried
 // Bots are only ever seated on request (the welcome screen's "add bots"), or to
 // take over a seat whose player is gone for good (ideas.md D-G8).
-const BOT_THINK_MIN_MS = 700;
-const BOT_THINK_SPREAD_MS = 700;
+// Every bot move at a table takes the same ten seconds, with no spread and no "thinking" cue
+// (the inbox of 2026-12-13, D3): with three bots that is about 30 s between a person's turns, long enough to
+// follow the game. The debug table keeps its quick bots (0.7 to 1.4 s), and a test server sets BOT_THINK_MS.
+const BOT_MOVE_MS = 10_000;
+const DEBUG_BOT_THINK_MIN_MS = 700;
+const DEBUG_BOT_THINK_SPREAD_MS = 700;
+
+/** BOT_THINK_MS, the pause a test server gives every bot (tests/lib/harness.mjs); empty, negative or no number counts as unset. */
+function botThinkOverride(): number | null {
+  const raw = process.env.BOT_THINK_MS;
+  if (raw === undefined || raw.trim() === "") return null;
+  const ms = Number(raw);
+  return Number.isFinite(ms) && ms >= 0 ? ms : null;
+}
 // A bot that reads ahead (bots/reading.ts) plays some hundred random games per
 // turn: tens of milliseconds, which in one go would hold up every table on the
 // server. So a room takes the reading in slices and lets everything else run
@@ -2059,11 +2071,24 @@ export class GoRoom extends Room<GoState> {
       return;
     }
 
-    const delay = BOT_THINK_MIN_MS + this.rng.below(BOT_THINK_SPREAD_MS);
     this.botTimer = this.clock.setTimeout(() => {
       this.runBotTurn();
       this.refreshSeen(); // the clock ticks after onBeforePatch: the stone goes out with its turn
-    }, delay);
+    }, this.botThinkMs());
+  }
+
+  /**
+   * How long a bot takes before it plays: ten seconds at every table (a seat a bot took over from a leaver and a
+   * table restored from its snapshot included, they go through scheduleBotTurn too). The reading that follows
+   * (readBotTurn) is a few tens of milliseconds on top.
+   */
+  protected botThinkMs(): number {
+    return botThinkOverride() ?? BOT_MOVE_MS;
+  }
+
+  /** The debug table's pause: 0.7 to 1.4 s, drawn from the room's own generator. */
+  protected quickBotThinkMs(): number {
+    return DEBUG_BOT_THINK_MIN_MS + this.rng.below(DEBUG_BOT_THINK_SPREAD_MS);
   }
 
   private runBotTurn() {
@@ -2844,6 +2869,11 @@ export class GoDebugRoom extends GoRoom {
   protected shopAfterMoves = 0; // the market is open from the first turn
   protected stormEvery = DEBUG_STORM_EVERY_TURNS;
   protected riverEvery = DEBUG_RIVER_EVERY_TURNS;
+
+  /** Quick bots, so a session at web/debug.html is not left waiting. */
+  protected botThinkMs(): number {
+    return botThinkOverride() ?? this.quickBotThinkMs();
+  }
 
   /**
    * A debug table can be asked for without storms ({ storms: false }): for the
