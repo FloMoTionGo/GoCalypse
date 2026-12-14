@@ -499,6 +499,12 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 #welcome-bots { border: var(--px) solid var(--teal); border-radius: calc(2 * var(--px)); padding: var(--px) calc(5 * var(--px)) calc(4 * var(--px)); margin: calc(5 * var(--px)) 0 calc(2 * var(--px)); }
 #welcome-bots[hidden] { display: none; }
 #welcome-bots h3 { margin-top: calc(4 * var(--px)); }
+#welcome-table { border: var(--px) solid var(--slate); border-radius: calc(2 * var(--px)); padding: var(--px) calc(5 * var(--px)) calc(4 * var(--px)); margin: calc(5 * var(--px)) 0 calc(2 * var(--px)); }
+#welcome-table[hidden] { display: none; }
+#welcome-table h3 { margin-top: calc(4 * var(--px)); }
+.table-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(78 * var(--px)), 1fr)); gap: calc(2 * var(--px)) calc(8 * var(--px)); margin: 0; }
+.table-fact dt { color: var(--muted); font-size: max(var(--min-font), calc(5.4 * var(--px))); }
+.table-fact dd { margin: 0; }
 #welcome-bot-list, #lobby-bot-list { display: flex; flex-direction: column; gap: calc(2 * var(--px)); }
 .bot-option { display: flex; align-items: center; gap: calc(4 * var(--px)); padding: calc(2 * var(--px)) calc(3 * var(--px)); border: var(--px) solid transparent; border-radius: var(--px); }
 .bot-option.picked { border-color: var(--amber); background: var(--teal); }

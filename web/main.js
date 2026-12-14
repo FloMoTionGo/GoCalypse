@@ -933,7 +933,7 @@ async function rejoinAfterDrop(inGame, roomId) {
 
 let leaving = false;
 let lastPasses = null; // null until this room's first state, so a rejoin doesn't flash an old pass
-let passSeen = false; // a pass has happened in this game: How to play then opens with scoring unfolded (U2)
+let passSeen = false; // a pass has happened in this game: the notice under the hand tells of it once (U2)
 let passFlashAt;
 
 /**
@@ -2173,8 +2173,10 @@ function fillHelpArt() {
     icon.className = "tab-art";
     icon.append(helpPicture(fold.dataset.tab));
     fold.querySelector("summary").prepend(icon);
-    fold.addEventListener("toggle", () => {
-      if (fold.open) fold.querySelector(".chapter").scrollIntoView({ block: "nearest" });
+    // A click on a tab brings its chapter into view. Not the `toggle` event: that fires for the chapter openWelcome
+    // opens by itself too (scoring, at a table), which would scroll the dialog past the table's facts.
+    fold.querySelector("summary").addEventListener("click", () => {
+      setTimeout(() => fold.open && fold.querySelector(".chapter").scrollIntoView({ block: "nearest" }), 0); // the browser flips `open` after this handler
     });
   }
 }
@@ -2216,10 +2218,8 @@ function renderFacts(el, rows) {
   );
 }
 
-// rules/endgame.ts JAPANESE_UNCAPPED_UP_TO: a Japanese table this size or smaller counts every prisoner.
-const JAPANESE_UNCAPPED_UP_TO = 9;
-/** Whether this table counts prisoners only up to territory (capsPrisoners in server/src/rules/endgame.ts). */
-const capsPrisoners = (mode, size) => mode === "gocalypse" || (mode === "japanese" && !(size <= JAPANESE_UNCAPPED_UP_TO));
+/** Whether this table counts prisoners only up to territory (rules/endgame.ts capsPrisoners; pixelScene.js holds the copy the "This table" box shares). */
+const capsPrisoners = P.capsPrisoners;
 /** Each way of counting in a line, for How to play's other two ways (the lobby board's modes say the same, shorter). */
 const SCORING_LINES = {
   gocalypse: ["prisoners", "Territory plus the prisoners you took, but never more prisoners than territory. Nothing is taken off at the end: whatever stands is alive."],
@@ -2381,10 +2381,11 @@ function openWelcome(state) {
     : `Players who hold the same colour share its territory`;
   renderFacts(document.getElementById("welcome-scoring"), scoringFacts(state, yourTwo, sharers));
 
+  renderTableFacts(state);
   renderWelcomeBots(state);
 
-  // Scoring stays folded until the game's first pass makes it matter.
-  document.getElementById("welcome-scoring-fold").open = !!state && passSeen;
+  // At a table the scoring chapter is open from the start: how this table counts is one of its facts (P4).
+  document.getElementById("welcome-scoring-fold").open = !!state;
 
   const list = document.getElementById("welcome-powerups");
   list.replaceChildren();
@@ -2431,7 +2432,30 @@ function openWelcome(state) {
     ? "Click anywhere outside this window to get back to the game."
     : "Click anywhere outside this window to start.";
 
-  if (!welcomeEl.open) welcomeEl.showModal();
+  if (!welcomeEl.open) {
+    welcomeEl.showModal();
+    welcomeEl.querySelector(".welcome-body").scrollTop = 0; // always from the top: the table's facts come first
+  }
+}
+
+/** The box of this table's fixed facts at the top of How to play (P.tableFacts); before there is a table there is none. */
+function renderTableFacts(state) {
+  const box = document.getElementById("welcome-table");
+  const list = document.getElementById("welcome-table-facts");
+  box.hidden = !state;
+  list.replaceChildren();
+  if (!state) return;
+  for (const fact of P.tableFacts(state, { debug: ROOM_NAME === "go_debug" })) {
+    const row = document.createElement("div");
+    row.className = "table-fact";
+    row.dataset.fact = fact.id;
+    const label = document.createElement("dt");
+    label.textContent = fact.label;
+    const value = document.createElement("dd");
+    value.textContent = fact.value;
+    row.append(label, value);
+    list.append(row);
+  }
 }
 
 // ---- bots ---------------------------------------------------------------------------

@@ -88,6 +88,27 @@ test("this table: the scoring chapter is open from the start, before anyone has 
   }
 });
 
+test("this table: How to play opens at its top with the box in view, however far it was scrolled last time", async () => {
+  await open();
+  try {
+    await b.ev("welcomeEl.querySelector('.welcome-body').scrollTop = 600; true");
+    assert.ok((await b.ev("welcomeEl.querySelector('.welcome-body').scrollTop")) > 0, "scrolled down");
+  } finally {
+    await close();
+  }
+  await open();
+  try {
+    const at = await b.ev(`(() => {
+      const r = document.getElementById("welcome-table").getBoundingClientRect();
+      return { scrollTop: welcomeEl.querySelector(".welcome-body").scrollTop, top: Math.round(r.top), bottom: Math.round(r.bottom), height: innerHeight };
+    })()`);
+    assert.equal(at.scrollTop, 0, "from the top again");
+    assert.ok(at.top >= 0 && at.bottom <= at.height, `the box is on screen: ${JSON.stringify(at)}`);
+  } finally {
+    await close();
+  }
+});
+
 test("this table: a 9x9 Japanese table says every prisoner counts, and that the night's extras are none", async () => {
   await b.load("about:blank"); // a new address that differs only in its hash would not reload the page: it would still be at the 13x13 table
   await b.load(rig.url({ name: "Niner", nowelcome: "1", size: "9", scoring: "japanese" }));
