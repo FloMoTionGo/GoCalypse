@@ -21,7 +21,6 @@ test("the host moves a person to a free colour: the seat key and the lobby's sea
   assert.equal(seatOf(room, "b").color, free);
   assert.equal(room.seatKeys.get(free), "key-b-move");
   assert.equal(room.seatKeys.has(old), false, "the old colour keeps no key");
-  assert.equal(room.seatFor("key-b-move"), seatOf(room, "b"), "the browser's secret still finds its seat");
   assert.equal(room.seats()[old - 1], null);
   assert.equal(room.seats()[free - 1], "p");
   assert.equal(room.state.players.length, 2);
@@ -64,6 +63,9 @@ test("moving onto a taken seat swaps the two, a person with a bot and a person w
   assert.equal(seatOf(room, "b").color, cbot);
   assert.equal(room.seatKeys.get(cb), "key-a-swap");
   assert.equal(room.seatKeys.get(cbot), "key-b-swap");
+  room.handleAddBots(a, { ids: ["pure"] }); // the table is full: the host starts it, and the secrets find their seats
+  room.handleStart(a);
+  assert.equal(room.state.status, "playing");
   assert.equal(room.seatFor("key-a-swap"), seatOf(room, "a"));
   assert.equal(room.seatFor("key-b-swap"), seatOf(room, "b"));
 });

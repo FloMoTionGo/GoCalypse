@@ -570,6 +570,7 @@ export class GoRoom extends Room<GoState> {
     this.onMessage("start", (client) => within(client) && this.handleStart(client));
     this.onMessage("kickBot", (client, message: unknown) => within(client) && this.handleKickBot(client, message));
     this.onMessage("setBot", (client, message: unknown) => within(client) && this.handleSetBot(client, message));
+    this.onMessage("moveSeat", (client, message: unknown) => within(client) && this.handleMoveSeat(client, message));
     this.onMessage("upgradeCard", (client, message: UpgradeCardMessage) => within(client) && this.handleUpgradeCard(client, message));
     this.onMessage("flipCardStone", (client, message: CardCellMessage) => within(client) && this.handleCardCell(client, message, "flip"));
     this.onMessage("removeCardStone", (client, message: CardCellMessage) => within(client) && this.handleCardCell(client, message, "remove"));
@@ -808,6 +809,52 @@ export class GoRoom extends Room<GoState> {
     this.playBot(seat, id as string, style);
     if (seat.name !== was) this.state.lastEvent = `${was} makes way for ${seat.name}`;
     this.publishSeats();
+  }
+
+  /**
+   * "Move seat", from the host of a hosted table that still waits: the seat of colour `from` goes to colour `to`,
+   * a free one or, when someone sits there, in a swap with that seat. The colour is the place in the turn order, so
+   * this is how the host seats who plays first. Anything else (a guest, an empty `from`, the same colour, a colour
+   * off 1 to 4, a game under way) changes nothing.
+   */
+  private handleMoveSeat(client: Client, message: unknown) {
+    if (this.state.status !== "waiting" || !this.state.hasHost) return;
+    if (this.findPlayerIndex(client.sessionId) === -1) return;
+    if (this.hostOf()?.sessionId !== client.sessionId) {
+      this.notice(client, "Only the host changes the seats.");
+      return;
+    }
+    const { from, to } = (message ?? {}) as { from?: unknown; to?: unknown };
+    const isColor = (c: unknown): c is number => typeof c === "number" && Number.isInteger(c) && c >= 1 && c <= MAX_PLAYERS;
+    if (!isColor(from) || !isColor(to) || from === to) return;
+    const mover = this.state.players.find((p) => p.color === from);
+    if (!mover) return;
+    const other = this.state.players.find((p) => p.color === to);
+    this.dirty = true;
+    this.reseat(other ? [[mover, to], [other, from]] : [[mover, to]]);
+    this.state.lastEvent = other ? `${mover.name} and ${other.name} swap seats` : `${mover.name} moves to seat ${to}`;
+    this.publishSeats();
+  }
+
+  /**
+   * Gives these seats these colours, and moves with them what the room keys by colour: a person's seat key, a bot's
+   * kind, and for a bot its session id (which names its colour) and style. Every seat is lifted out first, so a swap
+   * does not write over the seat it trades with.
+   */
+  private reseat(moves: [PlayerState, number][]) {
+    const held = moves.map(([p]) => ({ key: this.seatKeys.get(p.color), id: this.botIds.get(p.color), style: this.botStyles.get(p.sessionId) }));
+    for (const [p] of moves) {
+      this.seatKeys.delete(p.color);
+      this.botIds.delete(p.color);
+      this.botStyles.delete(p.sessionId);
+    }
+    moves.forEach(([p, color], i) => {
+      p.color = color;
+      if (p.bot) p.sessionId = `${BOT_SESSION}${color}`;
+      if (held[i].key) this.seatKeys.set(color, held[i].key!);
+      if (held[i].id) this.botIds.set(color, held[i].id!);
+      if (held[i].style) this.botStyles.set(p.sessionId, held[i].style!);
+    });
   }
 
   /**
