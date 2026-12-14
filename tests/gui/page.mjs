@@ -93,13 +93,18 @@ export async function guiRig(opts = {}) {
       return b.ev(`(() => { const I = window.GoLobbyIsland; return I.colOf ? I.colOf(${bot}) : ${bot}; })()`);
     },
     /** Picks bots on the lobby board by their place in BOT_OPTIONS, one seat each, and plays Start. */
-    async joinWithBots(cols) {
+    async joinWithBots(cols, { start: begin = true } = {}) {
       cols.forEach((c, seat) => assert.ok(seat < 3 && c >= 0));
       for (let seat = 0; seat < cols.length; seat++) await this.clickLobby(await this.botCol(cols[seat]), seat);
       const start = await b.ev("(({ startRow, startCol }) => ({ row: startRow, col: startCol || 0 }))(window.GoLobbyIsland)");
       await b.waitFor("joinButton.disabled === false", 15000, "Join to unlock");
       await this.clickLobby(start.col, start.row);
       await b.waitFor("!!room && !!lastState && !gameEl.hidden", 15000, "the game view");
+      // Three bots fill the table, and a table the page opens is hosted: it waits for its host's START (inbox P6a).
+      if (begin && cols.length === 3) {
+        await b.waitFor("lastState.players.length === 4", 15000, "the bots at their seats");
+        if (await b.ev("lastState.hasHost === true && lastState.status === 'waiting'")) await this.clickEl("#start-button");
+      }
     },
     async waitMyTurn(ms = 30000) {
       await b.waitFor("isMyTurn === true", ms, "my turn");
