@@ -107,6 +107,8 @@
           <button id="bots-button" class="plank" type="button" aria-label="Add bots" hidden></button>
           <!-- A hosted table's host starts the game here once all four seats are taken (renderWaitingRoom() in main.js). -->
           <button id="start-button" class="plank" type="button" aria-label="Start the game" title="Everyone is here: start the game" hidden></button>
+          <!-- A hosted table's waiting room: the seats and the board, in the welcome dialog (renderWaitingPanel() in main.js). -->
+          <button id="table-button" class="plank" type="button" aria-label="Seats and table" title="The seats, the board and the scoring" hidden></button>
           <button id="result-button" class="plank" type="button" aria-label="Results" hidden></button>
           <!-- A private table's invitation link, while it waits for players (tasks/2026-11-28_lobby_modes). -->
           <button id="invite-button" class="plank" type="button" aria-label="Invitation link" title="The link to pass on" hidden></button>
@@ -171,6 +173,33 @@
         <h2 id="welcome-title">Welcome to GoCalypse</h2>
         <p class="welcome-tagline">Four players, one board, a night of lanterns by the river.</p>
       </header>
+
+      <!-- A hosted table while it waits: the board and scoring (the host's to set), and a row per seat in turn order
+           (renderWaitingPanel() in main.js; the rows are P.roomSeats). A guest sees the same with nothing to press. -->
+      <section id="welcome-room" class="welcome-room" hidden>
+        <h3>Waiting room</h3>
+        <p id="welcome-room-note" class="hint"></p>
+        <div class="room-table">
+          <label>Board
+            <select id="room-size">
+              <option value="9">9×9 (pure Go)</option>
+              <option value="13">13×13</option>
+              <option value="19">19×19</option>
+              <option value="25">25×25</option>
+            </select>
+          </label>
+          <label>Scoring
+            <select id="room-scoring">
+              <option value="gocalypse">GoCalypse</option>
+              <option value="japanese">Japanese</option>
+              <option value="chinese">Chinese</option>
+            </select>
+          </label>
+        </div>
+        <ol id="welcome-room-seats" class="room-seats"></ol>
+        <p class="hint">The seats are the turn order: seat 1 moves first, and each later seat starts with 5 more fireflies.</p>
+        <button id="welcome-room-start" type="button" hidden>Start the game</button>
+      </section>
 
       <!-- The table's own facts, once there is a table (P.tableFacts); see renderTableFacts() in main.js. -->
       <section id="welcome-table" class="welcome-table" hidden>

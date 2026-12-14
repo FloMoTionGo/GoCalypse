@@ -502,6 +502,20 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 #welcome-bots { border: var(--px) solid var(--teal); border-radius: calc(2 * var(--px)); padding: var(--px) calc(5 * var(--px)) calc(4 * var(--px)); margin: calc(5 * var(--px)) 0 calc(2 * var(--px)); }
 #welcome-bots[hidden] { display: none; }
 #welcome-bots h3 { margin-top: calc(4 * var(--px)); }
+#welcome-room { border: var(--px) solid var(--amber); border-radius: calc(2 * var(--px)); padding: var(--px) calc(5 * var(--px)) calc(4 * var(--px)); margin: calc(5 * var(--px)) 0 calc(2 * var(--px)); }
+#welcome-room[hidden] { display: none; }
+#welcome-room h3 { margin-top: calc(4 * var(--px)); }
+.room-table { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(10 * var(--px)); margin: calc(3 * var(--px)) 0; }
+.room-table label { display: flex; align-items: center; gap: calc(4 * var(--px)); color: var(--muted); }
+.room-seats { list-style: none; margin: calc(3 * var(--px)) 0; padding: 0; display: grid; gap: calc(2 * var(--px)); }
+.room-seats li { display: flex; align-items: center; gap: calc(4 * var(--px)); padding: calc(2 * var(--px)) calc(3 * var(--px)); border: var(--px) solid transparent; border-radius: var(--px); }
+.room-seats li[data-kind="open"] { color: var(--muted); border-style: dashed; border-color: var(--slate); }
+.room-seats li.you { border-color: var(--amber); }
+.room-seats .seat-no { min-width: calc(8 * var(--px)); font-weight: 700; color: var(--amber); }
+.room-seats .seat-name { flex: 1 1 auto; min-width: 0; font-weight: 700; }
+.room-seats .seat-up, .room-seats .seat-down { padding: 0 calc(3 * var(--px)); }
+#welcome-room-start { margin-top: calc(2 * var(--px)); }
+#welcome-room-start[hidden] { display: none; }
 #welcome-table { border: var(--px) solid var(--slate); border-radius: calc(2 * var(--px)); padding: var(--px) calc(5 * var(--px)) calc(4 * var(--px)); margin: calc(5 * var(--px)) 0 calc(2 * var(--px)); }
 #welcome-table[hidden] { display: none; }
 #welcome-table h3 { margin-top: calc(4 * var(--px)); }

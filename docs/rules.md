@@ -400,8 +400,25 @@ A live table opened from the page has a **host**: the first person to sit down
 (when they leave, the next one to have sat down). The fourth seat does not start
 the game. The host presses **Start** in the header once all four seats are taken,
 people and bots alike; until then a guest reads "Waiting for <host> to start" under
-the hand. Only the host seats bots. A correspondence table and the debug table have
-no host: they start as soon as the fourth seat fills.
+the hand. A correspondence table and the debug table have no host: they start as
+soon as the fourth seat fills.
+
+While the table waits, the **TABLE** plank in the header opens the **waiting room**
+for everyone at it: the board and scoring, and one row per seat in turn order (seat 1
+moves first; each later seat starts with 5 more fireflies). Only the host changes
+anything there:
+
+- **Seats**: move a seat up or down the turn order (onto a free seat, or swapping
+  with whoever sits there), change a bot's kind in its row, or send a bot away
+  (its seat is free again for a person). The host seats bots; the usual three-bot
+  limit holds.
+- **Board and scoring**: pick 9×9, 13×13, 19×19 or 25×25 and GoCalypse, Japanese
+  or Chinese scoring. Picking 9×9 from GoCalypse scoring picks Japanese with it (on
+  so small a board the cap leaves players on nothing). The table is then the table
+  a fresh one of that size would have been: pure Go on 9×9, with the night's stalls,
+  storm, river and Kata back on the others. Quick join and the home screen list it
+  by its new size and scoring, so a "?" table turns into the size picked.
+- **Start** once all four seats hold someone.
 
 Every bot move takes the same **ten seconds**, whichever bot and whichever turn, so
 the game can be followed: with three bots at a table that is about half a minute

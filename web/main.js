@@ -34,6 +34,12 @@ const welcomeEl = document.getElementById("welcome");
 const welcomeCloseButton = document.getElementById("welcome-close");
 const botsButton = document.getElementById("bots-button");
 const startButton = document.getElementById("start-button");
+const tableButton = document.getElementById("table-button");
+const welcomeRoomEl = document.getElementById("welcome-room");
+const roomSeatsEl = document.getElementById("welcome-room-seats");
+const roomSizeEl = document.getElementById("room-size");
+const roomScoringEl = document.getElementById("room-scoring");
+const roomStartButton = document.getElementById("welcome-room-start");
 const startNoteEl = document.getElementById("start-note");
 const passButton = document.getElementById("pass-button");
 const resultButton = document.getElementById("result-button");
@@ -380,6 +386,14 @@ botsButton.addEventListener("click", () => {
   openWelcome(lastState);
   welcomeBotsEl.scrollIntoView({ block: "nearest" });
 });
+tableButton.addEventListener("click", () => {
+  if (!lastState) return;
+  openWelcome(lastState);
+  welcomeRoomEl.scrollIntoView({ block: "start" });
+});
+roomSizeEl.addEventListener("change", () => room && room.send("setTable", { size: Number(roomSizeEl.value) }));
+roomScoringEl.addEventListener("change", () => room && room.send("setTable", { scoring: roomScoringEl.value }));
+roomStartButton.addEventListener("click", () => room && room.send("start"));
 welcomeBotsAddButton.addEventListener("click", seatPickedBots);
 passButton.addEventListener("click", () => room && room.send("pass"));
 const leaveDialogEl = document.getElementById("leave-dialog");
@@ -2387,7 +2401,9 @@ function openWelcome(state) {
   renderFacts(document.getElementById("welcome-scoring"), scoringFacts(state, yourTwo, sharers));
 
   renderTableFacts(state);
+  renderWaitingPanel(state);
   renderWelcomeBots(state);
+  welcomeTableKey = state ? `${state.size}/${state.scoring}` : "";
 
   // At a table the scoring chapter is open from the start: how this table counts is one of its facts (P4).
   document.getElementById("welcome-scoring-fold").open = !!state;
@@ -2549,7 +2565,96 @@ function renderBotMenu(state) {
   if (inviteButton.hidden && inviteDialogEl.open) inviteDialogEl.close();
   renderMailPlank(state);
   renderWaitingRoom(state);
-  if (welcomeEl.open) renderWelcomeBots(state);
+  renderWaitingPanel(state);
+  if (welcomeEl.open) {
+    if (state && `${state.size}/${state.scoring}` !== welcomeTableKey) openWelcome(state); // the host set another board or scoring
+    else renderWelcomeBots(state);
+  }
+}
+
+let welcomeTableKey = ""; // the size and scoring the open welcome dialog was filled for
+
+/**
+ * The waiting room in the welcome dialog (P.roomSeats, P.waitingRoom): the board and scoring menus, a row per seat in
+ * turn order, and START. The host's rows move, change and send away; a guest gets the same rows with every control off.
+ * The TABLE plank in the header opens it, for host and guests alike, while a hosted table waits.
+ */
+function renderWaitingPanel(state) {
+  const waiting = P.waitingRoom(state, room && room.sessionId);
+  const show = waiting.hosted && !!myPlayer;
+  tableButton.hidden = !show;
+  welcomeRoomEl.hidden = !show;
+  if (!show) return;
+  const host = waiting.iAmHost;
+  document.getElementById("welcome-room-note").textContent = waiting.note;
+
+  // A "?" table has a random size no menu offers: it is shown, and goes when the host picks one.
+  const extra = roomSizeEl.querySelector("option[data-extra]");
+  if (extra) extra.remove();
+  if (!Array.from(roomSizeEl.options).some((o) => o.value === String(state.size))) {
+    const option = document.createElement("option");
+    option.value = String(state.size);
+    option.dataset.extra = "1";
+    option.textContent = `${state.size}×${state.size} (random)`;
+    roomSizeEl.append(option);
+  }
+  roomSizeEl.value = String(state.size);
+  roomScoringEl.value = state.scoring;
+  roomSizeEl.disabled = roomScoringEl.disabled = !host;
+  roomStartButton.hidden = !waiting.canStart;
+
+  const rows = P.roomSeats(state, room.sessionId);
+  rebuild(roomSeatsEl, JSON.stringify([rows, host]), () => {
+    for (const seat of rows) roomSeatsEl.append(roomSeatRow(seat, host));
+  });
+}
+
+/** One seat of the waiting room: its colour, who sits there, and for the host the buttons that move or change it. */
+function roomSeatRow(seat, host) {
+  const li = document.createElement("li");
+  li.dataset.color = String(seat.color);
+  li.dataset.kind = seat.kind;
+  li.classList.toggle("you", seat.you);
+  const no = document.createElement("span");
+  no.className = "seat-no";
+  no.textContent = String(seat.color);
+  const name = document.createElement("span");
+  name.className = "seat-name";
+  name.textContent = seat.kind === "open" ? "Open" : seat.name + (seat.you ? " (you)" : "") + (seat.host ? " · host" : "") + (seat.kind === "bot" ? " (bot)" : "");
+  li.append(no, name);
+
+  const button = (cls, label, aria, off, onClick) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = cls;
+    b.textContent = label;
+    b.setAttribute("aria-label", aria);
+    b.disabled = !host || off;
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  const taken = seat.kind !== "open";
+  const who = taken ? seat.name : "the seat";
+  li.append(
+    button("seat-up", "▲", `Move ${who} up the turn order`, !taken || seat.color === 1, () => room && room.send("moveSeat", { from: seat.color, to: seat.color - 1 })),
+    button("seat-down", "▼", `Move ${who} down the turn order`, !taken || seat.color === 4, () => room && room.send("moveSeat", { from: seat.color, to: seat.color + 1 })),
+  );
+  if (seat.kind === "bot") {
+    const kinds = document.createElement("select");
+    kinds.className = "seat-bot";
+    kinds.setAttribute("aria-label", `${seat.name}'s kind`);
+    for (const option of BOT_OPTIONS) {
+      const o = document.createElement("option");
+      o.value = option.id;
+      o.textContent = option.name;
+      kinds.append(o);
+    }
+    kinds.value = P.botKind(seat.name) || "";
+    kinds.disabled = !host;
+    kinds.addEventListener("change", () => room && room.send("setBot", { color: seat.color, id: kinds.value }));
+    li.append(kinds, button("seat-kick", "Send away", `Send ${seat.name} away`, false, () => room && room.send("kickBot", { color: seat.color })));
+  }
+  return li;
 }
 
 /**
@@ -4471,6 +4576,7 @@ plank(helpButton, "?");
 plank(document.getElementById("leave-button"), G.SPRITES.leaveBoat);
 plank(botsButton, "ADD BOTS");
 plank(startButton, "START");
+plank(tableButton, "TABLE");
 startButton.addEventListener("click", () => room && room.send("start"));
 plank(resultButton, "RESULTS");
 plank(inviteButton, "INVITE");

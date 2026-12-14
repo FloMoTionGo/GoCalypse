@@ -1317,6 +1317,28 @@
     return { hosted: true, host, iAmHost, full, canStart: iAmHost && full, note };
   }
 
+  const BOT_KINDS = { Honte: "pure", Atsumi: "careful", Moyo: "pattern", Seme: "balanced", Tenuki: "items", Ko: "shark" }; // a bot's name -> its recruit id (bots/styles.ts)
+
+  /** Which recruit kind a seated bot is, from its name ("Honte 2" is a Honte), or null for a name no kind has. */
+  function botKind(name) {
+    return BOT_KINDS[String(name || "").replace(/ \d+$/, "")] || null;
+  }
+
+  /**
+   * The waiting room's seat list: one row per colour, 1 to 4, which is the turn order. `{ color, kind, name, you, host }`
+   * with kind "person", "bot" or "open". Empty unless the table is a hosted one that still waits (waitingRoom).
+   */
+  function roomSeats(state, sessionId) {
+    const room = waitingRoom(state, sessionId);
+    if (!room.hosted) return [];
+    const players = Array.from(state.players);
+    return [1, 2, 3, 4].map((color) => {
+      const p = players.find((q) => q.color === color);
+      if (!p) return { color, kind: "open", name: "", you: false, host: false };
+      return { color, kind: p.bot ? "bot" : "person", name: p.name, you: !p.bot && p.sessionId === sessionId, host: p === room.host };
+    });
+  }
+
   // ---- "This table": the box at the top of How to play (inbox 2026-12-13, P4) ------------------------------------
 
   /** rules/endgame.ts JAPANESE_UNCAPPED_UP_TO: a Japanese table this size or smaller counts every prisoner. */
@@ -3244,6 +3266,8 @@
     tableFacts,
     capsPrisoners,
     waitingRoom,
+    roomSeats,
+    botKind,
     LANDING_LOOP,
     STAGE,
     stageSize,
