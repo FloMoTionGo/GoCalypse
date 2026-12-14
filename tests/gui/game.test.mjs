@@ -312,13 +312,13 @@ const closeWelcome = async () => {
   await b.waitFor("!welcomeEl.open", 3000, "the dialog to close");
 };
 
-test("game: How to play shows the essentials in under 150 words, with scoring folded (U2)", async () => {
+test("game: How to play shows the essentials in under 150 words, with scoring open from the start (P4)", async () => {
   await b.ev("helpButton.click(); true");
   await b.waitFor("welcomeEl.open", 3000, "the welcome dialog");
   try {
     const inView = await b.ev(`(() => {
       const body = welcomeEl.querySelector(".welcome-body").cloneNode(true);
-      for (const el of body.querySelectorAll("details, [hidden]")) el.remove();
+      for (const el of body.querySelectorAll("details, [hidden], #welcome-table")) el.remove(); // the table's own facts are not the rules
       return body.textContent;
     })()`);
     const words = inView.split(/\s+/).filter(Boolean);
@@ -327,7 +327,7 @@ test("game: How to play shows the essentials in under 150 words, with scoring fo
     assert.match(inView, /right click/i);
     assert.match(inView, /captured/i);
     assert.match(inView, /all four players pass/i);
-    assert.equal(await b.ev("document.getElementById('welcome-scoring-fold').open"), false, "scoring folded before any pass");
+    assert.equal(await b.ev("document.getElementById('welcome-scoring-fold').open"), true, "scoring open before any pass");
   } finally {
     await closeWelcome();
   }

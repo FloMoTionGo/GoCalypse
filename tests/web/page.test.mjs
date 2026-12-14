@@ -71,6 +71,20 @@ test("index.html keeps the welcome's essentials under 110 static words and folds
   assert.match(fold[1], /id="welcome-scoring"/, "the scoring paragraph is inside it");
 });
 
+// P4 (inbox 2026-12-13): the table's own facts sit in a box above the rules. main.js fills it from the state,
+// so the page itself carries none of its words.
+test("index.html has an empty, hidden \"This table\" box above How to play, outside every fold (P4)", () => {
+  const h = html();
+  const start = h.indexOf('<dialog id="welcome"');
+  const dialog = h.slice(start, h.indexOf("</dialog>", start));
+  const box = dialog.match(/<section[^>]*id="welcome-table"[^>]*hidden[^>]*>([\s\S]*?)<\/section>/);
+  assert.ok(box, "a hidden section#welcome-table");
+  assert.match(box[1], /<h3>This table<\/h3>/);
+  assert.match(box[1], /id="welcome-table-facts"/);
+  assert.ok(dialog.indexOf('id="welcome-table"') < dialog.indexOf("<h3>How to play</h3>"), "above How to play");
+  assert.ok(!/<details[^>]*>(?:(?!<\/details>)[\s\S])*id="welcome-table"/.test(dialog), "not inside a details");
+});
+
 // Review U4: the error sentences live in web/errorCopy.js, which main.js and
 // replayView.js both use, so it loads before them.
 test("index.html loads errorCopy.js from the site before main.js and replayView.js", () => {
