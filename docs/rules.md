@@ -412,6 +412,12 @@ table's bots stay quick, at 0.7 to 1.4 seconds, and a test server sets the wait 
 | Tenuki | Item player: plays the market as much as the board | Many: logs, lily pads, seeds, the odd chime |
 | Ko | Market shark | Max: spends turns on items whenever one can do anything, and shops down the whole list |
 
+Every bot except Honte may buy any of the fifteen items, whatever the night stocks.
+What tells them apart is the order they reach for first (the lists above are each
+one's own taste, and the rest of the market follows them) and how readily they
+spend a turn on an item at all: Atsumi rarely, and with a reserve in hand, Ko
+whenever one can do anything. Honte never buys.
+
 Bots are strictly opt-in: nobody is ever seated at a table that didn't ask for
 one. The one other time a bot plays is a seat whose player never came back
 within the 60 s grace period, so the table doesn't stall. A table with no

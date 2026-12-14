@@ -1,4 +1,5 @@
 import { StoneView } from "../rules/goRules";
+import { allPowerups } from "../powerups/definitions";
 
 // What one bot wants.
 //
@@ -106,6 +107,26 @@ const BALANCED: Style = {
  *    retakes, and every bot gains on its own from 300 (tasks/bot_strength).
  */
 
+/**
+ * The whole Night Market, dear things first: the purse is the only limit. Ko shops it in this order.
+ * (The Bait only when a river creature reaches one of its stones: items.ts chooseBuy.)
+ */
+const WHOLE_MARKET = [
+  "stepping_stones", "echo_chime", "lantern_ward", "turn_lantern", "twin_wick", "skiff", "ferry",
+  "firefly_jar", "driftwood", "fog", "seedling", "lily_pad", "mist", "kite",
+  "bait",
+];
+
+/**
+ * A shopping list that reaches the whole market: what a bot likes first, in its own order, then every other item
+ * (inbox 2026-12-13, D8). Every bot but Honte shops this way, so no item is out of reach; what tells two of them apart
+ * is the order they prefer, how readily they spend a turn on one (itemBias) and Atsumi's reserve. An item the registry
+ * gains later still ends up on every list, at the end.
+ */
+function wholeMarket(own: string[]): string[] {
+  return [...new Set([...own, ...WHOLE_MARKET, ...allPowerups().map((p) => p.id)])];
+}
+
 /** Holds its stones together, takes the calm extension, fights only for something real. */
 export function heron(): Style {
   return {
@@ -124,7 +145,7 @@ export function heron(): Style {
     axisBias: 300,
     prefers: "base",
     itemBias: -400,
-    shopping: ["lantern_ward", "fog", "lily_pad", "seedling", "driftwood", "ferry", "echo_chime"],
+    shopping: wholeMarket(["lantern_ward", "fog", "lily_pad", "seedling", "driftwood", "ferry", "echo_chime"]),
     variation: 4,
   };
 }
@@ -147,7 +168,7 @@ export function tanuki(): Style {
     axisBias: 300,
     prefers: "base",
     itemBias: 300,
-    shopping: ["firefly_jar", "twin_wick", "skiff", "lantern_ward"],
+    shopping: wholeMarket(["firefly_jar", "twin_wick", "skiff", "lantern_ward"]),
     variation: 2,
   };
 }
@@ -170,10 +191,10 @@ export function oldToad(): Style {
     axisBias: 300,
     prefers: "base",
     itemBias: 900,
-    shopping: [
+    shopping: wholeMarket([
       "driftwood", "lily_pad", "seedling", "mist", "lantern_ward", "turn_lantern", "skiff",
       "stepping_stones", "echo_chime",
-    ],
+    ]),
     variation: 3,
   };
 }
@@ -196,7 +217,7 @@ export function moth(): Style {
     axisBias: 700,
     prefers: "pattern",
     itemBias: 100,
-    shopping: ["driftwood", "turn_lantern", "twin_wick", "fog", "lantern_ward", "ferry"],
+    shopping: wholeMarket(["driftwood", "turn_lantern", "twin_wick", "fog", "lantern_ward", "ferry"]),
     variation: 3,
   };
 }
@@ -260,13 +281,7 @@ export function magpie(): Style {
     extension: 480,
     line: 352,
     itemBias: 2400,
-    // The whole Night Market, dear things first: the purse is the only limit.
-    // (The Bait only when a river creature reaches one of its stones: items.ts chooseBuy.)
-    shopping: [
-      "stepping_stones", "echo_chime", "lantern_ward", "turn_lantern", "twin_wick", "skiff", "ferry",
-      "firefly_jar", "driftwood", "fog", "seedling", "lily_pad", "mist", "kite",
-      "bait",
-    ],
+    shopping: wholeMarket([]), // the whole Night Market, dear things first: the purse is the only limit
     variation: 3,
   };
 }

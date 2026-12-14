@@ -1,23 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "all items: every bot but Honte may buy any item of the market, none twice, its own taste first in its own order, and Honte still none",
-      "feature": "all-items",
-      "tier": "server",
-      "since": "2026-12-14"
-    },
-    {
-      "test": "all items: a bot buys an item its old list did not name when none of its own is on sale, and its own when both are",
-      "feature": "all-items",
-      "tier": "server",
-      "since": "2026-12-14"
-    },
-    {
-      "test": "the recruits run from no items to every item in how readily they spend a turn on one, and every one but Honte may shop the whole list",
-      "feature": "all-items",
-      "tier": "server",
-      "since": "2026-12-14"
-    }
-  ]
+  "pending": []
 }
