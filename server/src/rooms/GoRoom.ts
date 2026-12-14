@@ -568,6 +568,8 @@ export class GoRoom extends Room<GoState> {
     this.onMessage("pass", (client) => within(client) && this.handlePass(client));
     this.onMessage("addBots", (client, message: AddBotsMessage) => within(client) && this.handleAddBots(client, message));
     this.onMessage("start", (client) => within(client) && this.handleStart(client));
+    this.onMessage("kickBot", (client, message: unknown) => within(client) && this.handleKickBot(client, message));
+    this.onMessage("setBot", (client, message: unknown) => within(client) && this.handleSetBot(client, message));
     this.onMessage("upgradeCard", (client, message: UpgradeCardMessage) => within(client) && this.handleUpgradeCard(client, message));
     this.onMessage("flipCardStone", (client, message: CardCellMessage) => within(client) && this.handleCardCell(client, message, "flip"));
     this.onMessage("removeCardStone", (client, message: CardCellMessage) => within(client) && this.handleCardCell(client, message, "remove"));
@@ -757,6 +759,55 @@ export class GoRoom extends Room<GoState> {
     if (this.state.status !== "waiting" || this.state.players.length !== MAX_PLAYERS || this.state.hasHost) return false;
     this.startGame();
     return true;
+  }
+
+  /**
+   * The bot in the seat of the colour a message names, when the message is the host's of a hosted table that still
+   * waits (kickBot, setBot): null for anyone else's, naming a person's seat or no seat, and after the start. A guest
+   * is told only the host does this.
+   */
+  private botSeatOf(client: Client, message: unknown): PlayerState | null {
+    if (this.state.status !== "waiting" || !this.state.hasHost) return null;
+    if (this.findPlayerIndex(client.sessionId) === -1) return null;
+    if (this.hostOf()?.sessionId !== client.sessionId) {
+      this.notice(client, "Only the host changes the seats.");
+      return null;
+    }
+    const color = (message as { color?: unknown } | null | undefined)?.color;
+    if (typeof color !== "number") return null;
+    return this.state.players.find((p) => p.bot && p.color === color) ?? null;
+  }
+
+  /** "Send away", from the host: the bot leaves its seat, which is free again for a person or another bot. */
+  private handleKickBot(client: Client, message: unknown) {
+    const seat = this.botSeatOf(client, message);
+    if (!seat) return;
+    this.dirty = true;
+    this.botStyles.delete(seat.sessionId);
+    this.botIds.delete(seat.color);
+    this.state.players.splice(this.state.players.indexOf(seat), 1);
+    this.state.lastEvent = `${seat.name} leaves the table`;
+    this.publishSeats();
+    this.countBotSeats();
+  }
+
+  /**
+   * "Change the bot", from the host: the bot in that seat becomes this recruit kind (bots/styles.ts RECRUITS), in
+   * the same seat, under the new kind's name, told apart from the other bots' as ever. An unknown kind changes nothing.
+   */
+  private handleSetBot(client: Client, message: unknown) {
+    const seat = this.botSeatOf(client, message);
+    if (!seat) return;
+    const id = (message as { id?: unknown }).id;
+    const style = typeof id === "string" ? recruitStyle(id) : null;
+    if (!style) return;
+    this.dirty = true;
+    const was = seat.name;
+    seat.name = ""; // so freeName does not count the name this seat is giving up
+    seat.name = this.freeName(style.name);
+    this.playBot(seat, id as string, style);
+    if (seat.name !== was) this.state.lastEvent = `${was} makes way for ${seat.name}`;
+    this.publishSeats();
   }
 
   /**
