@@ -76,6 +76,7 @@ import {
   PendingAction,
   randomStyle,
   rankMoves,
+  RECRUIT_IDS,
   recruitStyle,
   Rng,
   startAction,
@@ -147,7 +148,7 @@ interface AddBotsMessage {
   ids?: unknown; // recruit ids from bots/styles.ts, at most 3
 }
 
-const BOARD_SIZE = 13; // the default table
+export const BOARD_SIZE = 13; // the default table
 export { BOARD_SIZES }; // the tables one may ask for (rooms/sizes.ts)
 
 /**
@@ -228,6 +229,11 @@ export const CORRESPONDENCE_RESULT_MS = 3 * 24 * 60 * 60 * 1000;
 const UNCLAIMED_TABLE_MS = 60_000;
 // Correspondence tables stay in memory between visits, so the server holds only so many at once.
 export const CORRESPONDENCE_TABLES_MAX = 200;
+// Tables one outside bot may have waiting for a visitor at once (POST /api/v1/games): each is an islet on the
+// home screen, and the river only has room for so many.
+export const OUTSIDE_OPEN_TABLES_MAX = 4;
+// Server bots an outside bot may have seated beside it at a table it opens: one seat stays free for a visitor.
+const OUTSIDE_HOST_BOTS_MAX = MAX_PLAYERS - 2;
 let slowTables = 0;
 
 /** How many correspondence tables are open, waiting or under way. */
@@ -324,6 +330,23 @@ export function gamesForOutsideBot(botId: string): { room: GoRoom; seat: PlayerS
   return out;
 }
 
+/**
+ * Whether this outside bot may open another table of its own (POST /api/v1/games), as the answer it would
+ * get, or null when it may. It sits at eight unfinished games at the most, tables it opened included, and
+ * keeps four of its own waiting for a visitor: each is an islet on the home screen.
+ */
+export function outsideOpenRefusal(botId: string): { code: OutsideCode; message: string } | null {
+  const mine = gamesForOutsideBot(botId).filter((g) => g.room.state.status !== "finished");
+  if (mine.length >= CORRESPONDENCE_SEATS_PER_KEY) {
+    return { code: "too_many_games", message: `You already sit at ${CORRESPONDENCE_SEATS_PER_KEY} correspondence games. Finish one, or resign a seat, first.` };
+  }
+  const waiting = mine.filter((g) => g.room.hostedByBot && g.room.state.status === "waiting").length;
+  if (waiting >= OUTSIDE_OPEN_TABLES_MAX) {
+    return { code: "too_many_open", message: `You already have ${OUTSIDE_OPEN_TABLES_MAX} tables of your own waiting for a visitor. Wait for one to fill, or resign a seat, first.` };
+  }
+  return null;
+}
+
 /** Why a stone may not go on a point, or what landing it there would do (GoRoom.judgeMove). */
 type MoveJudgement =
   | { refusal: { reason: MoveRefusal; message: string } }
@@ -391,6 +414,8 @@ export class GoRoom extends Room<GoState> {
   // When the table was opened (a waiting correspondence table's three days run from here); saved with it.
   private openedAt = Date.now();
   private countedSlow = false; // whether this room is in slowTables
+  // Opened by an outside bot (seatOutsideHost): until a visitor comes, the bot's seat is what holds the table.
+  hostedByBot = false;
   // When the game ended (a finished correspondence table's three days run from here); saved with it.
   private finishedAt = 0;
   // The quick-join pool the table was opened in: the size asked for (RANDOM_SIZE for a "?" table,
@@ -1125,7 +1150,13 @@ export class GoRoom extends Room<GoState> {
     this.state.players.splice(playerIndex, 1);
     this.state.lastEvent = `${player.name} gave up the seat`;
     this.publishSeats();
-    if (!this.state.players.some(isPerson)) void this.disconnect();
+    if (!this.holdsTable()) void this.disconnect();
+  }
+
+  /** Whether somebody holds this waiting table: a person's seat, or the outside bot's that opened it. */
+  private holdsTable(): boolean {
+    if (this.state.players.some(isPerson)) return true;
+    return this.hostedByBot && this.state.players.some((p) => outsideSeated(p) && !p.bot);
   }
 
   /**
@@ -1138,7 +1169,7 @@ export class GoRoom extends Room<GoState> {
     if (!this.slow) return;
     if (this.state.status === "waiting") {
       // Not filled within three days; or opened and never sat down at.
-      const unclaimed = !this.state.players.some(isPerson) && now - this.openedAt >= UNCLAIMED_TABLE_MS;
+      const unclaimed = !this.holdsTable() && now - this.openedAt >= UNCLAIMED_TABLE_MS;
       if (!unclaimed && now - this.openedAt < CORRESPONDENCE_FILL_MS) return;
       console.log(`GoRoom ${this.roomId}: ${unclaimed ? "nobody sat down" : "not filled in three days"}, closing`);
       void this.disconnect();
@@ -1709,8 +1740,14 @@ export class GoRoom extends Room<GoState> {
     if (open >= CORRESPONDENCE_SEATS_PER_KEY) {
       return { code: "too_many_games", message: `You already sit at ${CORRESPONDENCE_SEATS_PER_KEY} correspondence games. Finish one, or resign a seat, first.` };
     }
-    this.dirty = true;
+    this.sitOutside(bot);
+    if (this.state.players.length === MAX_PLAYERS) this.startGame();
+    return null;
+  }
 
+  /** The seat itself, for seatOutside and seatOutsideHost: a free colour, a name no other seat has, the bot's key. */
+  private sitOutside(bot: { id: string; name: string }) {
+    this.dirty = true;
     const player = new PlayerState();
     // Not a session id any socket can hold; and not the bot's id either, which the schema would tell every browser.
     player.sessionId = `${API_SESSION}${randomBytes(8).toString("hex")}`;
@@ -1726,7 +1763,36 @@ export class GoRoom extends Room<GoState> {
     this.keepKey(player.color, outsideKey(bot.id));
     this.state.lastEvent = `${player.name} joined as player ${player.color}`;
     this.publishSeats();
-    if (this.state.players.length === MAX_PLAYERS) this.startGame();
+  }
+
+  /**
+   * Opens this fresh, empty, public correspondence table for the bot (POST /api/v1/games): the bot sits
+   * down, `bots` different server bots (0 to 2, drawn at random from the ones the lobby offers) take
+   * seats beside it, and the rest stay free for whoever finds the table on the home screen; the fourth
+   * seat starts the game as ever. Null when it is opened, otherwise why not, and then nobody sits.
+   * Until a visitor comes the bot's seat is what holds the table (holdsTable), and it closes unfilled
+   * after CORRESPONDENCE_FILL_MS like any other.
+   */
+  seatOutsideHost(bot: { id: string; name: string }, options: { bots?: unknown }): { code: OutsideCode; message: string } | null {
+    if (!this.slow || this.state.private) return { code: "not_found", message: "There is no such table." };
+    const wanted = options?.bots;
+    if (typeof wanted !== "number" || !Number.isInteger(wanted) || wanted < 0 || wanted > OUTSIDE_HOST_BOTS_MAX) {
+      return { code: "bad_request", message: `bots is how many server bots take a seat beside yours: 0 to ${OUTSIDE_HOST_BOTS_MAX}, one seat stays free for a visitor.` };
+    }
+    if (this.state.status !== "waiting" || this.state.players.length > 0) return { code: "table_closed", message: "That table is already in use." };
+    const refused = outsideOpenRefusal(bot.id);
+    if (refused) return refused;
+
+    this.hostedByBot = true;
+    this.sitOutside(bot);
+    const ids = RECRUIT_IDS.slice();
+    for (let n = 0; n < wanted; n++) {
+      const id = ids.splice(this.rng.below(ids.length), 1)[0];
+      const style = recruitStyle(id);
+      if (style) this.addBot(id, style);
+    }
+    this.countBotSeats();
+    this.publishSeats();
     return null;
   }
 

@@ -118,15 +118,22 @@ export function listTables(listings: TableListing[]): Lobby[] {
   return lobbies(listings, open);
 }
 
-/** A public correspondence table with a person's seat taken and a seat free: judged by its seats, since nobody need be connected to it. */
+/**
+ * A public correspondence table with a person's seat taken, or an outside bot's that opened it (POST
+ * /api/v1/games: a visitor is who it waits for), and a seat free: judged by its seats, since nobody need be
+ * connected to it.
+ */
 function openSlow(room: TableListing): boolean {
   const seats = seatsOf(room);
-  return !room.locked && !room.private && seats.includes("p") && seats.includes(null);
+  return !room.locked && !room.private && seats.some(waits) && seats.includes(null);
 }
 
-/** Correspondence tables gathering players, counted per pool: `waiting` is the people seated, connected or not. */
+/** A seat that is somebody waiting at a table: a person, or an outside bot (a program has no socket, and waits all the same). */
+const waits = (s: Seat) => s === "p" || s === "bot:outside";
+
+/** Correspondence tables gathering players, counted per pool: `waiting` is who is seated, connected or not, an outside bot too. */
 export function summarizeSlowTables(listings: TableListing[]): TableSummary[] {
-  return summarize(listings, openSlow, (room) => seatsOf(room).filter((s) => s === "p").length);
+  return summarize(listings, openSlow, (room) => seatsOf(room).filter(waits).length);
 }
 
 /** Every correspondence table gathering players, with its seats and scoring: oldest first, at most MAX_LOBBIES. */

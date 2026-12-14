@@ -3,6 +3,8 @@ import express from "express";
 import type { BotRecord } from "./bots";
 import type { AuthFailures, BotLimiter } from "./limiter";
 import type { OutsideGame, OutsideResult } from "../rooms/outside";
+import { BOARD_SIZES } from "../rooms/sizes";
+import { SCORING_MODES } from "../rules/endgame";
 
 /**
  * The HTTP API outside bots play through (tasks/2026-12-01_bot-api; API.md is its reference): JSON
@@ -28,10 +30,19 @@ export interface TableHandle {
   outsideMove(botId: string, body: unknown): OutsideResult;
 }
 
+/** What POST /games asks of the table: a size and a scoring only when the body said so, and how many server bots. */
+export interface OpenOptions {
+  size?: number;
+  scoring?: string;
+  bots: number;
+}
+
 export interface RoomDirectory {
   table(roomId: string): TableHandle | undefined;
   /** Every table this bot sits at. */
   gamesFor(botId: string): TableHandle[];
+  /** Opens a public correspondence table for the bot, or says why it may not (a refusal has a `code`, a table a `roomId`). */
+  open(bot: { id: string; name: string }, options: OpenOptions): Promise<TableHandle | { code: string; message: string }>;
 }
 
 export interface BotApiDeps {
@@ -56,6 +67,8 @@ const STATUS: Record<string, number> = {
   already_seated: 409,
   table_closed: 409,
   too_many_games: 409,
+  too_many_open: 409,
+  river_full: 503,
   not_started: 409,
   not_your_turn: 409,
   game_over: 409,
@@ -73,6 +86,26 @@ function bearer(req: express.Request): string | undefined {
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** What a table opened over POST /games may be told: how big, how it counts, how many server bots sit beside the bot. */
+const OPEN_KEYS = ["size", "scoring", "bots"];
+const OPEN_BOTS_MAX = 2; // one seat stays free for a visitor, and the bot has one of the four
+
+/** The options a POST /games body asks for, or a sentence saying what is wrong with it. No body at all is {}. */
+function openOptions(body: unknown): OpenOptions | string {
+  if (body !== undefined && !isObject(body)) return 'The body must be a JSON object such as {"bots": 2}, or no body at all.';
+  const asked: Record<string, unknown> = body ?? {};
+  for (const key of Object.keys(asked)) {
+    if (!OPEN_KEYS.includes(key)) return `Unknown key "${key.slice(0, 20)}": a table takes ${OPEN_KEYS.join(", ")} only.`;
+  }
+  const { size, scoring, bots } = asked;
+  if (size !== undefined && !(typeof size === "number" && BOARD_SIZES.includes(size))) return `size must be one of ${BOARD_SIZES.join(", ")}.`;
+  if (scoring !== undefined && !(typeof scoring === "string" && (SCORING_MODES as readonly string[]).includes(scoring))) return `scoring must be one of ${SCORING_MODES.join(", ")}.`;
+  if (bots !== undefined && !(typeof bots === "number" && Number.isInteger(bots) && bots >= 0 && bots <= OPEN_BOTS_MAX)) {
+    return `bots must be a whole number from 0 to ${OPEN_BOTS_MAX}: one seat stays free for a visitor.`;
+  }
+  return { ...(size !== undefined ? { size: size as number } : {}), ...(scoring !== undefined ? { scoring: scoring as string } : {}), bots: (bots as number | undefined) ?? OPEN_BOTS_MAX };
+}
 
 /** An If-None-Match header against an ETag: any one of its tags, weak or strong, or "*". */
 function matches(header: string | undefined, etag: string): boolean {
@@ -134,6 +167,10 @@ export function botApi(deps: BotApiDeps): express.Router {
       next(err);
     }
   };
+  /** The same for a handler that waits on something: what it rejects with goes to the error handler too. */
+  const guardedAsync = (fn: (req: express.Request, res: express.Response) => Promise<void>): express.RequestHandler => (req, res, next) => {
+    fn(req, res).catch(next);
+  };
   const roomIdOf = (req: express.Request) => (ROOM_ID.test(req.params.id) ? req.params.id : undefined);
   const flag = (value: unknown): boolean | undefined => (value === "true" ? true : value === "false" ? false : undefined);
   const badFlag = (value: unknown) => value !== undefined && value !== "true" && value !== "false";
@@ -160,6 +197,23 @@ export function botApi(deps: BotApiDeps): express.Router {
         list.push({ id: g.id, status: g.status, size: g.size, scoring: g.scoring, pace: g.pace, yourTurn: g.yourTurn, turnCount: g.turnCount, you: g.you, lastEvent: g.lastEvent });
       }
       res.json(list);
+    })
+  );
+
+  // A table of the bot's own: public correspondence, the bot and up to two server bots seated, a seat free
+  // for a visitor who finds it on the home screen (rooms/GoRoom.ts seatOutsideHost).
+  router.post(
+    "/games",
+    readBody,
+    guardedAsync(async (req, res) => {
+      const bot = botOf(res);
+      const options = openOptions(req.body);
+      if (typeof options === "string") return void fail(res, 400, "bad_request", options);
+      const opened = await rooms.open({ id: bot.id, name: bot.name }, options);
+      if (!("roomId" in opened)) return void fail(res, STATUS[opened.code] ?? 409, opened.code, opened.message);
+      const game = opened.outsideGame(bot.id, true);
+      if (!game) throw new Error(`the bot opened ${opened.roomId} and has no seat there`);
+      res.status(201).json(game);
     })
   );
 
@@ -218,7 +272,7 @@ export function botApi(deps: BotApiDeps): express.Router {
   // The paths that exist, asked the wrong way, and the paths that do not.
   const only = (allow: string): express.RequestHandler => (_req, res) => void fail(res.set("Allow", allow), 405, "method_not_allowed", `That path answers ${allow} only.`);
   router.all("/me", only("GET, HEAD"));
-  router.all("/games", only("GET, HEAD"));
+  router.all("/games", only("GET, HEAD, POST"));
   router.all("/games/:id", only("GET, HEAD"));
   router.all("/games/:id/join", only("POST"));
   router.all("/games/:id/moves", only("POST"));

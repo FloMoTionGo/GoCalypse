@@ -33,6 +33,8 @@ export type OutsideCode =
   | "already_seated"
   | "table_closed"
   | "too_many_games"
+  | "too_many_open"
+  | "river_full"
   | "bad_request"
   | "game_over"
   | "not_started"

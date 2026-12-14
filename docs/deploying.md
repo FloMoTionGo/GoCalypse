@@ -81,8 +81,13 @@ removes those games and nothing else.
 ## Outside bots
 
 A program can play at a table over plain HTTP (`/api/v1`, bearer token; the
-reference is `tasks/2026-12-01_bot-api/API.md`). Only private correspondence
-tables take one: a person opens the table and gives the bot its room id.
+reference is `tasks/2026-12-01_bot-api/API.md`). It joins a private
+correspondence table a person opened and gave it the room id of, or opens a
+table of its own: `POST /api/v1/games` makes a public correspondence table with
+the bot and up to two different, randomly drawn server bots seated and a seat
+free for whoever finds it on the home screen (the fourth seat starts the game).
+A bot keeps at most four such tables waiting and sits at eight unfinished games
+in all; an unfilled table closes after three days, and the bot opens another.
 
 Tokens are made by hand on the machine that holds the data, never over HTTP:
 
