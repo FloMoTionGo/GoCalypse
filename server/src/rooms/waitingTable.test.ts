@@ -136,3 +136,14 @@ test("the game that follows is played on the board the host set", () => {
   move(room, clients, 17, 17);
   assert.notEqual(at(room, 17, 17), 0, "a point only a 19x19 board has");
 });
+
+test("a '?' table whose host only changes the scoring stays in the '?' pool", () => {
+  const room = hosted({ size: RANDOM_SIZE });
+  const [a] = seatHumans(room, ["a"]);
+  const drawn = room.state.size;
+  room.handleSetTable(a, { scoring: "chinese" });
+  assert.equal(room.state.size, drawn);
+  assert.equal(room.state.scoring, "chinese");
+  assert.deepEqual(room.pool, { size: RANDOM_SIZE, scoring: "chinese" });
+  assert.equal(room.listing.size, RANDOM_SIZE);
+});

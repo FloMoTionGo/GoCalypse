@@ -409,6 +409,10 @@ export class GoRoom extends Room<GoState> {
   private shuttingDown = false;
   // Every board position so far, for the ko rule (rules/ko.ts).
   private positions = new PositionHistory();
+  // The storm and river rolls this table has at any size but 9x9 (pure Go turns both off): kept, so a table the host
+  // sets back from 9x9 gets them again (configure). Read at onCreate, after the debug room has set its own.
+  private stormBase = 0;
+  private riverBase = 0;
   // And every ko taken in the last round, held shut until its taker's next turn.
   private kos = new KoWatch(BOARD_SIZE);
   // Seeded per room, so two tables never play out the same. Tests drive the
@@ -470,8 +474,8 @@ export class GoRoom extends Room<GoState> {
     if (restored?.id && /^[\w-]{1,32}$/.test(restored.id)) this.roomId = restored.id;
     const state = new GoState();
     const size = boardSizeOf(options?.size);
-    state.size = size;
-    this.kos = new KoWatch(size);
+    this.stormBase = this.stormEvery;
+    this.riverBase = this.riverEvery;
     state.scoring = scoringModeOf(options?.scoring);
     state.pace = this.roomName === CORRESPONDENCE_ROOM ? "correspondence" : "live";
     this.pool = { size: options?.size === RANDOM_SIZE ? RANDOM_SIZE : size, scoring: state.scoring };
@@ -494,18 +498,8 @@ export class GoRoom extends Room<GoState> {
     // A correspondence table gathers its players over days and the debug room is a test bench: both start as they fill.
     state.hasHost = options?.host === true && this.roomName === "go_custom";
     state.shopAfter = this.shopAfterMoves;
-    const pure = isPureGo(size);
-    if (pure) this.stormEvery = this.riverEvery = 0;
     state.handLimit = HAND_LIMIT;
-    state.storm.every = this.stormEvery;
-    state.river.every = this.riverEvery;
-    for (let i = 0; i < size * size; i++) {
-      state.board.push(0);
-    }
-    this.positions.record(state.board.toArray());
-    // Six stalls drawn per match (3 of tier 1, 2 of tier 2 and 1 of tier 3) and the
-    // Bait's, which is there every match; the same for everyone at the table.
-    if (!pure) for (const def of tonightsStalls()) state.market.push(this.stall(def));
+    this.configure(state, size, state.scoring);
     if (restored) {
       restoreState(state, restored.state);
       if (state.private) void this.setPrivate(true); // the snapshot says the table was private: it stays off the lists
@@ -571,6 +565,7 @@ export class GoRoom extends Room<GoState> {
     this.onMessage("kickBot", (client, message: unknown) => within(client) && this.handleKickBot(client, message));
     this.onMessage("setBot", (client, message: unknown) => within(client) && this.handleSetBot(client, message));
     this.onMessage("moveSeat", (client, message: unknown) => within(client) && this.handleMoveSeat(client, message));
+    this.onMessage("setTable", (client, message: unknown) => within(client) && this.handleSetTable(client, message));
     this.onMessage("upgradeCard", (client, message: UpgradeCardMessage) => within(client) && this.handleUpgradeCard(client, message));
     this.onMessage("flipCardStone", (client, message: CardCellMessage) => within(client) && this.handleCardCell(client, message, "flip"));
     this.onMessage("removeCardStone", (client, message: CardCellMessage) => within(client) && this.handleCardCell(client, message, "remove"));
@@ -855,6 +850,79 @@ export class GoRoom extends Room<GoState> {
       if (held[i].id) this.botIds.set(color, held[i].id!);
       if (held[i].style) this.botStyles.set(p.sessionId, held[i].style!);
     });
+  }
+
+  /**
+   * Everything the board's size and the scoring decide, for a table at its creation and for one its host sets again
+   * while it waits (handleSetTable): the board and the positions that have stood on it, the ko watch, whether the storm
+   * and the river roll (not at pure-Go 9x9), and the six stalls drawn per match (3 of tier 1, 2 of tier 2 and 1 of
+   * tier 3, with the Bait always there, the same for everyone at the table). A table set again is the table a fresh
+   * one of that size would have been: only the players' Kata cards are left to the caller (resetStoneCard).
+   */
+  private configure(state: GoState, size: number, scoring: string) {
+    const pure = isPureGo(size);
+    state.size = size;
+    state.scoring = scoring;
+    this.kos = new KoWatch(size);
+    this.stormEvery = pure ? 0 : this.stormBase;
+    this.riverEvery = pure ? 0 : this.riverBase;
+    state.storm.every = this.stormEvery;
+    state.river.every = this.riverEvery;
+    state.board.clear();
+    for (let i = 0; i < size * size; i++) state.board.push(0);
+    this.positions = new PositionHistory();
+    this.positions.record(state.board.toArray());
+    state.market.clear();
+    if (!pure) for (const def of tonightsStalls()) state.market.push(this.stall(def));
+  }
+
+  /** A seat's Stone Card after the table's size changed between pure Go and the rest: none at 9x9, a fresh one elsewhere. */
+  private resetStoneCard(player: PlayerState) {
+    const at = player.powerups.indexOf(STONE_CARD);
+    if (at >= 0) player.powerups.splice(at, 1);
+    player.card.clear();
+    this.dealStoneCard(player);
+  }
+
+  /**
+   * "Set table", from the host of a hosted table that still waits: a board size (one of BOARD_SIZES) and/or a scoring.
+   * What is not asked stays; a size or scoring the game does not know, or an empty ask, changes nothing. Picking 9x9
+   * from GoCalypse scoring picks Japanese with it unless a scoring is named (on a board that small the cap leaves
+   * players on nothing, as the lobby board does too). The quick-join pool and the home islet follow: the table is in
+   * the pool of what it is now, a "?" table's random one left for good.
+   */
+  private handleSetTable(client: Client, message: unknown) {
+    if (this.state.status !== "waiting" || !this.state.hasHost) return;
+    if (this.findPlayerIndex(client.sessionId) === -1) return;
+    const host = this.hostOf();
+    if (host?.sessionId !== client.sessionId) {
+      this.notice(client, "Only the host sets the table.");
+      return;
+    }
+    const ask = (message ?? {}) as { size?: unknown; scoring?: unknown };
+    if (ask.size !== undefined && !(typeof ask.size === "number" && BOARD_SIZES.includes(ask.size))) return;
+    if (ask.scoring !== undefined && !(typeof ask.scoring === "string" && scoringModeOf(ask.scoring) === ask.scoring)) return;
+    const size = (ask.size as number | undefined) ?? this.state.size;
+    const smallFromGoCalypse = ask.size === 9 && this.state.size !== 9 && this.state.scoring === "gocalypse";
+    const scoring = (ask.scoring as string | undefined) ?? (smallFromGoCalypse ? "japanese" : this.state.scoring);
+    const poolSize = ask.size === undefined ? this.pool.size : size; // a "?" table keeps its pool until a size is picked
+    if (size === this.state.size && scoring === this.state.scoring && poolSize === this.pool.size) return;
+
+    this.dirty = true;
+    if (size !== this.state.size) {
+      const wasPure = isPureGo(this.state.size);
+      this.configure(this.state, size, scoring);
+      if (wasPure !== isPureGo(size)) for (const player of this.state.players) this.resetStoneCard(player);
+      this.refreshSeen();
+    } else {
+      this.state.scoring = scoring;
+    }
+    this.pool = { size: poolSize, scoring };
+    const listing = this.listing as unknown as { size?: number; scoring?: string }; // the fields quick join filters on (filterBy)
+    listing.size = poolSize;
+    listing.scoring = scoring;
+    this.state.lastEvent = `${host.name} sets the table: ${size}×${size}, ${scoring}`;
+    this.publishSeats(); // saves the listing, with the size the islet reads
   }
 
   /**
