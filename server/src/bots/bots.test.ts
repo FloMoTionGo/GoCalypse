@@ -371,13 +371,13 @@ test("every bot a room seats has an id that brings the same style back (room sna
   assert.equal(styleFor("Atsumi"), null);
 });
 
-test("the recruits run from no items to every item", () => {
+test("the recruits run from no items to every item in how readily they spend a turn on one, and every one but Honte may shop the whole list", () => {
   // The order the menus list them in: each one readier to spend a turn on an item than the last.
   const styles = RECRUIT_IDS.map((id) => recruitStyle(id)!);
   for (let i = 1; i < styles.length; i++) assert.ok(styles[i - 1].itemBias < styles[i].itemBias, styles[i].name);
   const pure = styles[0], shark = styles[styles.length - 1];
   assert.equal(pure.shopping.length, 0);
-  for (const s of styles.slice(0, -1)) assert.ok(shark.shopping.length > s.shopping.length, s.name);
+  for (const s of styles.slice(1)) assert.equal(s.shopping.length, shark.shopping.length, s.name);
   assert.equal(new Set(styles.map((s) => s.name)).size, styles.length);
 });
 
