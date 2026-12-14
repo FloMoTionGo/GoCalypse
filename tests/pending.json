@@ -1,4 +1,77 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "room seats: one row per colour in turn order, whoever joined first, with the seats nobody holds open",
+      "feature": "waiting-panel",
+      "tier": "web",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "room seats: the row of this player says so, and the host's row says so",
+      "feature": "waiting-panel",
+      "tier": "web",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "room seats: a bot is never the host or this player, and two of a kind keep their numbers",
+      "feature": "waiting-panel",
+      "tier": "web",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "room seats: a table without a host has no waiting room, so no rows to show",
+      "feature": "waiting-panel",
+      "tier": "web",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "room seats: P.botKind finds which kind a seated bot is from its name, numbered or not",
+      "feature": "waiting-panel",
+      "tier": "web",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "waiting panel: the TABLE plank opens the waiting room, with a row for each seat in turn order and the host's controls",
+      "feature": "waiting-panel",
+      "tier": "gui",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "waiting panel: the host changes a bot's kind in its row, and sends it away",
+      "feature": "waiting-panel",
+      "tier": "gui",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "waiting panel: the host moves their seat down and up the turn order, onto a free seat and onto a bot's",
+      "feature": "waiting-panel",
+      "tier": "gui",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "waiting panel: the host sets the board and the scoring, and 9x9 brings Japanese scoring with it",
+      "feature": "waiting-panel",
+      "tier": "gui",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "waiting panel: START in the panel begins the game once the table is full",
+      "feature": "waiting-panel",
+      "tier": "gui",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "waiting panel: a guest sees the same rows and settings, and can change none of them",
+      "feature": "waiting-panel",
+      "tier": "gui",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "index.html has a hidden waiting room above This table, and a hidden TABLE plank in the header (P6)",
+      "feature": "waiting-panel",
+      "tier": "web",
+      "since": "2026-12-14"
+    }
+  ]
 }

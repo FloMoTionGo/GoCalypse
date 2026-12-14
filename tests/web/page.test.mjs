@@ -98,6 +98,24 @@ test("index.html has a hidden START plank in the header's turn area and a hidden
   assert.ok(foot.indexOf('id="start-note"') < foot.indexOf('id="board-hint"'), "above the click hint");
 });
 
+// Inbox P6b to P6d: a hosted table's waiting room is a hidden section at the top of the welcome dialog (a seat list,
+// the board and scoring menus, START), opened by a TABLE plank in the header.
+test("index.html has a hidden waiting room above This table, and a hidden TABLE plank in the header (P6)", () => {
+  const h = html();
+  const turn = h.slice(h.indexOf('<div id="hdr-turn"'), h.indexOf("</header>"));
+  assert.match(turn, /<button[^>]*id="table-button"[^>]*hidden|<button[^>]*class="plank"[^>]*id="table-button"[^>]*hidden/, "a hidden plank#table-button");
+  const start = h.indexOf('<dialog id="welcome"');
+  const dialog = h.slice(start, h.indexOf("</dialog>", start));
+  const room = dialog.match(/<section[^>]*id="welcome-room"[^>]*hidden[^>]*>([\s\S]*?)<\/section>/);
+  assert.ok(room, "a hidden section#welcome-room");
+  assert.match(room[1], /<ol[^>]*id="welcome-room-seats"/, "the seat list");
+  assert.match(room[1], /<select[^>]*id="room-size"[\s\S]*?value="9"[\s\S]*?value="13"[\s\S]*?value="19"[\s\S]*?value="25"/, "the board menu, 9 to 25");
+  assert.match(room[1], /<select[^>]*id="room-scoring"[\s\S]*?value="gocalypse"[\s\S]*?value="japanese"[\s\S]*?value="chinese"/, "the scoring menu");
+  assert.match(room[1], /<button[^>]*id="welcome-room-start"[^>]*hidden/, "a hidden START");
+  assert.ok(dialog.indexOf('id="welcome-room"') < dialog.indexOf('id="welcome-table"'), "above This table");
+  assert.ok(!/<details[^>]*>(?:(?!<\/details>)[\s\S])*id="welcome-room"/.test(dialog), "not inside a details");
+});
+
 // Review U4: the error sentences live in web/errorCopy.js, which main.js and
 // replayView.js both use, so it loads before them.
 test("index.html loads errorCopy.js from the site before main.js and replayView.js", () => {
