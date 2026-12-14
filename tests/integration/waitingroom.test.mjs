@@ -32,6 +32,10 @@ test("waiting room over the wire: a client's board follows every size the host s
   }
   host.send("setTable", { size: 9 });
   await until(() => host.state.size === 9 && host.state.scoring === "japanese", 5000, "9x9 on Japanese");
+  // Pure Go as a client is sent it: no stalls, no storm, no Kata in anyone's hand; the size after it brings them all back.
+  await until(() => host.state.market.length === 0 && host.state.storm.every === 0 && host.state.players.every((p) => p.card.length === 0), 5000, "pure Go");
+  host.send("setTable", { size: 13 });
+  await until(() => host.state.market.length > 0 && host.state.storm.every > 0 && host.state.players.every((p) => p.card.length > 0), 5000, "the night's stalls, storm and Kata back");
 });
 
 test("waiting room over the wire: four seats wait for the host's Start, a guest's Start is refused, and the host moves the seats first", async () => {

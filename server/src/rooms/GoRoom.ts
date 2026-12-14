@@ -913,6 +913,9 @@ export class GoRoom extends Room<GoState> {
       const wasPure = isPureGo(this.state.size);
       this.configure(this.state, size, scoring);
       if (wasPure !== isPureGo(size)) for (const player of this.state.players) this.resetStoneCard(player);
+      // A new array, not the old one popped down: a client keeps the old length when a synced array shrinks this far
+      // in one patch (13x13 stayed 361 points after 19 to 13), and its page reads the seen board by the table's size.
+      this.state.seen = new ArraySchema<number>();
       this.refreshSeen();
     } else {
       this.state.scoring = scoring;

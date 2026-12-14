@@ -72,12 +72,6 @@
       "feature": "waiting-panel",
       "tier": "web",
       "since": "2026-12-14"
-    },
-    {
-      "test": "waiting room over the wire: a client's board follows every size the host sets, up and down",
-      "feature": "waiting-wire",
-      "tier": "integration",
-      "since": "2026-12-14"
     }
   ]
 }
