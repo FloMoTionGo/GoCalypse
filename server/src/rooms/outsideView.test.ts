@@ -11,7 +11,7 @@ import { effect, giveTurn, outsideTable, rival } from "./outside.testkit";
 // board and the table as a person in the seat sees them, nothing more, and which points a stone
 // may go on, worked out by the room's own move check.
 
-const VIEW_KEYS = ["board", "effects", "id", "lastEvent", "lastMove", "pace", "passes", "players", "private", "scoring", "size", "status", "stormGrey", "turn", "turnCount", "yourTurn", "you"];
+const VIEW_KEYS = ["board", "effects", "id", "lastEvent", "lastMove", "opened", "pace", "passes", "players", "private", "scoring", "size", "status", "stormGrey", "turn", "turnCount", "yourTurn", "you"];
 const SEAT_KEYS = ["captured", "color", "kind", "name", "passed", "stones"];
 
 test("outside view: the board is what a person in the seat is sent: fog and a rival's mist read empty, its own mist shows, and the storm's grey hides whose stone is whose", () => {

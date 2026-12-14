@@ -416,6 +416,8 @@ export class GoRoom extends Room<GoState> {
   private countedSlow = false; // whether this room is in slowTables
   // Opened by an outside bot (seatOutsideHost): until a visitor comes, the bot's seat is what holds the table.
   hostedByBot = false;
+  // The outside bots the table's creator sent away (handleKickOutside), by bot id: none of them sits down here again. Saved with the table.
+  private kickedBots = new Set<string>();
   // When the game ended (a finished correspondence table's three days run from here); saved with it.
   private finishedAt = 0;
   // The quick-join pool the table was opened in: the size asked for (RANDOM_SIZE for a "?" table,
@@ -525,6 +527,8 @@ export class GoRoom extends Room<GoState> {
       // A table that ended before this was saved counts its three days from now.
       this.finishedAt = typeof restored.finishedAt === "number" ? restored.finishedAt : Date.now();
       this.pool = restored.pool ?? { size: state.size, scoring: state.scoring };
+      this.kickedBots = new Set(Array.isArray(restored.kicked) ? restored.kicked.filter((id) => typeof id === "string") : []);
+      this.hostedByBot = restored.hosted === true;
       this.notedSeq = state.action.seq; // whatever was done before the restart has its line already
     }
     this.setState(state);
@@ -553,6 +557,7 @@ export class GoRoom extends Room<GoState> {
     this.onMessage("removeCardStone", (client, message: CardCellMessage) => within(client) && this.handleCardCell(client, message, "remove"));
     this.onMessage("lanternFestival", (client) => within(client) && this.handleLanternFestival(client));
     this.onMessage("giveUpSeat", (client) => within(client) && this.handleGiveUpSeat(client));
+    this.onMessage("kickOutside", (client, message: unknown) => within(client) && this.handleKickOutside(client, message));
 
     if (restored) this.resumeRestored();
   }
@@ -647,6 +652,8 @@ export class GoRoom extends Room<GoState> {
       openedAt: this.openedAt,
       finishedAt: this.finishedAt,
       pool: this.pool,
+      kicked: [...this.kickedBots],
+      hosted: this.hostedByBot,
     } satisfies Snapshot);
     if (json === this.lastSaved) return;
     try {
@@ -1132,6 +1139,30 @@ export class GoRoom extends Room<GoState> {
   private handleGiveUpSeat(client: Client) {
     this.dirty = true;
     this.applyGiveUpSeat(this.findPlayerIndex(client.sessionId));
+  }
+
+  /**
+   * "Kick" at a correspondence table: its creator, the first person seated, sends an outside bot away from the
+   * seat of the colour named. At a table still waiting the seat is free again; in a game under way a keeper
+   * plays it on, as when the bot resigns. The bot is told it was sent away if it tries to sit down here again.
+   * Anyone else, a person's or a server bot's colour, and a message that names no outside seat change nothing.
+   */
+  private handleKickOutside(client: Client, message: unknown) {
+    this.dirty = true;
+    if (!this.slow || this.state.status === "finished") return;
+    const creator = this.state.players.find(isPerson);
+    if (!creator || creator.sessionId !== client.sessionId) return;
+    const color = (message as { color?: unknown } | null | undefined)?.color;
+    if (typeof color !== "number") return;
+    const seat = this.state.players.find((p) => outsideSeated(p) && !p.bot && p.color === color);
+    if (!seat) return;
+    const key = this.seatKeys.get(seat.color) ?? "";
+    if (key.startsWith(API_SESSION)) this.kickedBots.add(key.slice(API_SESSION.length));
+    const playing = this.state.status === "playing";
+    const name = seat.name;
+    this.applyGiveUpSeat(this.state.players.indexOf(seat));
+    this.dropKey(seat.color);
+    this.state.lastEvent = playing ? this.state.lastEvent.replace(`${name} left`, `${name} was sent away`) : `${name} was sent away`;
   }
 
   /** The seat-level half of handleGiveUpSeat, which an outside bot's resign reaches too. */
@@ -1725,12 +1756,14 @@ export class GoRoom extends Room<GoState> {
 
   /**
    * Sits the bot down at this table, as onJoin does a person: null when it sat down, otherwise why
-   * not. Only a private correspondence table still gathering its players, with a person already at it,
-   * takes an outside bot (the owner opens it in the browser and tells the bot its id); a table that
-   * is not that is "not_found", as if it were not here. The fourth seat starts the game as ever.
+   * not. Any correspondence table still gathering its players, private (the owner tells the bot its id)
+   * or public (the bot found it on the home screen's list), takes an outside bot once a person sits at
+   * it; a live table, and one another bot opened, are "not_found", as if they were not here. A bot the
+   * table's creator sent away is "kicked". The fourth seat starts the game as ever.
    */
   seatOutside(bot: { id: string; name: string }): { code: OutsideCode; message: string } | null {
-    if (!this.slow || !this.state.private) return { code: "not_found", message: "There is no such table." };
+    if (!this.slow || this.hostedByBot) return { code: "not_found", message: "There is no such table." };
+    if (this.kickedBots.has(bot.id)) return { code: "kicked", message: "The person who opened this table sent you away: you cannot sit down at it again." };
     if (this.outsideSeatFor(bot.id)) return { code: "already_seated", message: "You already sit at that table." };
     if (this.state.status !== "waiting" || this.state.players.length >= MAX_PLAYERS) {
       return { code: "table_closed", message: "That table has started, or is full." };
@@ -1844,7 +1877,7 @@ export class GoRoom extends Room<GoState> {
     const seat = this.outsideSeatFor(botId);
     if (!seat) return undefined;
     this.refreshSeen(); // asked between patches, as a bot's view is
-    return outsideView(this.state, seat, this.roomId, withLegal ? this.legalFor(seat) : undefined);
+    return outsideView(this.state, seat, this.roomId, withLegal ? this.legalFor(seat) : undefined, this.hostedByBot);
   }
 
   /**

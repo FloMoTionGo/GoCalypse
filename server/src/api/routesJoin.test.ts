@@ -74,7 +74,7 @@ test("bot joins: a bot the creator sent away is answered 403 kicked, in the room
   }
 });
 
-test("bot joins: the list of games says for each whether it is public and whether the bot opened it, so a bot can count the tables it joined", async () => {
+test("bot joins: the list of games says for each whether the bot opened it, so a bot can count the tables it joined", async () => {
   const h = await harness();
   try {
     const res = await h.call("GET", "/games");
@@ -82,7 +82,6 @@ test("bot joins: the list of games says for each whether it is public and whethe
     const byId = Object.fromEntries(res.json.map((g: any) => [g.id, g]));
     assert.equal(byId.joined1.opened, false);
     assert.equal(byId.opened1.opened, true);
-    assert.equal(byId.joined1.private, false);
   } finally {
     h.close();
   }

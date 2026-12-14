@@ -33,6 +33,8 @@ export interface Snapshot {
   pool?: { size: number; scoring: string }; // the quick-join pool the table was opened in (GoRoom.pool)
   openedAt?: number; // when the table was opened (GoRoom.openedAt): a waiting correspondence table's three days run from here
   movedAt?: number; // when the last turn was taken (GoRoom.movedAt): a correspondence table's 30 days run from here
+  kicked?: string[]; // the outside bots the table's creator sent away (GoRoom.kickedBots): none of them sits down here again
+  hosted?: boolean; // an outside bot opened this table (GoRoom.hostedByBot)
   history?: RecorderSave; // the game's record so far (history/recorder.ts); absent when history is off
 }
 

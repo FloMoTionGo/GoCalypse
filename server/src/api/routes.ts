@@ -69,6 +69,7 @@ const STATUS: Record<string, number> = {
   too_many_games: 409,
   too_many_open: 409,
   river_full: 503,
+  kicked: 403,
   not_started: 409,
   not_your_turn: 409,
   game_over: 409,
@@ -194,7 +195,7 @@ export function botApi(deps: BotApiDeps): express.Router {
         const g = table.outsideGame(bot.id, false);
         if (!g) continue;
         if (awaiting && !(g.status === "playing" && g.yourTurn)) continue;
-        list.push({ id: g.id, status: g.status, size: g.size, scoring: g.scoring, pace: g.pace, yourTurn: g.yourTurn, turnCount: g.turnCount, you: g.you, lastEvent: g.lastEvent });
+        list.push({ id: g.id, status: g.status, size: g.size, scoring: g.scoring, pace: g.pace, opened: g.opened, yourTurn: g.yourTurn, turnCount: g.turnCount, you: g.you, lastEvent: g.lastEvent });
       }
       res.json(list);
     })

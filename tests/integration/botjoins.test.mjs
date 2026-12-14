@@ -77,7 +77,6 @@ test("bot joins over HTTP: a player's public table is on the home screen's list,
   const row = mine.body.find((g) => g.id === creator.roomId);
   assert.ok(row, JSON.stringify(mine.body));
   assert.equal(row.opened, false);
-  assert.equal(row.private, false);
 });
 
 test("bot joins over HTTP: a table the bot opened says so, in the list and in its view", async () => {

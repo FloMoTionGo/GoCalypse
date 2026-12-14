@@ -33,10 +33,8 @@ test("outside seat: a bot takes a seat at a private correspondence table, marked
   assert.equal(room.outsideSeatFor(twin.id).name, "ClaudeGoing 2", "two of a name are told apart, as at any table");
 });
 
-test("outside seat: only a waiting private correspondence table seats an outside bot, not a public one, a live one, one under way or one that is over", () => {
+test("outside seat: only a waiting correspondence table seats an outside bot, not a live one, one under way or one that is over (a public one is joined: rooms/outsideJoin.test.ts)", () => {
   const bot = botOf();
-  const publicSlow = makeRoom({ roomName: "go_corr", size: 9 });
-  peopleAt(publicSlow, ["a"]);
   const privateLive = makeRoom({ private: true, size: 9 });
   peopleAt(privateLive, ["a"]);
   const started = makeRoom({ roomName: "go_corr", private: true, size: 9 });
@@ -44,8 +42,8 @@ test("outside seat: only a waiting private correspondence table seats an outside
   const over = makeRoom({ roomName: "go_corr", private: true, size: 9 });
   peopleAt(over, ["a", "b", "c", "d"]);
   over.finishGame();
-  const results = [publicSlow, privateLive, started, over].map((room) => ({ room, refused: room.seatOutside(bot) }));
-  assert.deepEqual(results.map((r) => r.refused?.code), ["not_found", "not_found", "table_closed", "table_closed"]);
+  const results = [privateLive, started, over].map((room) => ({ room, refused: room.seatOutside(bot) }));
+  assert.deepEqual(results.map((r) => r.refused?.code), ["not_found", "table_closed", "table_closed"]);
   for (const { room, refused } of results) {
     assert.ok(typeof refused.message === "string" && refused.message.length > 0, "says why");
     assert.ok(!room.state.players.some((p: any) => p.sessionId.startsWith("api:")), "and seated nobody");

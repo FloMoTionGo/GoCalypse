@@ -35,6 +35,7 @@ export type OutsideCode =
   | "too_many_games"
   | "too_many_open"
   | "river_full"
+  | "kicked"
   | "bad_request"
   | "game_over"
   | "not_started"
@@ -99,6 +100,8 @@ export interface OutsideGame {
   scoring: string;
   pace: string;
   private: boolean;
+  /** True for a table this bot opened itself (POST /games); false for one it joined. */
+  opened: boolean;
   /** Rows of columns: board[y][x], the codes of rules/goRules.ts, as a person in this seat is shown them. */
   board: number[][];
   stormGrey: boolean;
@@ -128,7 +131,7 @@ const stonesOf = (color: number) => ({
  * seat key or session id. `legal` is whatever the room worked out when asked (`undefined`: not asked). Fields are
  * named in api/API.md; GoRoom refreshes GoState.seen before calling.
  */
-export function outsideView(state: GoState, seat: PlayerState, roomId: string, legal?: Legal): OutsideGame {
+export function outsideView(state: GoState, seat: PlayerState, roomId: string, legal?: Legal, opened = false): OutsideGame {
   const finished = state.status === "finished";
   const grey = !finished && state.turnCount < state.storm.until;
   const size = state.size;
@@ -155,6 +158,7 @@ export function outsideView(state: GoState, seat: PlayerState, roomId: string, l
     scoring: state.scoring,
     pace: state.pace,
     private: state.private,
+    opened,
     board,
     stormGrey: grey,
     effects: state.effects

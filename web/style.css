@@ -692,6 +692,22 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 .player-row .name, .player-row .bot { font-size: max(var(--min-font), calc(10.4 * var(--fit, 1) * var(--px))); }
 .player-row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
 .player-row .stamp { padding: var(--px) calc(2 * var(--px)); border: var(--px) dashed var(--ink); line-height: 0; }
+/* The table's creator sends an outside bot away (canKick in main.js): a small button on the bot's plate. */
+.player-row .kick {
+  flex: none;
+  box-sizing: border-box;
+  height: calc(9 * var(--px));
+  padding: 0 calc(3 * var(--px));
+  border: var(--px) solid var(--ink);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: max(var(--min-font), calc(6.5 * var(--px)));
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.player-row .kick:hover, .player-row .kick:focus-visible { background: var(--ink); color: var(--row); }
 .player-row .capt { left: calc(57 * var(--px)); top: calc(21 * var(--px)); padding: calc(2 * var(--px)); } /* on line 4 */
 .player-row .count { top: calc(19 * var(--px)); gap: calc(2 * var(--px)); padding: calc(2 * var(--px)); } /* left: centred on line 5, by renderPlayers */
 .player-row .kata { left: calc(96 * var(--px)); top: calc(5.5 * var(--px)); } /* its 23 px on the middle of the box it covers: lines 6 and 7 down (98, 116), the two across (7, 26) */

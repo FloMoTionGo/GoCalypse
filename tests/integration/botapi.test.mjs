@@ -110,15 +110,12 @@ test("bot api over HTTP: the bot joins a private correspondence table by its id 
   assert.deepEqual([...host.state.players].filter((p) => p.sessionId.startsWith("api:")).map((p) => p.name).sort(), ["ClaudeGoing", "Second"]);
 });
 
-test("bot api over HTTP: a public table, a live table, a table already under way and a table that is not there cannot be joined", async () => {
+test("bot api over HTTP: a live table, a table already under way and a table that is not there cannot be joined", async () => {
   const bot = tokens.Burst;
-  const publicTable = await new Client(server.ws).create("go_corr", { name: "Open", playerKey: key(), size: 9 });
-  open.push(publicTable);
-  await until(() => publicTable.state.players.length === 1, 5000, "the public table's seat");
   const liveTable = await new Client(server.ws).create("go_custom", { name: "Quick", playerKey: key(), size: 9, private: true });
   open.push(liveTable);
   await until(() => liveTable.state.players.length === 1, 5000, "the live table's seat");
-  for (const [what, id] of [["public", publicTable.roomId], ["live", liveTable.roomId], ["missing", "nowhere1"], ["malformed", "no%20such"]]) {
+  for (const [what, id] of [["live", liveTable.roomId], ["missing", "nowhere1"], ["malformed", "no%20such"]]) {
     const res = await call(bot, "POST", `/games/${id}/join`);
     assert.equal(res.status, 404, what);
     assert.equal(res.body.error, "not_found");

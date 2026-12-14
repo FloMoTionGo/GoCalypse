@@ -2470,6 +2470,17 @@ function freeSeats(state) {
  */
 const outsideBot = (p) => !p.bot && typeof p.sessionId === "string" && p.sessionId.startsWith("api:");
 
+/**
+ * Whether I may send this seat away: it is an outside bot's, at a correspondence table, and I am the table's
+ * creator, its first person seated (the synced array is join order; the server judges the same way, so a
+ * button shown to anyone else would do nothing). When the creator leaves, the next person is the creator.
+ */
+function canKick(state, player) {
+  if (!room || state.pace !== "correspondence" || state.status === "finished" || !outsideBot(player)) return false;
+  const creator = Array.from(state.players).find((p) => !p.bot && !outsideBot(p));
+  return !!creator && creator.sessionId === room.sessionId;
+}
+
 /** Bots a table can still take: 3 in all, and never more than the free seats. */
 function botRoom(state) {
   const seated = Array.from(state.players).filter((p) => p.bot).length;
@@ -3258,6 +3269,16 @@ function renderPlayers(state) {
         bot.setAttribute("aria-label", "Outside bot");
         bot.textContent = "(API)";
         plate.append(bot);
+        if (canKick(state, player)) {
+          const kick = document.createElement("button");
+          kick.type = "button";
+          kick.className = "kick";
+          kick.textContent = "Kick";
+          kick.title = `Send ${player.name} away: it cannot sit down at this table again`;
+          kick.setAttribute("aria-label", `Kick ${player.name}`);
+          kick.addEventListener("click", () => room && room.send("kickOutside", { color: player.color }));
+          plate.append(kick);
+        }
       }
       if (me && player.sessionId === me) {
         const you = artImg("emberBig_1", G.ANIMS.emberBig.frames[1]);
