@@ -389,6 +389,45 @@ test("a bot reads its Kata with the second try: centred inside a ring when that 
   assert.deepEqual(plan && plan.target, { x: 5, y: 5 });
 });
 
+test("Honte buys exactly the second Kata stone, and no third", () => {
+  const rng = new Rng(11);
+  const one = [0, 0, 0, 0, CARD_BASE, 0, 0, 0, 0];
+  const two = [CARD_BASE, 0, 0, 0, CARD_BASE, 0, 0, 0, 0];
+  assert.equal(chooseCardUpgrade(botView({ card: one, fireflies: 99 }), reed(), rng), null);
+  assert.notEqual(chooseCardUpgrade(botView({ card: one, fireflies: 100 }), reed(), rng), null);
+  assert.equal(chooseCardUpgrade(botView({ card: two, fireflies: 5000 }), reed(), rng), null);
+});
+
+test("no bot plays a Kata of one stone, ready or passing", () => {
+  const one = [0, 0, 0, 0, CARD_BASE, 0, 0, 0, 0];
+  for (const style of [magpie(), heron(), reed()]) {
+    assert.equal(planCard(botView({ card: one }), style), null, style.name);
+    assert.equal(planCard(botView({ card: one, passes: 2 }), style), null, style.name);
+  }
+});
+
+test("Honte with two Kata stones plays them where they beat its best stone", () => {
+  const size = 9;
+  const board: number[] = new Array(size * size).fill(0);
+  for (const [x, y] of RING) board[boardIndex(size, x, y)] = 2;
+  for (const [x, y] of RING_WALL) board[boardIndex(size, x, y)] = 1;
+  const plan = planCard(botView({ board, card: [CARD_BASE, 0, 0, 0, CARD_BASE, 0, 0, 0, 0] }), reed());
+  assert.deepEqual(plan && plan.target, { x: 5, y: 5 });
+});
+
+test("a Honte table seat does not play its Kata on the first turn with one stone", () => {
+  const t = table(true);
+  const seat = t.onTurn();
+  const me = t.state.players[seat];
+  me.bot = true;
+  t.room.botStyles.set(me.sessionId, reed());
+  me.fireflies = 0;
+  t.room.runBotTurn();
+  assert.equal(me.powerups.includes(STONE_CARD), true, "the Kata is still in hand");
+  assert.equal(me.card.filter((c: number) => c !== 0).length, 1);
+  t.close();
+});
+
 // ---- snapshots ----------------------------------------------------------------------
 
 test("a saved game with a field that no longer exists still restores", () => {
