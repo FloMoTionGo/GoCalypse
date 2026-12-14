@@ -1,4 +1,47 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "the host sends a bot away: its seat is free again, for people to take",
+      "feature": "waiting-b",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "only the host sends bots away, only a bot's seat goes, and only while the table waits",
+      "feature": "waiting-b",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "a table without a host has nobody to send a bot away",
+      "feature": "waiting-b",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "the host changes a bot's kind in place: same seat, the new kind's name and play",
+      "feature": "waiting-b",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "two bots of one kind stay told apart when one is changed to or from it",
+      "feature": "waiting-b",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "only the host changes a bot, only to a kind the table knows, and only while it waits",
+      "feature": "waiting-b",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "a bot sent away or changed leaves the table playable: Start follows the seats as they are",
+      "feature": "waiting-b",
+      "tier": "server",
+      "since": "2026-12-14"
+    }
+  ]
 }
