@@ -1,4 +1,161 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "outside host: a bot that opens a table sits at it with two different server bots, one seat stays free, and the table is public correspondence",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside host: the table the bot opened takes no second outside bot, which only joins an invitation",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside host: twelve tables do not all draw the same two bots",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside host: the bot asks for 0, 1 or 2 server bots, and a number that would fill the table is refused and seats nobody",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside host: a table the bot opened is not closed as unclaimed after its minute, and closes unfilled after three days",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside host: the fourth seat is the visitor's: sitting down starts the game, and the bot's view of it says playing with four seats",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside host: the bot giving up its seat at its own waiting table closes the table",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside host: a bot keeps at most four tables of its own waiting, and a table that started frees one of the four",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside host: eight unfinished games are the most a bot sits at, tables it opened included, and that is said before the four-table limit",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside host: only a correspondence table can be opened this way",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside tables: a correspondence table an outside bot holds, with a seat free, is listed under slow with its seats",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside tables: the outside bot counts as the one waiting there, so the home screen says someone waits at 13x13",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "outside tables: a person at a table with the bot counts too, and a full, locked or private one is not offered",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens: POST /games with no body opens a table with two server bots and answers 201 with the waiting table",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens: the body may ask for a board size, a scoring and 0 to 2 server bots, and an empty object is no body",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens: a body that is not a size from the lobby, a scoring it knows and a bot count from 0 to 2 is 400 and opens nothing",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens: what the table refuses keeps its code, too many games and too many open tables are 409, a full river 503",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens: a table that fails while opening is a 500 in plain words, with none of the failure in the answer",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens: no token opens nothing, and /games now answers POST as well as GET and HEAD",
+      "feature": "bot-opens-tables",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens over HTTP: POST /games opens a public correspondence table with two different server bots and a free seat, and the home screen lists it under slow",
+      "feature": "bot-opens-tables",
+      "tier": "integration",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens over HTTP: a visitor sits down at the free seat, the game starts, and the bot plays on when its turn comes",
+      "feature": "bot-opens-tables",
+      "tier": "integration",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens over HTTP: Play by correspondence, a quick join, lands a visitor at a table a bot opened",
+      "feature": "bot-opens-tables",
+      "tier": "integration",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens over HTTP: a bot keeps four tables of its own waiting, the fifth is refused, and giving one up closes it and makes room",
+      "feature": "bot-opens-tables",
+      "tier": "integration",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens over HTTP: a size or a count the lobby does not offer is 400 and opens no table",
+      "feature": "bot-opens-tables",
+      "tier": "integration",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens: the home screen shows the bot's table as a correspondence islet with an outside bot's seat, and Play by correspondence counts the bot as waiting",
+      "feature": "bot-opens-tables",
+      "tier": "gui",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "bot opens: Play by correspondence sits the visitor at the bot's table, the fourth seat starts the game, and the plates name the bot, the server bots and the visitor",
+      "feature": "bot-opens-tables",
+      "tier": "gui",
+      "since": "2026-12-14"
+    }
+  ]
 }
