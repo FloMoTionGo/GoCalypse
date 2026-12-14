@@ -1,4 +1,47 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "the host moves a person to a free colour: the seat key and the lobby's seats follow",
+      "feature": "waiting-c",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "a bot moved to a free colour keeps its kind, its play and its seat's session id",
+      "feature": "waiting-c",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "moving onto a taken seat swaps the two, a person with a bot and a person with a person",
+      "feature": "waiting-c",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "the host may move their own seat and stays the host",
+      "feature": "waiting-c",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "the seats decide who plays first: colour 1 opens the game",
+      "feature": "waiting-c",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "only the host moves seats, only while the table waits, and only between two different colours of 1 to 4",
+      "feature": "waiting-c",
+      "tier": "server",
+      "since": "2026-12-14"
+    },
+    {
+      "test": "a table without a host has no one to move seats",
+      "feature": "waiting-c",
+      "tier": "server",
+      "since": "2026-12-14"
+    }
+  ]
 }
