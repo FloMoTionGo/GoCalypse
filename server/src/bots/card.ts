@@ -13,10 +13,13 @@ import { Style } from "./styles";
 // (base) stone, on a random empty point, never switches or removes one, and
 // stops at BOT_CARD_STONES: a solid 3x3 block is a clump, not a shape.
 //
+// No bot ever plays a card of one stone: a lone stone is a move, not a Kata.
+// Honte, who never shops, still buys exactly the second stone (and no third).
+//
 // Playing it has to beat the move the bot would otherwise make. A card that is
-// as good as it will get -- those five stones, or the one free stone of a bot
-// that pays for none -- or any card once the table starts passing, needs no
-// more than that. A card still growing is played early from BOT_CARD_EARLY
+// as good as it will get -- those five stones, or the two of a bot that pays
+// for no more -- or any card once the table starts passing, needs no more
+// than that. A card still growing is played early from BOT_CARD_EARLY
 // stones on, but only for a shape that earns it: every stone lands, and landing
 // together they are worth more than the same stones are each on their own, on
 // the board as it stands. Two stones that fill a group's last two liberties at
@@ -28,6 +31,9 @@ export const BOT_CARD_STONES = 5;
 
 /** Stones a growing card needs before a bot will play it for its shape. */
 export const BOT_CARD_EARLY = 2;
+
+/** Stones a card needs before any bot plays it, Honte included. */
+export const BOT_CARD_MIN = 2;
 
 export interface CardPlan {
   target: Point;
@@ -52,7 +58,8 @@ export function chooseCardUpgrade(view: BotView, style: Style, rng: Rng): number
   const cost = nextStoneCost(card);
   if (cost === null || cardStones(card) >= BOT_CARD_STONES) return null;
   if (cost > 0) {
-    const reserve = reserveFor(style, cost);
+    // A bot that never shops still pays for the second stone, so its Kata can be played.
+    const reserve = reserveFor(style, cost) ?? (cardStones(card) < BOT_CARD_MIN ? 0 : null);
     if (reserve === null || view.fireflies < cost + reserve) return null;
   }
   const empty: number[] = [];
@@ -62,7 +69,7 @@ export function chooseCardUpgrade(view: BotView, style: Style, rng: Rng): number
 
 function cardReady(view: BotView, style: Style, card: number[]): boolean {
   if (cardStones(card) >= BOT_CARD_STONES) return true; // as many stones as a bot wants on it
-  if (reserveFor(style, 0) === null) return true; // never pays for a stone: the free one is all it gets
+  if (reserveFor(style, 0) === null) return true; // never pays for more: its two stones are all it gets
   return view.passes > 0; // the table is winding down: play what there is
 }
 
@@ -77,6 +84,7 @@ export function planCard(view: BotView, style: Style): CardPlan | null {
   const card = cardInHand(view);
   if (!card) return null;
   const stones = cardStones(card);
+  if (stones < BOT_CARD_MIN) return null;
   const early = !cardReady(view, style, card);
   if (early && stones < BOT_CARD_EARLY) return null;
   const { size } = view;

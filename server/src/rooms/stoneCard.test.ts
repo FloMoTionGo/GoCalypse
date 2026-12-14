@@ -316,8 +316,8 @@ test("every bot takes the free first stone, then adds by its purse habits: eager
   // Atsumi is careful (itemBias < 0): it keeps as much again as the stone costs.
   assert.equal(chooseCardUpgrade(botView({ fireflies: 150 }), heron(), rng), null);
   assert.notEqual(chooseCardUpgrade(botView({ fireflies: 200 }), heron(), rng), null);
-  // Honte never shops, so it never pays for a stone.
-  assert.equal(chooseCardUpgrade(botView({ fireflies: 5000 }), reed(), rng), null);
+  // Honte never shops: it pays for nothing but its second Kata stone (tested below).
+  assert.equal(chooseCardUpgrade(botView({ card: [CARD_BASE, 0, 0, 0, CARD_BASE, 0, 0, 0, 0], fireflies: 5000 }), reed(), rng), null);
 });
 
 test("a bot only ever adds its main (base) stone", () => {

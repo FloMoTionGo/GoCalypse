@@ -1,23 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "Honte buys exactly the second Kata stone, and no third",
-      "feature": "kata-min2",
-      "tier": "server",
-      "since": "2026-12-14"
-    },
-    {
-      "test": "no bot plays a Kata of one stone, ready or passing",
-      "feature": "kata-min2",
-      "tier": "server",
-      "since": "2026-12-14"
-    },
-    {
-      "test": "a Honte table seat does not play its Kata on the first turn with one stone",
-      "feature": "kata-min2",
-      "tier": "server",
-      "since": "2026-12-14"
-    }
-  ]
+  "pending": []
 }
