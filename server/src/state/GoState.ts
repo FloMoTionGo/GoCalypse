@@ -222,6 +222,10 @@ export class GoState extends Schema {
   @type("string") scoring: string = "gocalypse"; // how this table counts (rules/endgame.ts SCORING_MODES)
   @type("string") pace: string = "live"; // "live", or "correspondence": seats outlive their sockets (GoRoom CORRESPONDENCE_ROOM)
   @type("boolean") private: boolean = false; // opened with the key: off quick join and the river, reached by its invitation link
+  // A live table a person opened has a host (the first person seated, GoRoom.hostOf): the fourth seat
+  // does not start the game, the host's Start does, and the host alone seats and sends the bots away.
+  // False at a correspondence table and the debug room, and in a snapshot from before hosts.
+  @type("boolean") hasHost: boolean = false;
   @type(["number"]) deadStones = new ArraySchema<number>(); // board points of the stones judged dead; set when the game ends
   // Filled in once when the game ends (rules/endgame.ts territoryOwners), one entry per board
   // point: 0 (a stone, or ground that is no one's), else the SIDE_CODE of the colour that walls

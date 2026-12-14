@@ -463,7 +463,7 @@ export class GoRoom extends Room<GoState> {
     return { ip };
   }
 
-  onCreate(options?: { restoreToken?: string; size?: unknown; storms?: unknown; scoring?: unknown; private?: unknown }) {
+  onCreate(options?: { restoreToken?: string; size?: unknown; storms?: unknown; scoring?: unknown; private?: unknown; host?: unknown }) {
     const restored = takeRestore(options?.restoreToken);
     // A game back from a restart keeps its room id (Colyseus lets onCreate set it): the page asks
     // for its own table by that id (/rejoin), and an invitation link names it.
@@ -490,6 +490,9 @@ export class GoRoom extends Room<GoState> {
     // A private table (the key on the lobby board): only a real true, never a value that merely looks like one.
     state.private = options?.private === true;
     if (state.private) void this.setPrivate(true);
+    // A live table a person opens is hosted when the page asks (only a real true does): the host starts it.
+    // A correspondence table gathers its players over days and the debug room is a test bench: both start as they fill.
+    state.hasHost = options?.host === true && this.roomName === "go_custom";
     state.shopAfter = this.shopAfterMoves;
     const pure = isPureGo(size);
     if (pure) this.stormEvery = this.riverEvery = 0;
@@ -564,6 +567,7 @@ export class GoRoom extends Room<GoState> {
     this.onMessage("buy", (client, message: BuyMessage) => within(client) && this.handleBuy(client, message));
     this.onMessage("pass", (client) => within(client) && this.handlePass(client));
     this.onMessage("addBots", (client, message: AddBotsMessage) => within(client) && this.handleAddBots(client, message));
+    this.onMessage("start", (client) => within(client) && this.handleStart(client));
     this.onMessage("upgradeCard", (client, message: UpgradeCardMessage) => within(client) && this.handleUpgradeCard(client, message));
     this.onMessage("flipCardStone", (client, message: CardCellMessage) => within(client) && this.handleCardCell(client, message, "flip"));
     this.onMessage("removeCardStone", (client, message: CardCellMessage) => within(client) && this.handleCardCell(client, message, "remove"));
@@ -733,7 +737,46 @@ export class GoRoom extends Room<GoState> {
     this.state.lastEvent = `${player.name} joined as player ${player.color}`;
     this.publishSeats();
 
-    if (this.state.players.length === MAX_PLAYERS) this.startGame();
+    this.fillUp();
+  }
+
+  /**
+   * The person who hosts a hosted table: the first one seated, so when they leave the next one to have
+   * sat down takes over. Bots never host. Nobody at a table that has no host.
+   */
+  private hostOf(): PlayerState | undefined {
+    return this.state.hasHost ? this.state.players.find(isPerson) : undefined;
+  }
+
+  /**
+   * Every seat is taken: a table without a host starts at once, a hosted one waits for its host's Start
+   * (handleStart). Called wherever a seat fills, so the three ways to sit down (a person, a bot, an
+   * outside bot) all end here. Returns whether the game started.
+   */
+  private fillUp(): boolean {
+    if (this.state.status !== "waiting" || this.state.players.length !== MAX_PLAYERS || this.state.hasHost) return false;
+    this.startGame();
+    return true;
+  }
+
+  /**
+   * "Start", from the host of a table whose four seats are taken (people and bots both): the game begins.
+   * A guest's, a stranger's, one asked too early and one after the start change nothing; the first two say why.
+   */
+  private handleStart(client: Client) {
+    this.dirty = true;
+    if (this.state.status !== "waiting" || !this.state.hasHost) return;
+    const seat = this.findPlayerIndex(client.sessionId);
+    if (seat === -1) return;
+    if (this.hostOf()?.sessionId !== client.sessionId) {
+      this.notice(client, "Only the host starts the game.");
+      return;
+    }
+    if (this.state.players.length < MAX_PLAYERS) {
+      this.notice(client, "All four seats need someone in them first: people or bots.");
+      return;
+    }
+    this.startGame();
   }
 
   /** Who sits where, by colour, as GET /tables lists it (rooms/tables.ts): a person, a bot by kind, or free. */
@@ -1077,6 +1120,10 @@ export class GoRoom extends Room<GoState> {
     this.dirty = true;
     if (this.state.status !== "waiting") return;
     if (this.findPlayerIndex(client.sessionId) === -1) return;
+    if (this.state.hasHost && this.hostOf()?.sessionId !== client.sessionId) {
+      this.notice(client, "Only the host seats the bots.");
+      return;
+    }
     const ids = Array.isArray(message?.ids) ? message.ids : [];
 
     const seated = this.state.players.filter((p) => p.bot).length;
@@ -1087,9 +1134,9 @@ export class GoRoom extends Room<GoState> {
       const style = typeof id === "string" ? recruitStyle(id) : null;
       if (style && this.addBot(id as string, style)) added += 1;
     }
-    if (added > 0) this.publishSeats();
-    if (added > 0 && this.state.players.length === MAX_PLAYERS) this.startGame();
-    else if (added > 0) this.countBotSeats();
+    if (added === 0) return;
+    this.publishSeats();
+    if (!this.fillUp()) this.countBotSeats(); // a started game no longer counts them (makeRoomForReturns)
   }
 
   async onLeave(client: Client, consented: boolean) {
@@ -1786,7 +1833,7 @@ export class GoRoom extends Room<GoState> {
       return { code: "too_many_games", message: `You already sit at ${CORRESPONDENCE_SEATS_PER_KEY} correspondence games. Finish one, or resign a seat, first.` };
     }
     this.sitOutside(bot);
-    if (this.state.players.length === MAX_PLAYERS) this.startGame();
+    this.fillUp();
     return null;
   }
 
