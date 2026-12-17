@@ -149,3 +149,20 @@ test("bot opens: no token opens nothing, and /games now answers POST as well as 
     h.close();
   }
 });
+
+test('bot opens: size "?" asks for the lobby\'s ? table, whose board the server draws, and no other word is a size', async () => {
+  const h = await harness();
+  try {
+    const res = await h.call("POST", "/games", { body: { size: "?", scoring: "chinese" } });
+    assert.equal(res.status, 201, res.text);
+    assert.deepEqual(h.opened[0].options, { size: 0, scoring: "chinese", bots: 2 }, "0 is the ? table's size in the lobby (rooms/sizes.ts RANDOM_SIZE)");
+    for (const size of ["??", "x", "", " ?", ["?"], null]) {
+      const bad = await h.call("POST", "/games", { body: { size } });
+      assert.equal(bad.status, 400, JSON.stringify(size));
+      assert.match(bad.json.message, /\?/, "it names the ? table among the sizes");
+    }
+    assert.equal(h.opened.length, 1, "only the first body opened a table");
+  } finally {
+    h.close();
+  }
+});

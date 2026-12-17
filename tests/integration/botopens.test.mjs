@@ -20,7 +20,7 @@ const mint = (name) => {
   assert.equal(made.status, 0, made.stderr);
   return made.stdout.match(/gcb_[A-Za-z0-9_-]{43}/)[0];
 };
-const tokens = { Opener: mint("Opener"), Capped: mint("Capped"), Quick: mint("Quick"), Dice1: mint("Dice1"), Dice2: mint("Dice2") };
+const tokens = { Opener: mint("Opener"), Capped: mint("Capped"), Quick: mint("Quick"), Dice1: mint("Dice1"), Dice2: mint("Dice2"), Qmark: mint("Qmark") };
 
 const call = async (token, method, url, body) => {
   const res = await fetch(`${server.http}/api/v1${url}`, {
@@ -139,4 +139,14 @@ test("bot opens over HTTP: with nothing named, the board size and the scoring ar
     }
   }
   assert.ok(new Set(drawn).size > 1, `not the same table eight times: ${drawn}`);
+});
+
+test('bot opens over HTTP: size "?" opens a ? table, a board of 14 to 18, and a visitor who picks ? finds it', async () => {
+  const table = await call(tokens.Qmark, "POST", "/games", { size: "?", scoring: "japanese", bots: 2 });
+  assert.equal(table.status, 201, JSON.stringify(table.body));
+  assert.ok(table.body.size >= 14 && table.body.size <= 18, `the server drew a ? board: ${table.body.size}`);
+  assert.equal(table.body.scoring, "japanese");
+  const visitor = await new Client(server.ws).joinOrCreate("go_corr", { name: "Drifter", playerKey: key(), size: 0, scoring: "japanese" });
+  open.push(visitor);
+  assert.equal(visitor.roomId, table.body.id, "a quick join at ? finds the bot's table, not a new one");
 });

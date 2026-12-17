@@ -1,4 +1,17 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "bot opens: size \"?\" asks for the lobby's ? table, whose board the server draws, and no other word is a size",
+      "feature": "api-question-size",
+      "tier": "server",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot opens over HTTP: size \"?\" opens a ? table, a board of 14 to 18, and a visitor who picks ? finds it",
+      "feature": "api-question-size",
+      "tier": "integration",
+      "since": "2026-12-17"
+    }
+  ]
 }
