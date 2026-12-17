@@ -1346,39 +1346,44 @@
   /** Whether this table counts prisoners only up to territory (capsPrisoners in server/src/rules/endgame.ts). */
   const capsPrisoners = (mode, size) => mode === "gocalypse" || (mode === "japanese" && !(size <= JAPANESE_UNCAPPED_UP_TO));
   const SCORING_WORDS = { gocalypse: "GoCalypse", japanese: "Japanese", chinese: "Chinese" };
-  /** rooms/GoRoom.ts BOT_MOVE_MS: every bot move takes this long (a debug table's bots take 0.7 to 1.4 s). */
+  /** rooms/GoRoom.ts BOT_MOVE_MS: a bot's move takes this long, unless the creator made the table's bots instant (a debug table's take 0.7 to 1.4 s). */
   const BOT_MOVE_SECONDS = 10;
 
   /**
    * The table's fixed facts for the "This table" box, from the synced state alone so every client says the same.
-   * `{ id, label, value }` rows in the order the box shows them. A state from an older server lacks the newer
-   * fields: it reads as a live, open GoCalypse table. `debug`: a go_debug table, whose bots are quick.
+   * `{ id, group, label, value }` rows in the order the box shows them; `group` is the column of the box a row stands
+   * in: "game" (the board and how it is counted), "table" (who may sit, how fast it goes) or "night" (the extras).
+   * A state from an older server lacks the newer fields: it reads as a live, open GoCalypse table with bots that
+   * think. `debug`: a go_debug table, whose bots are quick unless the creator made them instant (state.botPace).
    */
   function tableFacts(state, { debug = false } = {}) {
     const size = state.size;
     const mode = SCORING_WORDS[state.scoring] ? state.scoring : "gocalypse";
     const rows = [
-      { id: "board", label: "Board", value: `${size}×${size}` },
-      { id: "scoring", label: "Scoring", value: SCORING_WORDS[mode] },
+      { id: "board", group: "game", label: "Board", value: `${size}×${size}` },
+      { id: "scoring", group: "game", label: "Scoring", value: SCORING_WORDS[mode] },
       {
         id: "prisoners",
+        group: "game",
         label: "Prisoners",
         value: mode === "chinese" ? "don't count: the stones on the board do" : capsPrisoners(mode, size) ? "count up to the territory" : "every prisoner counts",
       },
-      { id: "pace", label: "Play", value: state.pace === "correspondence" ? "Correspondence: your seat is kept" : "Live" },
-      { id: "access", label: "Open to", value: state.private ? "Invited players, by the table's link" : "Anyone, by quick join" },
+      { id: "pace", group: "table", label: "Play", value: state.pace === "correspondence" ? "Correspondence: your seat is kept" : "Live" },
+      { id: "access", group: "table", label: "Open to", value: state.private ? "Invited players, by the table's link" : "Anyone, by quick join" },
     ];
     if (Array.from(state.players || []).some((p) => p.bot)) {
-      rows.push({ id: "bots", label: "Bots", value: debug ? "0.7 to 1.4 seconds a move" : `${BOT_MOVE_SECONDS} seconds a move` });
+      // GoState.botPace: the creator's switch, "instant" or (the default, and what an older server means) "think".
+      const value = state.botPace === "instant" ? "instant moves" : debug ? "0.7 to 1.4 seconds a move" : `${BOT_MOVE_SECONDS} seconds a move`;
+      rows.push({ id: "bots", group: "table", label: "Bots", value });
     }
     if (isPureGo(size)) {
-      rows.push({ id: "extras", label: "Extras", value: "none: pure Go, no Night Market, Kata, haiku, storm or river" });
+      rows.push({ id: "extras", group: "night", label: "Extras", value: "none: pure Go, no Night Market, Kata, haiku, storm or river" });
     } else {
       rows.push(
-        { id: "market", label: "Night Market", value: `opens in round ${state.shopAfter + 1}` },
-        { id: "storm", label: "Storm", value: `a roll every ${state.storm.every} turns` },
-        { id: "river", label: "River", value: `a roll every ${state.river.every} turns` },
-        { id: "hand", label: "Hand", value: `${state.handLimit} cards` },
+        { id: "market", group: "night", label: "Night Market", value: `opens in round ${state.shopAfter + 1}` },
+        { id: "storm", group: "night", label: "Storm", value: `a roll every ${state.storm.every} turns` },
+        { id: "river", group: "night", label: "River", value: `a roll every ${state.river.every} turns` },
+        { id: "hand", group: "night", label: "Hand", value: `${state.handLimit} cards` },
       );
     }
     return rows;

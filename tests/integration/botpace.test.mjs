@@ -31,6 +31,7 @@ async function aRound(host) {
 test("bot pace over the wire: the creator switches the bots to instant and back, everyone at the table sees it, and the bots answer faster", async () => {
   const host = await new Client(server.ws).create("go_custom", { name: "Host", playerKey: key(), size: 9 });
   open.push(host);
+  await until(() => host.state.botPace !== undefined, 3000, "the table's state to arrive");
   assert.equal(host.state.botPace, "think", "a new table's bots think");
   host.send("addBots", { ids: ["pure", "pure", "pure"] });
   await until(() => host.state.status === "playing", 8000, "the game to start");

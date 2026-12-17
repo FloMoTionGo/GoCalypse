@@ -519,9 +519,23 @@ html.in-game #app { max-width: none; min-height: 100vh; padding: 0; display: fle
 #welcome-table { border: var(--px) solid var(--slate); border-radius: calc(2 * var(--px)); padding: var(--px) calc(5 * var(--px)) calc(4 * var(--px)); margin: calc(5 * var(--px)) 0 calc(2 * var(--px)); }
 #welcome-table[hidden] { display: none; }
 #welcome-table h3 { margin-top: calc(4 * var(--px)); }
-.table-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(78 * var(--px)), 1fr)); gap: calc(2 * var(--px)) calc(8 * var(--px)); margin: 0; }
-.table-fact dt { color: var(--muted); font-size: max(var(--min-font), calc(5.4 * var(--px))); }
-.table-fact dd { margin: 0; }
+/* "This table": three columns, the game, the table and the night, each under a heading with a teal rule. */
+.table-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(66 * var(--px)), 1fr)); gap: calc(4 * var(--px)) calc(8 * var(--px)); margin: calc(3 * var(--px)) 0 calc(2 * var(--px)); }
+.table-group { min-width: 0; border-top: calc(2 * var(--px)) solid var(--teal); padding-top: calc(2 * var(--px)); }
+.table-group h4 { margin: 0 0 calc(3 * var(--px)); color: var(--amber); font-size: max(var(--min-font), calc(5.85 * var(--px))); line-height: 1.2; }
+.table-group dl { display: grid; gap: calc(3 * var(--px)); margin: 0; }
+.table-fact dt { color: var(--muted); font-size: max(var(--min-font), calc(5.4 * var(--px))); line-height: 1.2; }
+.table-fact dd { margin: 0; color: var(--cream); font-weight: 700; line-height: 1.25; }
+/* The creator's bot-pace switch under the Bots row: two sides, the one that is on filled teal. */
+#bot-pace { display: flex; width: fit-content; margin-top: calc(2 * var(--px)); border: var(--px) solid var(--slate); border-radius: calc(2 * var(--px)); overflow: hidden; font-weight: 400; }
+#bot-pace[hidden] { display: none; }
+#bot-pace label { position: relative; display: block; cursor: pointer; }
+#bot-pace label + label { border-left: var(--px) solid var(--slate); }
+#bot-pace input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#bot-pace span { display: block; padding: calc(1.5 * var(--px)) calc(5 * var(--px)); color: var(--muted); font-size: max(var(--min-font), calc(5.85 * var(--px))); line-height: 1.3; }
+#bot-pace label:hover span { color: var(--cream); }
+#bot-pace input:checked + span { background: var(--teal); color: var(--cream); font-weight: 700; }
+#bot-pace label:has(input:focus-visible) { outline: var(--px) solid var(--amber); outline-offset: calc(-1 * var(--px)); }
 #welcome-bot-list, #lobby-bot-list { display: flex; flex-direction: column; gap: calc(2 * var(--px)); }
 .bot-option { display: flex; align-items: center; gap: calc(4 * var(--px)); padding: calc(2 * var(--px)) calc(3 * var(--px)); border: var(--px) solid transparent; border-radius: var(--px); }
 .bot-option.picked { border-color: var(--amber); background: var(--teal); }

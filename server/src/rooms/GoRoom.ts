@@ -190,6 +190,9 @@ const DEBUG_RIVER_EVERY_TURNS = 2; // and the river's D6 too, so the crab, the s
 // (the inbox of 2026-12-13, D3): with three bots that is about 30 s between a person's turns, long enough to
 // follow the game. The debug table keeps its quick bots (0.7 to 1.4 s), and a test server sets BOT_THINK_MS.
 const BOT_MOVE_MS = 10_000;
+// GoState.botPace: the table's creator may switch the wait off (handleSetBotPace); "think" is the BOT_MOVE_MS.
+const BOT_PACE_THINK = "think";
+const BOT_PACE_INSTANT = "instant";
 const DEBUG_BOT_THINK_MIN_MS = 700;
 const DEBUG_BOT_THINK_SPREAD_MS = 700;
 
@@ -574,6 +577,7 @@ export class GoRoom extends Room<GoState> {
     this.onMessage("lanternFestival", (client) => within(client) && this.handleLanternFestival(client));
     this.onMessage("giveUpSeat", (client) => within(client) && this.handleGiveUpSeat(client));
     this.onMessage("kickOutside", (client, message: unknown) => within(client) && this.handleKickOutside(client, message));
+    this.onMessage("setBotPace", (client, message: unknown) => within(client) && this.handleSetBotPace(client, message));
 
     if (restored) this.resumeRestored();
   }
@@ -2351,7 +2355,31 @@ export class GoRoom extends Room<GoState> {
     this.botTimer = this.clock.setTimeout(() => {
       this.runBotTurn();
       this.refreshSeen(); // the clock ticks after onBeforePatch: the stone goes out with its turn
-    }, this.botThinkMs());
+    }, this.state.botPace === BOT_PACE_INSTANT ? 0 : this.botThinkMs());
+  }
+
+  /**
+   * "Set bot pace", from the table's creator, in any game not yet finished: `{ pace: "instant" }` makes every server bot
+   * play the moment its turn comes, `{ pace: "think" }` gives them their ten seconds again (GoState.botPace). A bot that is
+   * waiting on its turn has its wait set afresh at the new pace, so the switch is felt at once. Anyone else is told only the
+   * creator sets it; a pace that is neither, no message and a finished game change nothing.
+   */
+  private handleSetBotPace(client: Client, message: unknown) {
+    if (this.state.status === "finished") return;
+    const seat = this.findPlayerIndex(client.sessionId);
+    if (seat === -1) return;
+    const creator = this.creator();
+    if (!creator || creator.sessionId !== client.sessionId) {
+      this.notice(client, "Only the table's creator sets how fast the bots move.");
+      return;
+    }
+    const pace = (message as { pace?: unknown } | null | undefined)?.pace;
+    if (pace !== BOT_PACE_INSTANT && pace !== BOT_PACE_THINK) return;
+    if (pace === this.state.botPace) return;
+    this.dirty = true;
+    this.state.botPace = pace;
+    this.state.lastEvent = pace === BOT_PACE_INSTANT ? `${creator.name} sets the bots to move instantly` : `${creator.name} gives the bots ${BOT_MOVE_MS / 1000} seconds a move`;
+    if (this.state.status === "playing") this.scheduleBotTurn();
   }
 
   /**

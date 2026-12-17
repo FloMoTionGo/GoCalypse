@@ -201,10 +201,11 @@
         <button id="welcome-room-start" type="button" hidden>Start the game</button>
       </section>
 
-      <!-- The table's own facts, once there is a table (P.tableFacts); see renderTableFacts() in main.js. -->
+      <!-- The table's own facts, once there is a table (P.tableFacts); see renderTableFacts() in main.js, which fills the
+           three groups (the game, the table, the night) and puts the creator's bot-pace switch under the Bots row. -->
       <section id="welcome-table" class="welcome-table" hidden>
         <h3>This table</h3>
-        <dl id="welcome-table-facts" class="table-facts"></dl>
+        <div id="welcome-table-facts" class="table-facts"></div>
       </section>
 
       <!-- Only while the room is still waiting for players; see renderWelcomeBots() in main.js. -->

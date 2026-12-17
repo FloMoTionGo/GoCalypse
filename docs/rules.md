@@ -422,10 +422,21 @@ anything there:
 
 Every bot move takes the same **ten seconds**, whichever bot and whichever turn, so
 the game can be followed: with three bots at a table that is about half a minute
-between your turns. There is no setting and no sign that a bot is "thinking". A bot
-that takes over a seat from someone who left waits the same ten seconds. (The debug
-table's bots stay quick, at 0.7 to 1.4 seconds, and a test server sets the wait with
-`BOT_THINK_MS`.)
+between your turns. There is no sign that a bot is "thinking". A bot that takes over
+a seat from someone who left waits the same ten seconds. (The debug table's bots stay
+quick, at 0.7 to 1.4 seconds, and a test server sets the wait with `BOT_THINK_MS`.)
+
+The ten seconds have a **switch**: under the Bots row of "This table" (the box at the
+top of How to play), the table's **creator** (the first person seated, who also kicks
+bots) picks **Instant** or **10 s**, in any game that is not finished. At Instant every
+server bot plays the moment its turn comes, whatever `BOT_THINK_MS` or the debug table
+say; a bot that is waiting when the switch is flipped answers at once, or waits its
+ten seconds anew. The pace is `GoState.botPace` (`"think"` or `"instant"`, `"think"`
+for an older snapshot), it is saved with the table, everyone at the table reads it in
+the Bots row ("instant moves" or "10 seconds a move"), and anyone else who sends
+`setBotPace` is told only the creator sets it. The box itself stands in three groups:
+the game (board, scoring, prisoners), the table (play, open to, bots) and the night
+(Night Market, storm, river, hand).
 
 | Bot | Plays | Night Market |
 |---|---|---|

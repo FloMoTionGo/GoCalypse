@@ -2459,24 +2459,87 @@ function openWelcome(state) {
   }
 }
 
-/** The box of this table's fixed facts at the top of How to play (P.tableFacts); before there is a table there is none. */
+/** The three columns of the "This table" box, in the order they stand: the `group` of each row P.tableFacts gives. */
+const TABLE_GROUPS = [["game", "The game"], ["table", "The table"], ["night", "The night"]];
+
+/** The two sides of the bot-pace switch: GoState.botPace, the words on the label, and what hovering it says. */
+const BOT_PACES = [
+  ["instant", "Instant", "The bots play the moment their turn comes"],
+  ["think", "10 s", "The bots take ten seconds a move, so the game can be followed"],
+];
+let botPaceSwitch = null; // built once and kept: a switch rebuilt under a player's hands would lose its focus
+
+/** The creator's switch, a radio pair shaped as one control. Picking a side asks the server; the page follows the table's state. */
+function buildBotPaceSwitch() {
+  const group = document.createElement("dd");
+  group.id = "bot-pace";
+  group.setAttribute("role", "radiogroup");
+  group.setAttribute("aria-label", "How fast the bots move");
+  for (const [pace, words, hint] of BOT_PACES) {
+    const label = document.createElement("label");
+    label.dataset.pace = pace;
+    label.title = hint;
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "bot-pace";
+    input.value = pace;
+    input.addEventListener("change", () => {
+      if (input.checked && room) room.send("setBotPace", { pace });
+    });
+    const text = document.createElement("span");
+    text.textContent = words;
+    label.append(input, text);
+    group.append(label);
+  }
+  return group;
+}
+
+/**
+ * The box of this table's fixed facts at the top of How to play (P.tableFacts), in three groups; before there is a
+ * table there is none. It is updated in place, row by row, because it is drawn again while the dialog is open (the
+ * creator's switch arrives as a state change): only a table's creator gets the bot-pace switch under the Bots row.
+ */
 function renderTableFacts(state) {
   const box = document.getElementById("welcome-table");
   const list = document.getElementById("welcome-table-facts");
   box.hidden = !state;
-  list.replaceChildren();
-  if (!state) return;
-  for (const fact of P.tableFacts(state, { debug: ROOM_NAME === "go_debug" })) {
-    const row = document.createElement("div");
-    row.className = "table-fact";
-    row.dataset.fact = fact.id;
-    const label = document.createElement("dt");
-    label.textContent = fact.label;
-    const value = document.createElement("dd");
-    value.textContent = fact.value;
-    row.append(label, value);
-    list.append(row);
+  if (!state) {
+    list.replaceChildren();
+    return;
   }
+  if (!list.querySelector(".table-group")) {
+    for (const [id, heading] of TABLE_GROUPS) {
+      const group = document.createElement("section");
+      group.className = "table-group";
+      group.dataset.group = id;
+      const title = document.createElement("h4");
+      title.textContent = heading;
+      group.append(title, document.createElement("dl"));
+      list.append(group);
+    }
+  }
+  const facts = P.tableFacts(state, { debug: ROOM_NAME === "go_debug" });
+  const wanted = new Set(facts.map((fact) => fact.id));
+  for (const row of list.querySelectorAll(".table-fact")) if (!wanted.has(row.dataset.fact)) row.remove();
+  for (const fact of facts) {
+    let row = list.querySelector(`.table-fact[data-fact="${fact.id}"]`);
+    if (!row) {
+      row = document.createElement("div");
+      row.className = "table-fact";
+      row.dataset.fact = fact.id;
+      row.append(document.createElement("dt"), document.createElement("dd"));
+      list.querySelector(`.table-group[data-group="${fact.group}"] dl`).append(row);
+    }
+    row.querySelector("dt").textContent = fact.label;
+    row.querySelector("dd").textContent = fact.value;
+  }
+
+  if (!botPaceSwitch) botPaceSwitch = buildBotPaceSwitch();
+  const bots = list.querySelector('.table-fact[data-fact="bots"]');
+  if (bots && botPaceSwitch.parentNode !== bots) bots.append(botPaceSwitch);
+  botPaceSwitch.hidden = !(bots && myPlayer && state.status !== "finished" && iAmCreator(state));
+  const pace = state.botPace === "instant" ? "instant" : "think";
+  for (const input of botPaceSwitch.querySelectorAll("input")) input.checked = input.value === pace;
 }
 
 // ---- bots ---------------------------------------------------------------------------
@@ -2528,9 +2591,14 @@ const openSeat = (p) => typeof p.sessionId === "string" && p.sessionId.startsWit
 function canKick(state, player) {
   if (!room || state.status === "finished" || !(player.bot || outsideBot(player))) return false;
   if (!(state.turnCount < state.kickUntil)) return false;
+  return iAmCreator(state);
+}
+
+/** Whether I am the table's creator, the one person the server lets kick bots and set their pace (GoRoom.creator()). */
+function iAmCreator(state) {
   const people = Array.from(state.players).filter((p) => !p.bot && !outsideBot(p) && !openSeat(p));
   const creator = people.find((p) => !p.late) || people[0];
-  return !!creator && creator.sessionId === room.sessionId;
+  return !!room && !!creator && creator.sessionId === room.sessionId;
 }
 
 /** Bots a table can still take: 3 in all, and never more than the free seats. */
@@ -2575,7 +2643,10 @@ function renderBotMenu(state) {
   renderWaitingPanel(state);
   if (welcomeEl.open) {
     if (state && `${state.size}/${state.scoring}` !== welcomeTableKey) openWelcome(state); // the host set another board or scoring
-    else renderWelcomeBots(state);
+    else {
+      renderTableFacts(state); // a bot seated or sent away, the creator's bot-pace switch
+      renderWelcomeBots(state);
+    }
   }
 }
 

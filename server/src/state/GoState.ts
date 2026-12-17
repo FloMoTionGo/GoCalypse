@@ -229,6 +229,9 @@ export class GoState extends Schema {
   // False at a correspondence table and the debug room, and in a snapshot from before hosts.
   @type("boolean") hasHost: boolean = false;
   @type("number") kickUntil: number = 0; // the creator may kick bots while turnCount is below this (rooms/sizes.ts kickRounds)
+  // How the server's bots take their turns: "think" waits the ten seconds a move (GoRoom BOT_MOVE_MS), "instant" does not wait at all.
+  // The table's creator flips it with setBotPace (GoRoom.handleSetBotPace); a snapshot from before the switch reads "think".
+  @type("string") botPace: string = "think";
   @type(["number"]) deadStones = new ArraySchema<number>(); // board points of the stones judged dead; set when the game ends
   // Filled in once when the game ends (rules/endgame.ts territoryOwners), one entry per board
   // point: 0 (a stone, or ground that is no one's), else the SIDE_CODE of the colour that walls
