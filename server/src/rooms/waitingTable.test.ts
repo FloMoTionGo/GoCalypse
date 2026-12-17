@@ -147,3 +147,34 @@ test("a '?' table whose host only changes the scoring stays in the '?' pool", ()
   assert.deepEqual(room.pool, { size: RANDOM_SIZE, scoring: "chinese" });
   assert.equal(room.listing.size, RANDOM_SIZE);
 });
+
+// The kick window (GoState.kickUntil, rooms/sizes.ts kickRounds) is the board's: a host who sets the table again
+// has the window of the size it is now, as a fresh table of that size would have.
+
+test("a table the host sets again has the kick window of the size it is now", () => {
+  const room = hosted({ size: 13 });
+  const [a] = seatHumans(room, ["a"]);
+  assert.equal(room.state.kickUntil, 3 * 4, "13x13: 3 rounds");
+  room.handleSetTable(a, { size: 19 });
+  assert.equal(room.state.kickUntil, 5 * 4, "19x19: 5 rounds");
+  room.handleSetTable(a, { size: 9 });
+  assert.equal(room.state.kickUntil, 1 * 4, "9x9: 1 round");
+  room.handleSetTable(a, { scoring: "chinese" });
+  assert.equal(room.state.kickUntil, 1 * 4, "a new scoring leaves it");
+  room.handleSetTable(a, { size: 13 });
+  assert.equal(room.state.kickUntil, 3 * 4, "and back to 13x13");
+});
+
+test("a hosted table set from 13x13 to 19x19 still lets its creator kick a bot on the thirteenth turn", () => {
+  const room = hosted({ size: 13 });
+  const [a] = seatHumans(room, ["a"]);
+  room.handleAddBots(a, { ids: ["pure", "pure", "pure"] });
+  room.handleSetTable(a, { size: 19 });
+  room.handleStart(a);
+  assert.equal(room.state.status, "playing");
+  const bot = room.state.players.find((p: any) => p.bot);
+  room.state.turnCount = 12; // 13x13 would be too late: its three rounds are twelve turns
+  room.handleKickOutside(a, { color: bot.color });
+  assert.equal(bot.bot, false, "19x19 has five rounds: the seat is open");
+  assert.ok(bot.sessionId.startsWith("open:"));
+});
