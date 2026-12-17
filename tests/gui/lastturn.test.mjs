@@ -171,12 +171,17 @@ test("lastturn: the draw follows a seat's last turn when it changes", async () =
 
 test("lastturn: after a real move the seat shows where it played, in the stone it used", async () => {
   await rig.waitMyTurn();
-  await rig.playAt(2, 3, "left", "myPlayer.lastKind === 'move'", "my move to reach my seat's last turn");
+  // A point nothing has taken yet: a bot may have played its Kata already (two stones around its centre), and a fixed
+  // point near a corner can be one of them, which refuses the click. It is my turn, so no stone lands before mine.
+  const at = await rig.freePoint();
+  assert.ok(at, "a point on the board with nothing around it");
+  const named = "ABCDEFGHJKLMNOPQRSTUVWXYZ"[at.y] + (at.x + 1); // rows A to Z without I, columns from 1
+  await rig.playAt(at.x, at.y, "left", "myPlayer.lastKind === 'move'", "my move to reach my seat's last turn");
   const m = await b.ev(`(() => {
     const mine = Array.from(playersEl.querySelectorAll(".player-row")).find((r) => r.querySelector("img.you"));
     return { stones: Array.from(mine.querySelectorAll(".stones > img")).map((i) => i.dataset.last || ""), at: [myPlayer.lastX, myPlayer.lastY, myPlayer.lastStone] };
   })()`);
-  assert.deepEqual(m.at, [2, 3, "base"]);
-  assert.deepEqual(m.stones, ["D3", ""], "my first stone carries the point");
+  assert.deepEqual(m.at, [at.x, at.y, "base"]);
+  assert.deepEqual(m.stones, [named, ""], "my first stone carries the point");
   rig.assertClean("playing one move");
 });
