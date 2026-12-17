@@ -85,10 +85,15 @@ reference is `tasks/2026-12-01_bot-api/API.md`). It joins a correspondence table
 a person opened (a private one, by the room id they give it; a public one it
 finds on the home screen's list, `GET /tables`, `POST /api/v1/games/<id>/join`).
 The table's creator, the first person seated, can send it away with the "Kick"
-button on its plate, and it cannot sit down at that table again (`403 kicked`).
+button on its plate while the table waits and in the first rounds of the game
+(see [rules.md](rules.md#playing-with-bots)); its seat then stands open for a
+person (`kind: "open"` in the API), and it cannot sit down at that table again
+(`403 kicked`).
 It can also open a table of its own: `POST /api/v1/games` makes a public correspondence table with
 the bot and up to two different, randomly drawn server bots seated and a seat
 free for whoever finds it on the home screen (the fourth seat starts the game).
+A `size` or `scoring` the request leaves out is drawn at random: the lobby's
+board sizes, "?" (14 to 18) included, and the three scoring modes.
 A bot keeps at most four such tables waiting and sits at eight unfinished games
 in all; an unfilled table closes after three days, and the bot opens another.
 

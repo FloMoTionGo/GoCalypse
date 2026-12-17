@@ -59,6 +59,8 @@ export class PlayerState extends Schema {
   // This player's own stones that GoState.seen leaves out (under their Mist):
   // pairs of board index and the code they see there, [i0, c0, i1, c1, ...].
   @view() @type(["number"]) misted = new ArraySchema<number>();
+  // Took an open seat in a game under way (GoRoom.takeOpenSeat): never ahead of a person who was there before as the table's creator.
+  @type("boolean") late: boolean = false;
   // What this seat did on its latest turn, for the players panel (ideas.md section 13). Open to
   // everyone, so never more than the board shows: a stone keeps its point and the stones it took,
   // and which of the seat's two stones it was ("base" | "pattern") unless that is a secret (a stone
@@ -222,6 +224,7 @@ export class GoState extends Schema {
   @type("string") scoring: string = "gocalypse"; // how this table counts (rules/endgame.ts SCORING_MODES)
   @type("string") pace: string = "live"; // "live", or "correspondence": seats outlive their sockets (GoRoom CORRESPONDENCE_ROOM)
   @type("boolean") private: boolean = false; // opened with the key: off quick join and the river, reached by its invitation link
+  @type("number") kickUntil: number = 0; // the creator may kick bots while turnCount is below this (rooms/sizes.ts kickRounds)
   @type(["number"]) deadStones = new ArraySchema<number>(); // board points of the stones judged dead; set when the game ends
   // Filled in once when the game ends (rules/endgame.ts territoryOwners), one entry per board
   // point: 0 (a stone, or ground that is no one's), else the SIDE_CODE of the colour that walls
@@ -256,3 +259,12 @@ export const API_SESSION = "api:";
 
 /** Whether an outside bot took this seat: it is a bot to the table, and never a person. */
 export const outsideSeated = (p: { sessionId: string }) => p.sessionId.startsWith(API_SESSION);
+
+/**
+ * Session ids of the seats a kicked bot left in a game under way (GoRoom.handleKickOutside): nobody plays one,
+ * its turn waits, and the next person to join takes it with its colour and stones.
+ */
+export const OPEN_SESSION = "open:";
+
+/** Whether this seat is open, waiting for a new player. */
+export const openSeated = (p: { sessionId: string }) => p.sessionId.startsWith(OPEN_SESSION);
