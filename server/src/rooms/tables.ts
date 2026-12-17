@@ -178,3 +178,12 @@ export class StartedTables {
 
 /** The server's one record of just-started tables (GoRoom.startGame writes, GET /tables reads). */
 export const startedTables = new StartedTables();
+
+/**
+ * The size and scoring of a table a bot opens (POST /api/v1/games): what it named, and for the rest a draw,
+ * each as likely as the next. The sizes are the lobby's, its "?" table included.
+ */
+export function botTableSettings(asked: { size?: number; scoring?: string }, rnd: () => number = Math.random): { size: number; scoring: string } {
+  const draw = <T>(list: readonly T[]) => list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
+  return { size: asked.size ?? draw([...BOARD_SIZES, RANDOM_SIZE]), scoring: asked.scoring ?? draw(SCORING_MODES) };
+}

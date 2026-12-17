@@ -1,6 +1,6 @@
 import { AuthContext, Client, Delayed, ErrorCode, Room, ServerError } from "colyseus";
 import { ArraySchema, StateView } from "@colyseus/schema";
-import { API_SESSION, BOT_SESSION, BoardEffect, CreatureState, GoState, HaikuPoint, LogEntry, MarketItem, outsideSeated, PlayerState } from "../state/GoState";
+import { API_SESSION, BOT_SESSION, BoardEffect, CreatureState, GoState, HaikuPoint, LogEntry, MarketItem, OPEN_SESSION, openSeated, outsideSeated, PlayerState } from "../state/GoState";
 import { randomBytes } from "crypto";
 import { randomGuestName, sanitizeName } from "../util/usernames";
 import { addressLimits, MessageBudget } from "../util/limits";
@@ -8,7 +8,7 @@ import { clientIp } from "../util/net";
 import { notices } from "../mail/notices";
 import { Seat, startedTables } from "./tables";
 import { Legal, LegalStones, MoveRefusal, OutsideCode, OutsideGame, OutsideRefusal, OutsideResult, outsideView, parseAction, REFUSAL_WORDS } from "./outside";
-import { BOARD_SIZES, RANDOM_SIZE, isPureGo, randomSize } from "./sizes";
+import { BOARD_SIZES, RANDOM_SIZE, isPureGo, randomSize, kickRounds } from "./sizes";
 import { deleteSnapshot, restoreState, saveSnapshot, Snapshot, takeRestore } from "../state/persist";
 import { GameRecorder, Outcome } from "../history/recorder";
 import { historyStore, minReplayTurns, noiseOf, tooShort } from "../history/store";
@@ -281,6 +281,7 @@ export interface KeyTable {
   turn: string; // the name of the seat on turn; none while waiting
   yourTurn: boolean;
   turnOutside?: true; // only when the seat on turn is an outside bot's (the HTTP API), which the home screen names as one
+  turnOpen?: true; // only when the seat on turn is open: the game waits for a new player
   you: string; // the name of this secret's seat
 }
 
@@ -329,8 +330,8 @@ function cleanKey(value: unknown): string {
 /** The seat key of an outside bot's seat: kept with the seat, indexed like any key, and never one a browser can send. */
 const outsideKey = (botId: string) => `${API_SESSION}${botId}`;
 
-/** A seat a person holds: not a server bot, a lantern keeper or an outside bot (which is nobody to watch the table). */
-const isPerson = (p: PlayerState) => !p.bot && !outsideSeated(p);
+/** A seat a person holds: not a server bot, a lantern keeper, an outside bot (which is nobody to watch the table) or an open seat. */
+const isPerson = (p: PlayerState) => !p.bot && !outsideSeated(p) && !openSeated(p);
 
 /** Every table this outside bot sits at, waiting, under way or showing its result, in the order it sat down. */
 export function gamesForOutsideBot(botId: string): { room: GoRoom; seat: PlayerState }[] {
@@ -540,6 +541,7 @@ export class GoRoom extends Room<GoState> {
       this.hostedByBot = restored.hosted === true;
       this.notedSeq = state.action.seq; // whatever was done before the restart has its line already
     }
+    state.kickUntil = kickRounds(state.size) * MAX_PLAYERS; // of the snapshot's size, for a game coming back
     this.setState(state);
     this.publishSeats();
     this.refreshSeen();
@@ -604,6 +606,7 @@ export class GoRoom extends Room<GoState> {
       turn: turn?.name ?? "",
       yourTurn: turn === seat,
       ...(turn && !turn.bot && outsideSeated(turn) ? { turnOutside: true as const } : {}),
+      ...(turn && openSeated(turn) ? { turnOpen: true as const } : {}),
       you: seat.name,
     };
   }
@@ -629,6 +632,7 @@ export class GoRoom extends Room<GoState> {
       return;
     }
     this.lock();
+    if (this.state.players.some(openSeated)) void this.unlock(); // an open seat stays open
     this.makeRoomForReturns();
     this.autoDispose = false;
     this.saveSnapshot();
@@ -704,7 +708,8 @@ export class GoRoom extends Room<GoState> {
     }
     // Two joins reserved before either reached onJoin can both land at a table
     // with one seat left; the second would become a fifth player (color 5).
-    if (this.state.status !== "waiting" || this.state.players.length >= MAX_PLAYERS) {
+    const opened = this.state.status === "playing" ? this.state.players.find(openSeated) : undefined;
+    if (!opened && (this.state.status !== "waiting" || this.state.players.length >= MAX_PLAYERS)) {
       throw new Error("This table is full.");
     }
     if (this.slow) {
@@ -715,11 +720,11 @@ export class GoRoom extends Room<GoState> {
       }
     }
     this.countSocket(client, auth);
+    if (opened) return this.takeOpenSeat(opened, client, this.joiningName(options), key);
 
     const player = new PlayerState();
     player.sessionId = client.sessionId;
-    const wanted = typeof options?.name === "string" ? sanitizeName(options.name) : "";
-    player.name = wanted && !looksLikeBot(wanted) ? this.freeName(wanted) : randomGuestName();
+    player.name = this.joiningName(options);
     player.fireflies = this.startingFireflies;
     this.dealStoneCard(player);
 
@@ -948,11 +953,35 @@ export class GoRoom extends Room<GoState> {
     this.startGame();
   }
 
+  /** The name a person sits down under: the one they ask for, unless it could pass for a bot's, else a guest's. */
+  private joiningName(options: JoinOptions): string {
+    const wanted = typeof options?.name === "string" ? sanitizeName(options.name) : "";
+    return wanted && !looksLikeBot(wanted) ? this.freeName(wanted) : randomGuestName();
+  }
+
+  /**
+   * A newcomer in a kicked bot's seat: its colour, stones, prisoners, hand and turn are theirs. Once no seat is
+   * open the table locks again, as at its start.
+   */
+  private takeOpenSeat(player: PlayerState, client: Client, name: string, key: string) {
+    player.sessionId = client.sessionId;
+    player.name = name;
+    player.connected = true;
+    player.late = true;
+    this.giveView(client, player);
+    if (key) this.keepKey(player.color, key);
+    this.state.lastEvent = `${player.name} took the open seat as player ${player.color}`;
+    this.publishSeats();
+    if (this.state.players.some(openSeated)) return;
+    this.lock();
+    this.noteStarted();
+  }
+
   /** Who sits where, by colour, as GET /tables lists it (rooms/tables.ts): a person, a bot by kind, or free. */
   private seats(): Seat[] {
     return [1, 2, 3, 4].map((color): Seat => {
       const p = this.state.players.find((q) => q.color === color);
-      if (!p) return null;
+      if (!p || openSeated(p)) return null;
       if (p.bot) return `bot:${this.botIds.get(color) ?? "bot"}`;
       return outsideSeated(p) ? "bot:outside" : "p";
     });
@@ -966,11 +995,15 @@ export class GoRoom extends Room<GoState> {
     this.setMetadata({ seats: this.seats(), size: this.state.size }).catch((err) => console.error(`GoRoom ${this.roomId}: could not publish its seats:`, err));
   }
 
-  private startGame() {
-    // A public lobby's islet sinks with lanterns on the home screen: say it started rather than closed.
+  /** A public lobby's islet sinks with lanterns on the home screen: say it started rather than closed. */
+  private noteStarted() {
     if ((this.roomName === "go_custom" || this.roomName === CORRESPONDENCE_ROOM) && !this.listing?.private) {
       startedTables.record({ roomId: this.roomId, size: this.state.size, seats: this.seats() });
     }
+  }
+
+  private startGame() {
+    this.noteStarted();
     this.turnOrder().forEach((playerIndex, seat) => {
       this.state.players[playerIndex].fireflies += SEAT_BONUS * seat;
     });
@@ -1370,27 +1403,52 @@ export class GoRoom extends Room<GoState> {
   }
 
   /**
-   * "Kick" at a correspondence table: its creator, the first person seated, sends an outside bot away from the
-   * seat of the colour named. At a table still waiting the seat is free again; in a game under way a keeper
-   * plays it on, as when the bot resigns. The bot is told it was sent away if it tries to sit down here again.
-   * Anyone else, a person's or a server bot's colour, and a message that names no outside seat change nothing.
+   * "Kick": the table's creator, the first person seated, sends a bot away, a server bot or an outside one, while the
+   * table waits and for the first kickRounds of the game (GoState.kickUntil). At a table still waiting the seat is free
+   * again. In a game under way the seat stays in the turn order, open: nobody plays it, the game waits on its turn, and
+   * the table is unlocked and back on the home screen for a new player. An outside bot is told it was sent away if it
+   * tries to sit down here again. Anyone else, a person's colour, a later turn and any other message change nothing.
+   * (The message keeps its first name, "kickOutside", from when only outside bots could be sent away.)
    */
   private handleKickOutside(client: Client, message: unknown) {
     this.dirty = true;
-    if (!this.slow || this.state.status === "finished") return;
-    const creator = this.state.players.find(isPerson);
+    if (this.state.status === "finished" || this.state.turnCount >= this.state.kickUntil) return;
+    const creator = this.creator();
     if (!creator || creator.sessionId !== client.sessionId) return;
     const color = (message as { color?: unknown } | null | undefined)?.color;
     if (typeof color !== "number") return;
-    const seat = this.state.players.find((p) => outsideSeated(p) && !p.bot && p.color === color);
-    if (!seat) return;
+    const index = this.state.players.findIndex((p) => p.color === color && (p.bot || outsideSeated(p)));
+    if (index === -1) return;
+    const seat = this.state.players[index];
+    const name = seat.name;
     const key = this.seatKeys.get(seat.color) ?? "";
     if (key.startsWith(API_SESSION)) this.kickedBots.add(key.slice(API_SESSION.length));
-    const playing = this.state.status === "playing";
-    const name = seat.name;
-    this.applyGiveUpSeat(this.state.players.indexOf(seat));
+    // A keeper's seat may still hold the e-mail address of the person it plays for; not one they use at another seat here.
+    if (key && Array.from(this.seatKeys.values()).filter((k) => k === key).length === 1) notices().forgetSeat(this.roomId, key);
+    this.botStyles.delete(seat.sessionId);
+    this.botIds.delete(seat.color);
     this.dropKey(seat.color);
-    this.state.lastEvent = playing ? this.state.lastEvent.replace(`${name} left`, `${name} was sent away`) : `${name} was sent away`;
+
+    if (this.state.status === "waiting") {
+      this.state.players.splice(index, 1);
+      this.countBotSeats();
+    } else {
+      if (this.state.turnIndex === index) this.stopBotThinking();
+      seat.sessionId = `${OPEN_SESSION}${seat.color}`;
+      seat.name = this.freeName("Open seat");
+      seat.bot = false;
+      seat.connected = true;
+      seat.passed = false;
+      void this.unlock();
+    }
+    this.state.lastEvent = `${name} was sent away`;
+    this.publishSeats();
+  }
+
+  /** The first person seated who was there before any open seat was taken; with none of those left, the first person. */
+  private creator(): PlayerState | undefined {
+    const people = this.state.players.filter(isPerson);
+    return people.find((p) => !p.late) ?? people[0];
   }
 
   /** The seat-level half of handleGiveUpSeat, which an outside bot's resign reaches too. */
@@ -1507,7 +1565,8 @@ export class GoRoom extends Room<GoState> {
   private dropKey(color: number) {
     const key = this.seatKeys.get(color);
     this.seatKeys.delete(color);
-    if (key) unindexKey(key, this);
+    // The same secret may hold another seat here (its person left one to a keeper and took an open one).
+    if (key && !Array.from(this.seatKeys.values()).includes(key)) unindexKey(key, this);
   }
 
   /** Counts the socket against its address (from static onAuth, or /rejoin's reservation); onLeave releases it. */
@@ -2277,7 +2336,7 @@ export class GoRoom extends Room<GoState> {
     if (this.state.status !== "playing") return;
 
     const player = this.state.players[this.state.turnIndex];
-    if (!player || !player.bot) return;
+    if (!player || (!player.bot && !openSeated(player))) return;
 
     // A table of nothing but bots would play on for ever and keep the machine
     // awake -- fly.io only scales to zero while it is idle. Nobody left to
@@ -2286,6 +2345,7 @@ export class GoRoom extends Room<GoState> {
       void this.disconnect();
       return;
     }
+    if (!player.bot) return; // an open seat: the game waits for someone to take it
 
     this.botTimer = this.clock.setTimeout(() => {
       this.runBotTurn();

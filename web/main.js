@@ -675,7 +675,7 @@ function renderYourTables(tables) {
     b.type = "button";
     b.className = "link-button";
     const size = Number.isInteger(t.size) ? `${t.size}×${t.size}` : "a table";
-    const what = t.finished ? "finished, see the result" : t.waiting ? `waiting for players (${t.seated} of 4)` : t.yourTurn ? "your move" : `${t.turn}${t.turnOutside ? " (outside bot)" : ""} to move`;
+    const what = t.finished ? "finished, see the result" : t.waiting ? `waiting for players (${t.seated} of 4)` : t.yourTurn ? "your move" : t.turnOpen ? "waiting for a new player" : `${t.turn}${t.turnOutside ? " (outside bot)" : ""} to move`;
     b.textContent = `${size}${t.private ? " · private" : ""}${t.pace === "correspondence" ? " · correspondence" : ""} · ${what}`;
     b.title = t.finished ? "See how this game ended" : t.waiting ? "Sit back down at this table" : "Sit back down at this game";
     b.addEventListener("click", () => backToTable(t.roomId));
@@ -2515,14 +2515,21 @@ function freeSeats(state) {
  */
 const outsideBot = (p) => !p.bot && typeof p.sessionId === "string" && p.sessionId.startsWith("api:");
 
+/** A seat a kicked bot left in a game under way: nobody plays it until a new player takes it (GoState OPEN_SESSION). */
+const openSeat = (p) => typeof p.sessionId === "string" && p.sessionId.startsWith("open:");
+
 /**
- * Whether I may send this seat away: it is an outside bot's, at a correspondence table, and I am the table's
- * creator, its first person seated (the synced array is join order; the server judges the same way, so a
- * button shown to anyone else would do nothing). When the creator leaves, the next person is the creator.
+ * Whether I may send this seat away: it is a bot's, a server one or an outside one, the game is still early
+ * enough (state.kickUntil, by board size; a waiting table always is), and I am the table's creator, its first
+ * person seated (the synced array is join order; the server judges the same way, so a button shown to anyone
+ * else would do nothing). Someone who took an open seat (late) comes after those who were there before; when
+ * the creator leaves, the next person is the creator.
  */
 function canKick(state, player) {
-  if (!room || state.pace !== "correspondence" || state.status === "finished" || !outsideBot(player)) return false;
-  const creator = Array.from(state.players).find((p) => !p.bot && !outsideBot(p));
+  if (!room || state.status === "finished" || !(player.bot || outsideBot(player))) return false;
+  if (!(state.turnCount < state.kickUntil)) return false;
+  const people = Array.from(state.players).filter((p) => !p.bot && !outsideBot(p) && !openSeat(p));
+  const creator = people.find((p) => !p.late) || people[0];
   return !!creator && creator.sessionId === room.sessionId;
 }
 
@@ -2861,7 +2868,7 @@ function renderStatus(state, players) {
     return;
   }
   const current = players[state.turnIndex];
-  turnIndicatorEl.textContent = isMyTurn ? "Your turn" : `${current ? current.name : "?"}'s turn`;
+  turnIndicatorEl.textContent = isMyTurn ? "Your turn" : current && openSeat(current) ? "Waiting for a new player" : `${current ? current.name : "?"}'s turn`;
   turnIndicatorEl.classList.toggle("my-turn", isMyTurn);
 }
 
@@ -3333,9 +3340,9 @@ function renderPlayers(state) {
   const me = room ? room.sessionId : null;
   const layout = scene ? scene.layout : P.computeLayout(state.size || 13);
   const sig = JSON.stringify([
-    state.turnIndex, state.status, me, layout.size, state.size,
+    state.turnIndex, state.status, me, layout.size, state.size, state.turnCount < state.kickUntil,
     players.map((p) => [p.sessionId, p.name, p.color, p.connected, p.bot, p.passed, p.score, p.finalScore, p.place, hasStoneCard(p), Array.from(p.card).join(""),
-      p.captures ? Array.from(p.captures).join() : null, p.lastKind, p.lastX, p.lastY, p.lastTook, p.lastStone, p.lastItem]),
+      p.captures ? Array.from(p.captures).join() : null, p.lastKind, p.lastX, p.lastY, p.lastTook, p.lastStone, p.lastItem, p.late]),
   ]);
   const marketNames = new Map(Array.from(state.market || [], (m) => [m.id, m.name]));
   const rebuilt = rebuild(playersEl, sig, () => {
@@ -3357,7 +3364,7 @@ function renderPlayers(state) {
       for (const y of ISLAND_GRID.rows) grid.append(playerGridLine("h", y));
       row.append(grid);
       row.classList.toggle("current", finished ? player.place === 1 : state.status === "playing" && index === state.turnIndex);
-      row.classList.toggle("faded", away || (state.status === "playing" && player.passed));
+      row.classList.toggle("faded", away || openSeat(player) || (state.status === "playing" && player.passed));
 
       const digit = finished ? player.place : n + 1;
       // Two art px a pixel: 6 wide, so it sits half a pixel right of the line's middle.
@@ -3417,16 +3424,17 @@ function renderPlayers(state) {
         bot.setAttribute("aria-label", "Outside bot");
         bot.textContent = "(API)";
         plate.append(bot);
-        if (canKick(state, player)) {
-          const kick = document.createElement("button");
-          kick.type = "button";
-          kick.className = "kick";
-          kick.textContent = "Kick";
-          kick.title = `Send ${player.name} away: it cannot sit down at this table again`;
-          kick.setAttribute("aria-label", `Kick ${player.name}`);
-          kick.addEventListener("click", () => room && room.send("kickOutside", { color: player.color }));
-          plate.append(kick);
-        }
+      }
+      if (canKick(state, player)) {
+        const kick = document.createElement("button");
+        kick.type = "button";
+        kick.className = "kick";
+        kick.textContent = "Kick";
+        const then = state.status === "waiting" ? "the seat is free again" : "the seat opens up for a new player";
+        kick.title = `Send ${player.name} away: ${then}${outsideBot(player) ? ", and it cannot sit down at this table again" : ""}`;
+        kick.setAttribute("aria-label", `Kick ${player.name}`);
+        kick.addEventListener("click", () => room && room.send("kickOutside", { color: player.color }));
+        plate.append(kick);
       }
       if (me && player.sessionId === me) {
         const you = artImg("emberBig_1", G.ANIMS.emberBig.frames[1]);

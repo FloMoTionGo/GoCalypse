@@ -447,6 +447,18 @@ one. The one other time a bot plays is a seat whose player never came back
 within the 60 s grace period, so the table doesn't stall. A table with no
 humans left closes itself.
 
+**Kicking bots.** The table's creator, the first person seated, has a *Kick* button on every bot's plate, the
+server's bots and an outside one (ClaudeGoing) alike. While the table waits, the seat is simply free again. Once
+the game has started the button stays for the first rounds only:
+
+| Board | 9×9 | 13×13 | 14×14 to 18×18 | 19×19 | 25×25 |
+|---|---|---|---|---|---|
+| Rounds | 1 | 3 | 4 | 5 | 9 |
+
+The kicked bot's seat stays in the turn order as an **open seat**, with its colour, stones, prisoners and items.
+The table shows on the home screen again (a private table is reached by its invitation link, as before), and the
+next person to sit down takes the seat over. When its turn comes first, the game waits there.
+
 They are not AI in the machine-learning sense: nothing is trained and nothing
 learns. Each is a hand-written scorer over the board (capture, saving stones,
 ataris, cuts, shape, ground) with different weights, taken from GoSequencer's classic

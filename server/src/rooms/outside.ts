@@ -1,4 +1,4 @@
-import { GoState, outsideSeated, PlayerState } from "../state/GoState";
+import { GoState, openSeated, outsideSeated, PlayerState } from "../state/GoState";
 import { StoneView, stoneCode, viewValue } from "../rules/goRules";
 
 /**
@@ -8,10 +8,10 @@ import { StoneView, stoneCode, viewValue } from "../rules/goRules";
  */
 
 /** Who plays a seat, as the view names it. */
-export type SeatKind = "person" | "bot" | "outside_bot";
+export type SeatKind = "person" | "bot" | "outside_bot" | "open";
 
-/** A server bot, a lantern keeper or an outside bot's seat is "bot"-ish to the table; only the last is named so. */
-export const seatKind = (p: PlayerState): SeatKind => (p.bot ? "bot" : outsideSeated(p) ? "outside_bot" : "person");
+/** A server bot, a lantern keeper or an outside bot's seat is "bot"-ish to the table; only the last is named so. A kicked bot's seat is "open". */
+export const seatKind = (p: PlayerState): SeatKind => (p.bot ? "bot" : openSeated(p) ? "open" : outsideSeated(p) ? "outside_bot" : "person");
 
 /** What a move may be refused for on the board itself (GoRoom.judgeMove). A turn is not one of them. */
 export type MoveRefusal = "off_board" | "occupied" | "burning" | "fog" | "reserved" | "suicide" | "ko";

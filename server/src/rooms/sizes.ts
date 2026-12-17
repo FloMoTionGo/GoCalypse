@@ -16,3 +16,11 @@ export function randomSize(rnd: () => number = Math.random): number {
 
 /** The smallest table is pure Go: no market, Kata, haiku, river creatures or storm. */
 export const isPureGo = (size: number): boolean => size === 9;
+
+/**
+ * For how many rounds a table's creator may kick its bots (GoRoom.handleKickOutside): a bigger board has a longer
+ * opening. 4 rounds is the "?" sizes, 14 to 18.
+ */
+export function kickRounds(size: number): number {
+  return ({ 9: 1, 13: 3, 19: 5, 25: 9 } as Record<number, number>)[size] ?? 4;
+}

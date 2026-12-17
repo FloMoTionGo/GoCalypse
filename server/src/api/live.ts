@@ -1,6 +1,7 @@
 import express from "express";
 import { matchMaker } from "colyseus";
-import { BOARD_SIZE, CORRESPONDENCE_ROOM, CORRESPONDENCE_TABLES_MAX, correspondenceTables, gamesForOutsideBot, GoRoom, outsideOpenRefusal } from "../rooms/GoRoom";
+import { CORRESPONDENCE_ROOM, CORRESPONDENCE_TABLES_MAX, correspondenceTables, gamesForOutsideBot, GoRoom, outsideOpenRefusal } from "../rooms/GoRoom";
+import { botTableSettings } from "../rooms/tables";
 import { botStore } from "./bots";
 import { AuthFailures, BotLimiter } from "./limiter";
 import { botApi, RoomDirectory } from "./routes";
@@ -27,8 +28,8 @@ export const liveRooms: RoomDirectory = {
       return { code: "river_full", message: "The river holds as many correspondence tables as it can right now. Try again later." };
     }
     // The size and scoring are named outright, as the lobby's quick join names them, so that a visitor's
-    // "Play by correspondence" at the same board and scoring finds this table.
-    const listing = await matchMaker.createRoom(CORRESPONDENCE_ROOM, { size: options.size ?? BOARD_SIZE, scoring: options.scoring ?? "gocalypse" });
+    // "Play by correspondence" at the same board and scoring finds this table. What the bot left out is drawn.
+    const listing = await matchMaker.createRoom(CORRESPONDENCE_ROOM, botTableSettings(options));
     const room = matchMaker.getLocalRoomById(listing.roomId);
     if (!(room instanceof GoRoom)) throw new Error(`the table ${listing.roomId} that was just opened is not a GoRoom`);
     const failed = room.seatOutsideHost(bot, { bots: options.bots });
