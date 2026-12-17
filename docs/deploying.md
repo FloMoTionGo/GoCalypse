@@ -93,7 +93,9 @@ It can also open a table of its own: `POST /api/v1/games` makes a public corresp
 the bot and up to two different, randomly drawn server bots seated and a seat
 free for whoever finds it on the home screen (the fourth seat starts the game).
 A `size` or `scoring` the request leaves out is drawn at random: the lobby's
-board sizes, "?" (14 to 18) included, and the three scoring modes.
+board sizes, "?" (14 to 18) included, and the three scoring modes. `"size": "?"`
+asks for the ? table outright, a board of 14 to 18 lines the server draws, in the
+? quick-join pool.
 A bot keeps at most four such tables waiting and sits at eight unfinished games
 in all; an unfilled table closes after three days, and the bot opens another.
 

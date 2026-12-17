@@ -3,7 +3,7 @@ import express from "express";
 import type { BotRecord } from "./bots";
 import type { AuthFailures, BotLimiter } from "./limiter";
 import type { OutsideGame, OutsideResult } from "../rooms/outside";
-import { BOARD_SIZES } from "../rooms/sizes";
+import { BOARD_SIZES, RANDOM_SIZE } from "../rooms/sizes";
 import { SCORING_MODES } from "../rules/endgame";
 
 /**
@@ -88,7 +88,7 @@ function bearer(req: express.Request): string | undefined {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** What a table opened over POST /games may be told: how big, how it counts, how many server bots sit beside the bot. */
+/** What a table opened over POST /games may be told: how big (a lobby size or "?"), how it counts, how many server bots sit beside the bot. */
 const OPEN_KEYS = ["size", "scoring", "bots"];
 const OPEN_BOTS_MAX = 2; // one seat stays free for a visitor, and the bot has one of the four
 
@@ -100,12 +100,15 @@ function openOptions(body: unknown): OpenOptions | string {
     if (!OPEN_KEYS.includes(key)) return `Unknown key "${key.slice(0, 20)}": a table takes ${OPEN_KEYS.join(", ")} only.`;
   }
   const { size, scoring, bots } = asked;
-  if (size !== undefined && !(typeof size === "number" && BOARD_SIZES.includes(size))) return `size must be one of ${BOARD_SIZES.join(", ")}.`;
+  if (size !== undefined && size !== "?" && !(typeof size === "number" && BOARD_SIZES.includes(size))) {
+    return `size must be one of ${BOARD_SIZES.join(", ")}, or "?" for a board of 14 to 18 lines the server draws.`;
+  }
   if (scoring !== undefined && !(typeof scoring === "string" && (SCORING_MODES as readonly string[]).includes(scoring))) return `scoring must be one of ${SCORING_MODES.join(", ")}.`;
   if (bots !== undefined && !(typeof bots === "number" && Number.isInteger(bots) && bots >= 0 && bots <= OPEN_BOTS_MAX)) {
     return `bots must be a whole number from 0 to ${OPEN_BOTS_MAX}: one seat stays free for a visitor.`;
   }
-  return { ...(size !== undefined ? { size: size as number } : {}), ...(scoring !== undefined ? { scoring: scoring as string } : {}), bots: (bots as number | undefined) ?? OPEN_BOTS_MAX };
+  // "?" is the lobby's ? table: the room is asked for RANDOM_SIZE, draws its board, and sits in the ? quick-join pool.
+  return { ...(size !== undefined ? { size: size === "?" ? RANDOM_SIZE : (size as number) } : {}), ...(scoring !== undefined ? { scoring: scoring as string } : {}), bots: (bots as number | undefined) ?? OPEN_BOTS_MAX };
 }
 
 /** An If-None-Match header against an ETag: any one of its tags, weak or strong, or "*". */

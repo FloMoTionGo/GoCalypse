@@ -127,6 +127,18 @@ test("bot opens over HTTP: a size or a count the lobby does not offer is 400 and
   assert.equal((await tables()).slow.rooms.length, before);
 });
 
+// Before the test that draws tables: those can land in the ? pool with the same scoring, and the quick join
+// would then find one of them. Here the pool holds this table alone.
+test('bot opens over HTTP: size "?" opens a ? table, a board of 14 to 18, and a visitor who picks ? finds it', async () => {
+  const table = await call(tokens.Qmark, "POST", "/games", { size: "?", scoring: "japanese", bots: 2 });
+  assert.equal(table.status, 201, JSON.stringify(table.body));
+  assert.ok(table.body.size >= 14 && table.body.size <= 18, `the server drew a ? board: ${table.body.size}`);
+  assert.equal(table.body.scoring, "japanese");
+  const visitor = await new Client(server.ws).joinOrCreate("go_corr", { name: "Drifter", playerKey: key(), size: 0, scoring: "japanese" });
+  open.push(visitor);
+  assert.equal(visitor.roomId, table.body.id, "a quick join at ? finds the bot's table, not a new one");
+});
+
 test("bot opens over HTTP: with nothing named, the board size and the scoring are drawn", async () => {
   const drawn = [];
   for (const token of [tokens.Dice1, tokens.Dice2]) {
@@ -139,14 +151,4 @@ test("bot opens over HTTP: with nothing named, the board size and the scoring ar
     }
   }
   assert.ok(new Set(drawn).size > 1, `not the same table eight times: ${drawn}`);
-});
-
-test('bot opens over HTTP: size "?" opens a ? table, a board of 14 to 18, and a visitor who picks ? finds it', async () => {
-  const table = await call(tokens.Qmark, "POST", "/games", { size: "?", scoring: "japanese", bots: 2 });
-  assert.equal(table.status, 201, JSON.stringify(table.body));
-  assert.ok(table.body.size >= 14 && table.body.size <= 18, `the server drew a ? board: ${table.body.size}`);
-  assert.equal(table.body.scoring, "japanese");
-  const visitor = await new Client(server.ws).joinOrCreate("go_corr", { name: "Drifter", playerKey: key(), size: 0, scoring: "japanese" });
-  open.push(visitor);
-  assert.equal(visitor.roomId, table.body.id, "a quick join at ? finds the bot's table, not a new one");
 });
