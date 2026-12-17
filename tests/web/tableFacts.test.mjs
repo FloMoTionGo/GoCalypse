@@ -87,3 +87,20 @@ test("this table: a state from an old server without the newer fields still read
   assert.equal(f.pace, "Live");
   assert.equal(f.access, "Anyone, by quick join");
 });
+
+test("this table: a table whose bots move at once says instant moves in the bots row, a debug table too, and the other pace keeps its words", () => {
+  assert.equal(facts(table({ botPace: "instant" })).bots, "instant moves");
+  assert.equal(facts(table({ botPace: "instant" }), { debug: true }).bots, "instant moves");
+  assert.equal(facts(table({ botPace: "think" })).bots, "10 seconds a move");
+  assert.equal(facts(table({ botPace: "think" }), { debug: true }).bots, "0.7 to 1.4 seconds a move");
+  assert.equal(facts(table({ botPace: undefined })).bots, "10 seconds a move", "an older server sends no botPace: the wait");
+  assert.deepEqual(ids(table({ botPace: "instant" })), ids(table()), "the same rows in the same order");
+});
+
+test("this table: every row belongs to a group, the game, the table or the night, and a group's rows sit together", () => {
+  const groups = (state) => P.tableFacts(state).map((r) => r.group);
+  assert.deepEqual(groups(table()), ["game", "game", "game", "table", "table", "table", "night", "night", "night", "night"]);
+  const nine = table({ size: 9, scoring: "japanese", players: [{ bot: false }] });
+  assert.deepEqual(groups(nine), ["game", "game", "game", "table", "table", "night"], "the extras row is the night's");
+  assert.deepEqual(groups(table({ players: [{ bot: false }] })), ["game", "game", "game", "table", "table", "night", "night", "night", "night"], "no bots, no bots row");
+});

@@ -1,4 +1,89 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": []
+  "pending": [
+    {
+      "test": "bot pace: a new table's bots think, and botPace says so",
+      "feature": "bot-pace",
+      "tier": "server",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot pace: at botPace instant a bot answers with no wait at all, whoever the table is and whatever BOT_THINK_MS says",
+      "feature": "bot-pace",
+      "tier": "server",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot pace: the creator sets the bots to instant and back with setBotPace, and the table's last event says so",
+      "feature": "bot-pace",
+      "tier": "server",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot pace: a guest, a stranger, a wrong value and a finished table change nothing, and a guest is told why",
+      "feature": "bot-pace",
+      "tier": "server",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot pace: switching to instant while a bot waits makes that bot answer at once, and back to think waits the ten seconds anew",
+      "feature": "bot-pace",
+      "tier": "server",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot pace: botPace is saved with the table, and a snapshot from before the switch reads think",
+      "feature": "bot-pace",
+      "tier": "server",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "this table: a table whose bots move at once says instant moves in the bots row, a debug table too, and the other pace keeps its words",
+      "feature": "bot-pace",
+      "tier": "web",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "this table: every row belongs to a group, the game, the table or the night, and a group's rows sit together",
+      "feature": "bot-pace",
+      "tier": "web",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot pace: the creator of a table with bots sees a switch under Bots, on 10 s, with both sides named",
+      "feature": "bot-pace",
+      "tier": "gui",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot pace: the facts sit in three groups, the game, the table and the night, each with a heading",
+      "feature": "bot-pace",
+      "tier": "gui",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot pace: a click on Instant changes the table for everyone, the row says so, and the switch keeps its focus while the game goes on",
+      "feature": "bot-pace",
+      "tier": "gui",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot pace: at a table someone else opened the row is there, the switch is not, and the creator's change shows at once",
+      "feature": "bot-pace",
+      "tier": "gui",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot pace over the wire: the creator switches the bots to instant and back, everyone at the table sees it, and the bots answer faster",
+      "feature": "bot-pace",
+      "tier": "integration",
+      "since": "2026-12-17"
+    },
+    {
+      "test": "bot pace over the wire: a guest at the table cannot change it, and sees the creator's change",
+      "feature": "bot-pace",
+      "tier": "integration",
+      "since": "2026-12-17"
+    }
+  ]
 }
