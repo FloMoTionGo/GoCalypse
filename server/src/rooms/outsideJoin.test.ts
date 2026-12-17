@@ -113,7 +113,7 @@ test("outside join: when the creator gives up the seat the next person at the ta
   assert.equal(room.seatOutside(bot)?.code, "kicked");
 });
 
-test("outside join: the request only ever reaches an outside bot's seat: a person's, a server bot's, a missing one or a nonsense colour stay as they are", () => {
+test("outside join: the request only ever reaches a bot's seat: a person's, a missing one or a nonsense colour stay as they are, a server bot's is sent away", () => {
   const { room, clients } = publicTable(["a"]);
   const bot = botOf();
   assert.equal(room.seatOutside(bot), null);
@@ -122,22 +122,26 @@ test("outside join: the request only ever reaches an outside bot's seat: a perso
   const before = room.state.players.length;
   const person = room.state.players.find((p: any) => p.sessionId === "a");
   const server = room.state.players.find((p: any) => p.bot);
-  for (const message of [{ color: person.color }, { color: server.color }, { color: 9 }, { color: "1" }, {}, null, undefined, "x"]) {
+  for (const message of [{ color: person.color }, { color: 9 }, { color: "1" }, {}, null, undefined, "x"]) {
     room.handleKickOutside(clients[0], message as any);
   }
   assert.equal(room.state.players.length, before);
   assert.ok(room.outsideSeatFor(bot.id), "the bot is still seated");
   assert.ok(person && room.state.players.includes(person));
+  room.handleKickOutside(clients[0], { color: server.color });
+  assert.equal(room.state.players.length, before - 1, "a server bot's seat is a bot's seat too");
+  assert.ok(!room.state.players.includes(server));
 });
 
-test("outside join: sent away in a game under way, a keeper plays the seat on, as when the bot resigns, and the bot is out", () => {
+test("outside join: sent away in a game under way, the seat stands open, and the bot is out", () => {
   const { room, clients } = publicTable(["a", "b"]);
   const bot = botOf();
   assert.equal(room.seatOutside(bot), null);
   room.handleAddBots(clients[0], { ids: ["pure"] });
   assert.equal(room.state.status, "playing");
   const seat = sentAway(room, clients[0], bot);
-  assert.equal(seat.bot, true, "a lantern keeper plays it from here on");
+  assert.equal(seat.bot, false, "nobody plays it");
+  assert.match(seat.sessionId, /^open:/);
   assert.equal(room.outsideSeatFor(bot.id), undefined);
   assert.deepEqual(gamesForOutsideBot(bot.id), []);
   assert.match(room.state.lastEvent, /ClaudeGoing was sent away/);

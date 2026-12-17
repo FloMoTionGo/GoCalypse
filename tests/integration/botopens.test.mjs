@@ -20,7 +20,7 @@ const mint = (name) => {
   assert.equal(made.status, 0, made.stderr);
   return made.stdout.match(/gcb_[A-Za-z0-9_-]{43}/)[0];
 };
-const tokens = { Opener: mint("Opener"), Capped: mint("Capped"), Quick: mint("Quick") };
+const tokens = { Opener: mint("Opener"), Capped: mint("Capped"), Quick: mint("Quick"), Dice1: mint("Dice1"), Dice2: mint("Dice2") };
 
 const call = async (token, method, url, body) => {
   const res = await fetch(`${server.http}/api/v1${url}`, {
@@ -43,7 +43,7 @@ after(async () => {
 let first;
 
 test("bot opens over HTTP: POST /games opens a public correspondence table with two different server bots and a free seat, and the home screen lists it under slow", async () => {
-  const res = await call(tokens.Opener, "POST", "/games", {});
+  const res = await call(tokens.Opener, "POST", "/games", { size: 13, scoring: "gocalypse" });
   assert.equal(res.status, 201, JSON.stringify(res.body));
   first = res.body;
   assert.equal(first.status, "waiting");
@@ -125,4 +125,18 @@ test("bot opens over HTTP: a size or a count the lobby does not offer is 400 and
     assert.equal(res.body.error, "bad_request");
   }
   assert.equal((await tables()).slow.rooms.length, before);
+});
+
+test("bot opens over HTTP: with nothing named, the board size and the scoring are drawn", async () => {
+  const drawn = [];
+  for (const token of [tokens.Dice1, tokens.Dice2]) {
+    for (let i = 0; i < 4; i++) {
+      const res = await call(token, "POST", "/games");
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      assert.ok([9, 13, 14, 15, 16, 17, 18, 19, 25].includes(res.body.size), `a lobby size: ${res.body.size}`);
+      assert.ok(["gocalypse", "japanese", "chinese"].includes(res.body.scoring), res.body.scoring);
+      drawn.push(`${res.body.size}/${res.body.scoring}`);
+    }
+  }
+  assert.ok(new Set(drawn).size > 1, `not the same table eight times: ${drawn}`);
 });
