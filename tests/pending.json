@@ -1,17 +1,4 @@
 {
   "$comment": "Tests written ahead of their feature: each must FAIL until the feature is in, then come off this list. See tests/README.md (red first). Only new tests belong here; the floor guard refuses an existing test listed as pending.",
-  "pending": [
-    {
-      "test": "a table the host sets again has the kick window of the size it is now",
-      "feature": "kick-window",
-      "tier": "server",
-      "since": "2026-12-17"
-    },
-    {
-      "test": "a hosted table set from 13x13 to 19x19 still lets its creator kick a bot on the thirteenth turn",
-      "feature": "kick-window",
-      "tier": "server",
-      "since": "2026-12-17"
-    }
-  ]
+  "pending": []
 }

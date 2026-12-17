@@ -859,7 +859,7 @@ export class GoRoom extends Room<GoState> {
 
   /**
    * Everything the board's size and the scoring decide, for a table at its creation and for one its host sets again
-   * while it waits (handleSetTable): the board and the positions that have stood on it, the ko watch, whether the storm
+   * while it waits (handleSetTable): the board and the positions that have stood on it, the ko watch, the rounds the creator may kick bots, whether the storm
    * and the river roll (not at pure-Go 9x9), and the six stalls drawn per match (3 of tier 1, 2 of tier 2 and 1 of
    * tier 3, with the Bait always there, the same for everyone at the table). A table set again is the table a fresh
    * one of that size would have been: only the players' Kata cards are left to the caller (resetStoneCard).
@@ -868,6 +868,7 @@ export class GoRoom extends Room<GoState> {
     const pure = isPureGo(size);
     state.size = size;
     state.scoring = scoring;
+    state.kickUntil = kickRounds(size) * MAX_PLAYERS; // the creator's kick window is the board's (rooms/sizes.ts kickRounds)
     this.kos = new KoWatch(size);
     this.stormEvery = pure ? 0 : this.stormBase;
     this.riverEvery = pure ? 0 : this.riverBase;
