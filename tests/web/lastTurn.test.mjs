@@ -151,6 +151,29 @@ test("a point on a gray or see-through stone is written straight on the stone in
   }
 });
 
+test("a point on a gray or see-through stone is written in white straight on the stone, with no cream label behind it", () => {
+  for (const code of [5, 7]) {
+    const plain = G.stoneSprite(code), marked = G.stoneWithText(code, "M13");
+    const glyph = G.textSprite(G.FONT_SMALL, "M13", G.INDEX.C);
+    const ox = Math.floor((plain.w - glyph.w) / 2), oy = Math.floor((plain.h - glyph.h) / 2);
+    let letters = 0;
+    for (let y = 0; y < plain.h; y++) {
+      for (let x = 0; x < plain.w; x++) {
+        const i = y * plain.w + x;
+        const gx = x - ox, gy = y - oy;
+        const inLetter = gx >= 0 && gy >= 0 && gx < glyph.w && gy < glyph.h && glyph.px[gy * glyph.w + gx] !== G.TRANSPARENT;
+        if (inLetter) {
+          assert.equal(marked.px[i], G.INDEX.C, `code ${code}: the letter at ${x},${y} is white`);
+          letters += 1;
+        } else {
+          assert.equal(marked.px[i], plain.px[i], `code ${code}: ${x},${y} is the plain stone, no label`);
+        }
+      }
+    }
+    assert.ok(letters >= 8, `code ${code}: white letters (${letters} pixels)`);
+  }
+});
+
 test("writing a point in a stone leaves the plain stone alone", () => {
   const before = Array.from(G.stoneSprite(1).px);
   G.stoneWithText(1, "M13");
