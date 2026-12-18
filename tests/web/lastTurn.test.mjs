@@ -136,21 +136,6 @@ test("a point on a black stone is cream, on a white one ink", () => {
   assert.ok(count(white, G.INDEX.K) > count(whitePlain, G.INDEX.K), "ink added on white");
 });
 
-test("a point on a gray or see-through stone is written straight on the stone in ink, with no cream label behind it", () => {
-  for (const code of [5, 7]) {
-    const plain = G.stoneSprite(code), marked = G.stoneWithText(code, "M13");
-    const mid = (spr, x, y) => spr.px[y * spr.w + x];
-    // Inside the letters' box no pixel turns cream (no label disc), and the letters themselves are ink.
-    let cream = 0, ink = 0;
-    for (let y = 4; y <= 10; y++) for (let x = 1; x <= 13; x++) {
-      if (mid(marked, x, y) === G.INDEX.C && mid(plain, x, y) !== G.INDEX.C) cream += 1;
-      if (mid(marked, x, y) === G.INDEX.K && mid(plain, x, y) !== G.INDEX.K) ink += 1;
-    }
-    assert.equal(cream, 0, `code ${code}: no cream label (${cream} pixels turned cream)`);
-    assert.ok(ink >= 8, `code ${code}: ink letters (${ink} pixels)`);
-  }
-});
-
 test("a point on a gray or see-through stone is written in white straight on the stone, with no cream label behind it", () => {
   for (const code of [5, 7]) {
     const plain = G.stoneSprite(code), marked = G.stoneWithText(code, "M13");

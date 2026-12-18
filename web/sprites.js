@@ -245,14 +245,14 @@
 
   /**
    * A stone with a point written in it, in the small font (3x5) and centred: where a seat's last stone went,
-   * on the players panel's island, written in the stone it was played with. Cream on a black stone, ink on a
-   * white, a gray or a see-through one (the see-through point is written straight on the glass, no label).
+   * on the players panel's island, written in the stone it was played with. Ink on a white stone, cream on a
+   * black, a gray or a see-through one (the gray and see-through points are written straight on the stone, no label).
    */
   function stoneWithText(code, text) {
     const base = stoneSprite(code);
     const look = lookForCode(code);
     if (!base || !look) return null;
-    const t = textSprite(FONT_SMALL, text, look === "black" ? C : K);
+    const t = textSprite(FONT_SMALL, text, look === "white" ? K : C);
     const px = base.px.slice();
     const ox = Math.floor((base.w - t.w) / 2), oy = Math.floor((base.h - t.h) / 2);
     for (let y = 0; y < t.h; y++) {
