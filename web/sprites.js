@@ -246,26 +246,15 @@
   /**
    * A stone with a point written in it, in the small font (3x5) and centred: where a seat's last stone went,
    * on the players panel's island, written in the stone it was played with. Cream on a black stone, ink on a
-   * white one. A gray stone has its shine and a see-through one the island's lines running through its glass,
-   * neither a steady ground for letters, so their point sits on a small cream label.
+   * white, a gray or a see-through one (the see-through point is written straight on the glass, no label).
    */
   function stoneWithText(code, text) {
     const base = stoneSprite(code);
     const look = lookForCode(code);
     if (!base || !look) return null;
-    const label = look === "gray" || look === "transparent";
     const t = textSprite(FONT_SMALL, text, look === "black" ? C : K);
     const px = base.px.slice();
     const ox = Math.floor((base.w - t.w) / 2), oy = Math.floor((base.h - t.h) / 2);
-    if (label) {
-      const cx = (base.w - 1) / 2, cy = (base.h - 1) / 2;
-      for (let y = -1; y <= t.h; y++) {
-        for (let x = -1; x <= t.w; x++) {
-          const gx = x + ox, gy = y + oy;
-          if (Math.hypot(gx - cx, gy - cy) <= base.w / 2 - 1) px[gy * base.w + gx] = C;
-        }
-      }
-    }
     for (let y = 0; y < t.h; y++) {
       for (let x = 0; x < t.w; x++) {
         const v = t.px[y * t.w + x];

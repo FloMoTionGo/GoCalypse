@@ -119,8 +119,8 @@ test("the point is written in the middle of the stone, inside its outline", () =
         const i = y * plain.w + x;
         if (plain.px[i] === marked.px[i]) continue;
         changed += 1;
-        // The 3 x 5 letters sit on rows 5 to 9 and (three of them) columns 2 to 12; a label round them reaches one more.
-        assert.ok(y >= 4 && y <= 10 && x >= 1 && x <= 13, `code ${code}: a pixel changed at ${x},${y}, outside the middle`);
+        // The 3 x 5 letters sit on rows 5 to 9 and (three of them) columns 2 to 12; nothing round them changes.
+        assert.ok(y >= 5 && y <= 9 && x >= 2 && x <= 12, `code ${code}: a pixel changed at ${x},${y}, outside the middle`);
       }
     }
     assert.ok(changed >= 10, `code ${code}: the point shows`);
